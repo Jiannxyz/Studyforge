@@ -132,14 +132,17 @@ class Authentication:
 
     def validate_session(self, token: str) -> int:
         """Resolve a current session to its active account ID for a protected operation."""
-        digest = _session_digest(token)
         try:
             with sqlite_transaction(self._database) as connection:
-                account = AuthenticationRepository(connection).session_credentials(
-                    digest, int(self._clock())
-                )
+                return self.account_in_transaction(connection, token)
         except sqlite3.Error as error:
             raise PersistenceError("The account session could not be checked.") from error
+
+    def account_in_transaction(self, connection: sqlite3.Connection, token: str) -> int:
+        """Resolve an active session within the transaction that uses its permissions."""
+        account = AuthenticationRepository(connection).session_credentials(
+            _session_digest(token), int(self._clock())
+        )
         if account is None:
             raise SessionUnavailableError("Please sign in again.")
         return account.user_id

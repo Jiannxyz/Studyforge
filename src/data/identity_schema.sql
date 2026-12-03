@@ -67,3 +67,35 @@ CREATE TABLE IF NOT EXISTS security_audit (
     previous_mac BLOB NOT NULL CHECK (length(previous_mac) = 32),
     event_mac BLOB NOT NULL CHECK (length(event_mac) = 32)
 );
+
+CREATE TABLE IF NOT EXISTS security_state (
+    name TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS adviser_assignments (
+    adviser_id INTEGER NOT NULL REFERENCES users(id),
+    learner_id INTEGER NOT NULL REFERENCES users(id),
+    PRIMARY KEY (adviser_id, learner_id),
+    CHECK (adviser_id <> learner_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS plan_submissions (
+    submission_id INTEGER PRIMARY KEY CHECK (submission_id > 0),
+    author_id INTEGER NOT NULL REFERENCES users(id),
+    plan_date TEXT NOT NULL,
+    submitted_at TEXT NOT NULL,
+    reviewer_id INTEGER REFERENCES users(id),
+    reviewed_at TEXT,
+    decision TEXT CHECK (decision IN ('accepted', 'changes_requested')),
+    CHECK (reviewer_id <> author_id),
+    CHECK ((reviewer_id IS NOT NULL) = (reviewed_at IS NOT NULL)),
+    CHECK ((reviewer_id IS NOT NULL) = (decision IS NOT NULL))
+);
+
+CREATE TABLE IF NOT EXISTS submitted_plan_sessions (
+    submission_id INTEGER NOT NULL REFERENCES plan_submissions(submission_id),
+    session_id INTEGER NOT NULL REFERENCES study_sessions(session_id),
+    planned_minutes INTEGER NOT NULL CHECK (planned_minutes BETWEEN 1 AND 1440),
+    PRIMARY KEY (submission_id, session_id)
+) WITHOUT ROWID;
