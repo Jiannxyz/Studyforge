@@ -25,7 +25,7 @@ class TopicInput:
     topic_id: str
     difficulty: int
     scores: tuple[float, ...]
-    days_remaining: int
+    days_remaining: int | None
     review_urgency: float
     last_session_missed: bool = False
 
@@ -36,8 +36,8 @@ class TopicInput:
             raise ValueError("difficulty must be an integer from 1 to 5")
         if not isinstance(self.scores, tuple) or not all(_in_range(s, 100) for s in self.scores):
             raise ValueError("scores must be a tuple of finite percentages from 0 to 100")
-        if type(self.days_remaining) is not int:
-            raise ValueError("days_remaining must be a whole number")
+        if self.days_remaining is not None and type(self.days_remaining) is not int:
+            raise ValueError("days_remaining must be a whole number or None")
         if not _in_range(self.review_urgency, 1):
             raise ValueError("review_urgency must be a finite number from 0 to 1")
         if type(self.last_session_missed) is not bool:
@@ -71,7 +71,7 @@ def _recommend(topic: TopicInput) -> TopicRecommendation:
         evidence = f"Mean mastery {float(mastery):g}% from {len(topic.scores)} score(s)."
 
     days = topic.days_remaining
-    deadline = Fraction(14 - min(14, max(0, days)), 14)
+    deadline = Fraction(14 - min(14, max(0, days)), 14) if days is not None else 0
     review = Fraction(str(topic.review_urgency))
     if topic.last_session_missed:
         review = min(1, review + Fraction(1, 4))
@@ -82,7 +82,8 @@ def _recommend(topic: TopicInput) -> TopicRecommendation:
         "review need": 15 * review,
     }
     priority = sum(factors.values()) / 100
-    explanation = f"{evidence} Days to assessment: {days}. Difficulty: {topic.difficulty}/5."
+    timing = "No assessment deadline set." if days is None else f"Days to assessment: {days}."
+    explanation = f"{evidence} {timing} Difficulty: {topic.difficulty}/5."
     if topic.last_session_missed:
         explanation += " Review need includes the missed session (capped at 1)."
     if priority:
