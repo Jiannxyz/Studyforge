@@ -3,7 +3,7 @@
 import json
 import secrets
 import sqlite3
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from hashlib import sha256
 from threading import Lock
@@ -100,12 +100,19 @@ def _preview_digest(preview: PlanPreview) -> str:
     return sha256(value.encode()).hexdigest()
 
 
+@dataclass(frozen=True)
+class _PreviewInputs:
+    preview: PlanPreview
+    snapshot: AcademicSnapshot
+    daily_budget_minutes: int
+
+
 class AcademicServices:
     """Implement the seven workspace service ports for one protected session."""
 
     def __init__(self, access: ProtectedOperations) -> None:
         self._access = access
-        self._previews: dict[str, PlanPreview] = {}
+        self._previews: dict[str, _PreviewInputs] = {}
         self._preview_lock = Lock()
 
     def list_courses(self, search: str = "") -> list[CourseView]:
@@ -383,22 +390,21 @@ class AcademicServices:
         token = secrets.token_urlsafe(24)
 
         def preview(connection, actor):
+            snapshot = _snapshot(connection, actor, datetime.now().astimezone())
             try:
-                return preview_plan(
-                    _snapshot(connection, actor, datetime.now().astimezone()),
-                    plan_date,
-                    budget_minutes,
-                    preview_ref=token,
-                )
+                result = preview_plan(snapshot, plan_date, budget_minutes, preview_ref=token)
             except ValueError as error:
                 raise ValidationError(str(error)) from error
+            return _PreviewInputs(
+                result, snapshot, _preferences(connection, actor).daily_budget_minutes
+            )
 
         result = self._access.run("session:read", preview)
         with self._preview_lock:
             if len(self._previews) >= 64:
                 del self._previews[next(iter(self._previews))]
             self._previews[token] = result
-        return result
+        return result.preview
 
     def save_plan(self, preview: PlanPreview) -> PlanSaveResult:
         def save(connection, actor):
@@ -414,10 +420,17 @@ class AcademicServices:
             with self._preview_lock:
                 original = self._previews.get(preview.preview_ref)
             now = datetime.now().astimezone()
-            if original != preview or preview.as_of_date != now.date() or not preview.allocations:
+            if original is None or original.preview != preview or not preview.allocations:
                 raise StalePlanError("Generate a new study plan preview.")
+            snapshot = _snapshot(connection, actor, now)
+            if (
+                original.snapshot != snapshot
+                or original.daily_budget_minutes
+                != _preferences(connection, actor).daily_budget_minutes
+            ):
+                raise StalePlanError("The study plan changed. Generate a new preview.")
             projected = preview_plan(
-                _snapshot(connection, actor, now),
+                snapshot,
                 preview.plan_date,
                 preview.budget_minutes,
                 preview_ref=preview.preview_ref,

@@ -70,9 +70,8 @@ class AcademicMutations:
 
     def archive(self, entity: UndoEntity, record_id: int, at: datetime) -> None:
         """Soft-delete an active record with no active dependents."""
-        for statement in _DEPENDENTS.get(entity, ()):
-            if self._connection.execute(statement, (record_id,)).fetchone() is not None:
-                raise ConflictError("Archive the dependent records before deleting this record.")
+        if self._has_dependents(entity, record_id):
+            raise ConflictError("Archive the dependent records before deleting this record.")
         table, pk = _TARGETS[entity]
         if (
             self._connection.execute(
@@ -153,6 +152,12 @@ class AcademicMutations:
         current = self.snapshot(undo.entity, undo.record_id)
         if current != undo.after:
             raise ConflictError("The record changed after this undo action was created.")
+        if (
+            undo.action == "restore_session"
+            and current["status"] == "missed"
+            and self._has_dependents(undo.entity, undo.record_id)
+        ):
+            raise ConflictError("Withdraw the replacement before restoring the missed session.")
         try:
             if undo.action == "delete":
                 table, pk = _TARGETS[undo.entity]
@@ -174,6 +179,12 @@ class AcademicMutations:
         self._connection.execute(
             "UPDATE academic_undo SET consumed_at = ? WHERE undo_id = ?",
             (at.isoformat(), undo.undo_id),
+        )
+
+    def _has_dependents(self, entity: UndoEntity, record_id: int) -> bool:
+        return any(
+            self._connection.execute(statement, (record_id,)).fetchone() is not None
+            for statement in _DEPENDENTS.get(entity, ())
         )
 
     def plan_receipt(self, actor: int, reference: str) -> tuple[str, str] | None:
