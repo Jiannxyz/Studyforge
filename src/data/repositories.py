@@ -1,4 +1,4 @@
-"""SQLite persistence for Course and Topic business records."""
+"""SQLite persistence for course, topic, and assessment business records."""
 
 import sqlite3
 from collections.abc import Iterable
@@ -6,7 +6,15 @@ from contextlib import closing
 from datetime import date
 
 from data.course_mapping import course_view_from_row
-from services.academic_contracts import CourseDraft, CourseView, TopicDraft, TopicRecord
+from services.academic_contracts import (
+    AssessmentResultDraft,
+    AssessmentResultView,
+    CourseDraft,
+    CourseView,
+    TopicDraft,
+    TopicRecord,
+)
+from services.academic_workflow import validate_assessment_date
 from services.application_errors import (
     ConflictError,
     NotFoundError,
@@ -212,3 +220,137 @@ class TopicRepository:
         except sqlite3.Error as error:
             raise PersistenceError("The topic could not be saved.") from error
         return _topic_from_row(row) if row is not None else None
+
+
+_ACTIVE_ASSESSMENT_RESULTS = """
+    SELECT r.result_id, r.topic_id, r.assessment_name, r.attempt_no,
+           r.attempted_on, r.score_percent
+    FROM assessment_results AS r
+    JOIN topics AS t ON t.topic_id = r.topic_id
+    JOIN courses AS c ON c.course_id = t.course_id
+    WHERE r.deleted_at IS NULL AND t.deleted_at IS NULL AND c.deleted_at IS NULL
+"""
+
+
+def _assessment_from_row(row: sqlite3.Row) -> AssessmentResultView:
+    try:
+        return AssessmentResultView(
+            result_id=row["result_id"],
+            topic_id=row["topic_id"],
+            assessment_name=row["assessment_name"],
+            attempt_no=row["attempt_no"],
+            attempted_on=date.fromisoformat(row["attempted_on"]),
+            score_percent=row["score_percent"],
+        )
+    except (IndexError, TypeError, ValueError) as error:
+        raise PersistenceError("The saved assessment result could not be read.") from error
+
+
+def _assessment_values(draft: AssessmentResultDraft, as_of: date) -> tuple[object, ...]:
+    validate_assessment_date(draft, as_of=as_of)
+    _validate_id(draft.attempt_no, "attempt number")
+    return (
+        draft.assessment_name,
+        draft.assessment_name.casefold(),
+        draft.attempt_no,
+        draft.attempted_on.isoformat(),
+        draft.score_percent,
+    )
+
+
+class AssessmentResultRepository:
+    """Persist assessment attempts for IDs supplied by the application service.
+
+    The name key indexes the trimmed, case-folded draft name. Deletion and
+    restoration integrate through ``deleted_at`` and the service's atomic undo
+    workflow. Restoration must satisfy the active parent and attempt rules.
+    """
+
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        _require_transaction(connection, "assessment result")
+        self._connection = connection
+
+    def create(
+        self, topic_id: int, draft: AssessmentResultDraft, *, as_of: date
+    ) -> AssessmentResultView:
+        """Store a new attempt for an active topic using the service's local date."""
+        _validate_id(topic_id, "topic ID")
+        result = self._write(
+            """
+            INSERT INTO assessment_results (
+                topic_id, assessment_name, assessment_name_key, attempt_no, attempted_on,
+                score_percent
+            )
+            SELECT t.topic_id, ?, ?, ?, ?, ?
+            FROM topics AS t JOIN courses AS c ON c.course_id = t.course_id
+            WHERE t.topic_id = ? AND t.deleted_at IS NULL AND c.deleted_at IS NULL
+            RETURNING result_id, topic_id, assessment_name, attempt_no, attempted_on, score_percent
+            """,
+            (*_assessment_values(draft, as_of), topic_id),
+        )
+        if result is None:
+            raise NotFoundError("The topic is unavailable.")
+        return result
+
+    def get(self, result_id: int) -> AssessmentResultView | None:
+        """Return the active attempt for this ID, if its academic parents are active."""
+        _validate_id(result_id, "assessment result ID")
+        rows = self._read(_ACTIVE_ASSESSMENT_RESULTS + " AND r.result_id = ?", result_id)
+        return rows[0] if rows else None
+
+    def list(self, topic_id: int, search: str = "") -> list[AssessmentResultView]:
+        """Return matching attempts ordered by attempt date and then result ID."""
+        _validate_id(topic_id, "topic ID")
+        rows = self._read(
+            _ACTIVE_ASSESSMENT_RESULTS + " AND r.topic_id = ? ORDER BY r.attempted_on, r.result_id",
+            topic_id,
+        )
+        query = search.strip().casefold()
+        return [row for row in rows if query in row.assessment_name.casefold()]
+
+    def update(
+        self, result_id: int, draft: AssessmentResultDraft, *, as_of: date
+    ) -> AssessmentResultView | None:
+        """Correct one active attempt while preserving its result ID and topic."""
+        _validate_id(result_id, "assessment result ID")
+        return self._write(
+            """
+            UPDATE assessment_results
+            SET assessment_name = ?, assessment_name_key = ?, attempt_no = ?,
+                attempted_on = ?, score_percent = ?
+            WHERE result_id = ? AND deleted_at IS NULL AND EXISTS (
+                SELECT 1 FROM topics AS t JOIN courses AS c ON c.course_id = t.course_id
+                WHERE t.topic_id = assessment_results.topic_id
+                    AND t.deleted_at IS NULL AND c.deleted_at IS NULL
+            )
+            RETURNING result_id, topic_id, assessment_name, attempt_no, attempted_on, score_percent
+            """,
+            (*_assessment_values(draft, as_of), result_id),
+        )
+
+    def score_history(self, topic_id: int) -> tuple[float, ...]:
+        """Return the ordered active scores, or an empty tuple before any assessment."""
+        return tuple(row.score_percent for row in self.list(topic_id))
+
+    def _read(self, statement: str, value: int) -> list[AssessmentResultView]:
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                cursor.row_factory = sqlite3.Row
+                return [_assessment_from_row(row) for row in cursor.execute(statement, (value,))]
+        except sqlite3.Error as error:
+            raise PersistenceError("The assessment results could not be read.") from error
+
+    def _write(self, statement: str, parameters: tuple[object, ...]) -> AssessmentResultView | None:
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                cursor.row_factory = sqlite3.Row
+                row = cursor.execute(statement, parameters).fetchone()
+        except sqlite3.IntegrityError as error:
+            if error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+                raise ConflictError(
+                    "An active assessment with that name and attempt number already exists."
+                ) from error
+            raise PersistenceError("The assessment result could not be saved.") from error
+        except sqlite3.Error as error:
+            raise PersistenceError("The assessment result could not be saved.") from error
+        return _assessment_from_row(row) if row is not None else None

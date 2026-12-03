@@ -13,6 +13,7 @@ class AcademicChange(StrEnum):
 
     COURSE_CREATED = "course_created"
     TOPICS_CHANGED = "topics_changed"
+    ASSESSMENTS_CHANGED = "assessments_changed"
     PLAN_SAVED = "plan_saved"
 
 
