@@ -6,18 +6,28 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Literal
 
+from services.application_errors import ValidationError
 from services.learning_engine import LearningRisk
 
 
 def _integer(value: int, label: str, lower: int, upper: int | None = None) -> None:
     if type(value) is not int or value < lower or (upper is not None and value > upper):
-        raise ValueError(f"Invalid {label}")
+        bounds = f"from {lower} to {upper}" if upper is not None else f"of at least {lower}"
+        raise ValidationError(f"Enter a whole number {bounds} for {label}.")
 
 
 def _text(value: str, limit: int, label: str) -> str:
     if not isinstance(value, str) or not 1 <= len(value.strip()) <= limit:
-        raise ValueError(f"Invalid {label}")
+        raise ValidationError(f"Enter {label} with 1 to {limit} characters.")
     return value.strip()
+
+
+def validate_actual_minutes(value: int | None, *, required: bool) -> None:
+    """Validate the supplied study duration and require it on completion."""
+    if value is not None:
+        _integer(value, "actual study minutes", 1, 1440)
+    elif required:
+        raise ValidationError("Enter actual study minutes to complete the session.")
 
 
 class SessionStatus(StrEnum):
@@ -38,10 +48,10 @@ class CourseDraft:
     description: str = ""
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "code", _text(self.code, 20, "code"))
-        object.__setattr__(self, "name", _text(self.name, 100, "name"))
+        object.__setattr__(self, "code", _text(self.code, 20, "a course code"))
+        object.__setattr__(self, "name", _text(self.name, 100, "a course name"))
         if not isinstance(self.description, str) or len(self.description) > 500:
-            raise ValueError("Invalid course description")
+            raise ValidationError("Enter a course description of up to 500 characters.")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -64,10 +74,10 @@ class TopicDraft:
     next_assessment_on: date | None = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "title", _text(self.title, 120, "topic title"))
+        object.__setattr__(self, "title", _text(self.title, 120, "a topic title"))
         _integer(self.difficulty, "difficulty", 1, 5)
         if self.next_assessment_on is not None and type(self.next_assessment_on) is not date:
-            raise ValueError("Expected a local assessment date")
+            raise ValidationError("Choose a local calendar date for the assessment.")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -101,14 +111,16 @@ class AssessmentResultDraft:
     attempt_no: int = 1
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "assessment_name", _text(self.assessment_name, 120, "assessment"))
+        object.__setattr__(
+            self, "assessment_name", _text(self.assessment_name, 120, "an assessment name")
+        )
         _integer(self.attempt_no, "attempt number", 1)
         if type(self.attempted_on) is not date:
-            raise ValueError("Expected a local attempt date")
+            raise ValidationError("Choose a local calendar date for the attempt.")
         if type(self.score_percent) not in (int, float) or not 0 <= self.score_percent <= 100:
-            raise ValueError("Score must be a finite percentage from 0 to 100")
+            raise ValidationError("Score must be a finite percentage from 0 to 100.")
         if Decimal(str(self.score_percent)).normalize().as_tuple().exponent < -2:
-            raise ValueError("Score must have at most two decimal places")
+            raise ValidationError("Score must have at most two decimal places.")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -133,7 +145,7 @@ class SessionDraft:
 
     def __post_init__(self) -> None:
         if type(self.scheduled_date) is not date:
-            raise ValueError("Expected a local session date")
+            raise ValidationError("Choose a local calendar date for the study session.")
         _integer(self.planned_minutes, "planned minutes", 1, 1440)
 
 
@@ -155,14 +167,22 @@ class StudySessionView(SessionDraft):
         if self.rescheduled_from_id is not None:
             _integer(self.rescheduled_from_id, "previous session ID", 1)
         if not isinstance(self.status, SessionStatus):
-            raise ValueError("Expected a SessionStatus")
+            raise ValidationError("Choose a valid study-session status.")
         terminal = self.status in (SessionStatus.COMPLETED, SessionStatus.MISSED)
-        if terminal != (self.outcome_at is not None):
-            raise ValueError("Only terminal sessions carry an outcome timestamp")
-        if self.outcome_at is not None and self.outcome_at.utcoffset() != timedelta(0):
-            raise ValueError("Outcome timestamp must be UTC")
-        if self.actual_minutes is not None or self.status == SessionStatus.COMPLETED:
-            _integer(self.actual_minutes, "actual minutes", 1, 1440)
+        if terminal and self.outcome_at is None:
+            raise ValidationError("Completed and missed sessions require an outcome timestamp.")
+        if self.outcome_at is not None:
+            if not terminal:
+                raise ValidationError(
+                    "Only completed or missed sessions have an outcome timestamp."
+                )
+            if not isinstance(
+                self.outcome_at, datetime
+            ) or self.outcome_at.utcoffset() != timedelta(0):
+                raise ValidationError("The outcome timestamp must be a timezone-aware UTC time.")
+        validate_actual_minutes(
+            self.actual_minutes, required=self.status == SessionStatus.COMPLETED
+        )
 
     def is_overdue(self, as_of: date) -> bool:
         """Determine overdue status for an explicit local day."""
@@ -179,7 +199,7 @@ class PreferencesView:
     def __post_init__(self) -> None:
         _integer(self.daily_budget_minutes, "daily budget", 0, 1440)
         if self.theme not in ("system", "light", "dark"):
-            raise ValueError("Unknown theme")
+            raise ValidationError("Choose the system, light, or dark theme.")
 
 
 @dataclass(frozen=True)
