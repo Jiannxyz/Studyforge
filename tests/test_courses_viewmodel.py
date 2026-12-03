@@ -1,11 +1,12 @@
 """Headless tests for Courses ViewModel commands and feedback."""
 
+from dataclasses import replace
 from unittest.mock import Mock
 
 import pytest
 
-from services.academic_contracts import CourseDraft, CourseView, Saved
-from services.application_errors import ConflictError, PersistenceError
+from services.academic_contracts import CourseDraft, CourseView, DeleteReceipt, Saved
+from services.application_errors import ConflictError, NotFoundError, PersistenceError
 from services.course_port import CourseService
 from viewmodels.courses import CoursesViewModel
 
@@ -125,3 +126,42 @@ def test_refresh_failure_keeps_save_receipt_and_retry_only_reloads_rows(service)
     assert viewmodel.courses == (COURSE, OTHER)
     assert viewmodel.list_error is None
     service.create_course.assert_called_once()
+
+
+def test_course_details_follow_service_and_preserve_selection_on_failure(service):
+    viewmodel = CoursesViewModel(service)
+
+    def get_course(course_id):
+        assert viewmodel.is_loading_detail and course_id == COURSE.course_id
+        return COURSE
+
+    service.get_course.side_effect = get_course
+    assert viewmodel.load_course(COURSE.course_id) is COURSE
+    assert viewmodel.selected_course is COURSE and not viewmodel.is_loading_detail
+    service.get_course.side_effect = NotFoundError("Course is unavailable.")
+    assert viewmodel.load_course(99) is None
+    assert viewmodel.selected_course is COURSE
+    assert viewmodel.detail_error == "Course is unavailable."
+    assert not viewmodel.is_loading_detail
+
+
+def test_confirmed_update_refreshes_selected_details_and_delete_clears_selection(service):
+    viewmodel = CoursesViewModel(service)
+    service.get_course.return_value = COURSE
+    assert viewmodel.load_course(COURSE.course_id) is COURSE
+    revised = replace(COURSE, name="Revised course")
+    receipt = Saved(revised)
+    service.update_course.return_value = receipt
+    service.list_courses.side_effect = PersistenceError("Could not refresh courses.")
+    assert viewmodel.update_course(COURSE.course_id, COURSE.code, revised.name) is receipt
+    assert viewmodel.selected_course is revised
+    assert viewmodel.save_error is None and viewmodel.detail_error is None
+    assert viewmodel.list_error == "Could not refresh courses."
+
+    service.delete_course.side_effect = ConflictError("Course has active topics.")
+    assert viewmodel.delete_course(COURSE.course_id) is None
+    assert viewmodel.selected_course is revised
+    service.delete_course.side_effect = None
+    service.delete_course.return_value = DeleteReceipt(COURSE.course_id, 12)
+    assert viewmodel.delete_course(COURSE.course_id) == DeleteReceipt(COURSE.course_id, 12)
+    assert viewmodel.selected_course is None

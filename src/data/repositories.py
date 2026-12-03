@@ -111,6 +111,29 @@ class CourseRepository:
                 matches.append(course)
         return sorted(matches, key=lambda course: (course.code.casefold(), course.course_id))
 
+    def update(self, course_id: int, draft: CourseDraft) -> CourseView | None:
+        """Update the editable fields of an active course supplied by the application service."""
+        _validate_id(course_id, "course ID")
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                cursor.row_factory = sqlite3.Row
+                row = cursor.execute(
+                    """
+                    UPDATE courses
+                    SET code = ?, name = ?, description = ?
+                    WHERE course_id = ? AND deleted_at IS NULL
+                    RETURNING course_id, code, name, description
+                    """,
+                    (draft.code, draft.name, draft.description, course_id),
+                ).fetchone()
+        except sqlite3.IntegrityError as error:
+            if error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+                raise ConflictError("An active course with that code already exists.") from error
+            raise PersistenceError("The course could not be saved.") from error
+        except sqlite3.Error as error:
+            raise PersistenceError("The course could not be saved.") from error
+        return course_view_from_row(row) if row is not None else None
+
 
 def _topic_from_row(row: sqlite3.Row) -> TopicRecord:
     try:

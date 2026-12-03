@@ -28,12 +28,15 @@ class CoursesViewModel:
         self._service = service
         self._academic_state = academic_state
         self.courses: tuple[CourseView, ...] = ()
+        self.selected_course: CourseView | None = None
         self.last_deleted: DeleteReceipt | None = None
         self.search = ""
         self.has_loaded = False
         self.is_loading = False
+        self.is_loading_detail = False
         self.is_saving = False
         self.list_error: str | None = None
+        self.detail_error: str | None = None
         self.save_error: str | None = None
         self._unsubscribe_undo = (
             academic_state.subscribe_undo_applied(self._refresh_after_undo)
@@ -49,6 +52,10 @@ class CoursesViewModel:
     def _refresh_after_undo(self, receipt: UndoReceipt) -> None:
         if self.has_loaded and receipt.affects(UndoEntity.COURSE):
             self.load_courses()
+        if self.selected_course is not None and receipt.affects(
+            UndoEntity.COURSE, self.selected_course.course_id
+        ):
+            self.load_course(self.selected_course.course_id)
 
     @property
     def is_empty(self) -> bool:
@@ -72,6 +79,21 @@ class CoursesViewModel:
         self.search = query
         self.has_loaded = True
         return True
+
+    def load_course(self, course_id: int) -> CourseView | None:
+        """Load course details, preserving the last confirmed selection if loading fails."""
+        self.detail_error = None
+        self.is_loading_detail = True
+        try:
+            course = self._service.get_course(course_id)
+        except ApplicationError as exc:
+            self.detail_error = str(exc)
+            return None
+        finally:
+            self.is_loading_detail = False
+
+        self.selected_course = course
+        return course
 
     def create_course(
         self, code: str, name: str, description: str = ""
@@ -115,6 +137,12 @@ class CoursesViewModel:
         finally:
             self.is_saving = False
 
+        if (
+            self.selected_course is not None
+            and self.selected_course.course_id == saved.record.course_id
+        ):
+            self.selected_course = saved.record
+            self.detail_error = None
         if self._academic_state is not None:
             self._academic_state.notify(change, undo_id=saved.undo_id)
         self.load_courses()
@@ -133,6 +161,9 @@ class CoursesViewModel:
             self.is_saving = False
 
         self.last_deleted = deleted
+        if self.selected_course is not None and self.selected_course.course_id == deleted.record_id:
+            self.selected_course = None
+            self.detail_error = None
         if self._academic_state is not None:
             self._academic_state.notify(AcademicChange.COURSES_CHANGED, undo_id=deleted.undo_id)
         self.load_courses()

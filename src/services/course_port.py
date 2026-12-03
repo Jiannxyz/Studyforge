@@ -24,6 +24,10 @@ class CourseService(Protocol):
         """
         ...
 
+    def get_course(self, course_id: int) -> CourseView:
+        """Return a course available in the service's current context."""
+        ...
+
     def delete_course(self, course_id: int) -> DeleteReceipt:
         """Remove an eligible course and return its reference for shared undo."""
         ...
