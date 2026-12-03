@@ -3,6 +3,7 @@
 from services.academic_contracts import CourseDraft, CourseView, Saved
 from services.application_errors import ApplicationError
 from services.course_port import CourseService
+from viewmodels.app_state import AcademicChange, AcademicState
 
 
 class CoursesViewModel:
@@ -12,8 +13,11 @@ class CoursesViewModel:
     successful list response, while list and save errors describe each action.
     """
 
-    def __init__(self, service: CourseService) -> None:
+    def __init__(
+        self, service: CourseService, *, academic_state: AcademicState | None = None
+    ) -> None:
         self._service = service
+        self._academic_state = academic_state
         self.courses: tuple[CourseView, ...] = ()
         self.search = ""
         self.has_loaded = False
@@ -63,5 +67,7 @@ class CoursesViewModel:
         finally:
             self.is_saving = False
 
+        if self._academic_state is not None:
+            self._academic_state.notify(AcademicChange.COURSE_CREATED)
         self.load_courses()
         return saved

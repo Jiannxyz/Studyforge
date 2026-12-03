@@ -1,6 +1,7 @@
 """Presentation state for planner recommendations, previews, and saves."""
 
 from datetime import date
+from threading import Lock
 
 from services.academic_contracts import (
     PlanPreview,
@@ -12,6 +13,7 @@ from services.academic_contracts import (
 )
 from services.application_errors import ApplicationError, StalePlanError
 from services.planner_port import PlannerService
+from viewmodels.app_state import AcademicChange, AcademicState
 
 
 class PlannerViewModel:
@@ -22,10 +24,17 @@ class PlannerViewModel:
     """
 
     def __init__(
-        self, service: PlannerService, *, preferences: PreferencesView = PreferencesView()
+        self,
+        service: PlannerService,
+        *,
+        preferences: PreferencesView = PreferencesView(),
+        academic_state: AcademicState | None = None,
     ) -> None:
         self._service = service
+        self._academic_state = academic_state
         self._preview: PlanPreview | None = None
+        self._preview_revision = 0
+        self._preview_lock = Lock()
         self.default_budget_minutes = preferences.daily_budget_minutes
         self.ranked_topics: tuple[RankedTopic, ...] = ()
         self.sessions: tuple[StudySessionView, ...] = ()
@@ -38,6 +47,20 @@ class PlannerViewModel:
         self.session_error: str | None = None
         self.preview_error: str | None = None
         self.save_error: str | None = None
+        self._unsubscribe = (
+            academic_state.subscribe(self._on_academic_change)
+            if academic_state is not None
+            else None
+        )
+
+    def close(self) -> None:
+        """Unsubscribe when the planner view is no longer in use."""
+        if self._unsubscribe is not None:
+            self._unsubscribe()
+            self._unsubscribe = None
+
+    def _on_academic_change(self, _change: AcademicChange) -> None:
+        self.invalidate_preview()
 
     @property
     def preview(self) -> PlanPreview | None:
@@ -47,7 +70,8 @@ class PlannerViewModel:
     @property
     def can_save(self) -> bool:
         """Indicate whether the current preview has allocations ready to submit."""
-        return self._preview is not None and bool(self._preview.allocations) and not self.is_saving
+        preview = self._preview
+        return preview is not None and bool(preview.allocations) and not self.is_saving
 
     def load_rankings(self, course_id: int | None = None) -> bool:
         """Load ranked topics, preserving the last results on a service error."""
@@ -85,13 +109,19 @@ class PlannerViewModel:
 
     def invalidate_preview(self) -> None:
         """Clear the current preview when the user changes the date or budget."""
-        self._preview = None
+        self._clear_preview()
+
+    def _clear_preview(self) -> int:
+        with self._preview_lock:
+            self._preview = None
+            self._preview_revision += 1
+            return self._preview_revision
 
     def preview_plan(
         self, plan_date: date, budget_minutes: int | None = None
     ) -> PlanPreview | None:
         """Request a fresh preview for a date and an optional one-time budget override."""
-        self.invalidate_preview()
+        revision = self._clear_preview()
         self.preview_error = None
         self.save_error = None
         budget = self.default_budget_minutes if budget_minutes is None else budget_minutes
@@ -104,12 +134,19 @@ class PlannerViewModel:
 
         self.is_previewing = True
         try:
-            self._preview = self._service.preview_plan(plan_date, budget)
+            preview = self._service.preview_plan(plan_date, budget)
         except ApplicationError as exc:
             self.preview_error = str(exc)
+            return None
         finally:
             self.is_previewing = False
-        return self._preview
+
+        with self._preview_lock:
+            if revision != self._preview_revision:
+                self.preview_error = "Planning data changed. Generate a new preview."
+                return None
+            self._preview = preview
+            return preview
 
     def save_plan(self) -> PlanSaveResult | None:
         """Submit the current preview and reload sessions for its date after a save."""
@@ -133,5 +170,7 @@ class PlannerViewModel:
             self.is_saving = False
 
         self.invalidate_preview()
+        if self._academic_state is not None:
+            self._academic_state.notify(AcademicChange.PLAN_SAVED)
         self.load_sessions(on_date=preview.plan_date)
         return saved
