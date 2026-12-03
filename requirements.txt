@@ -1,13 +1,17 @@
 anyio==4.16.0
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.2.0
 arrow==1.4.0
 binaryornot==0.4.4
 certifi==2026.11.20
+cffi==2.1.1
 chardet==5.2.0
 charset-normalizer==3.5.3
 click==8.5.1
 colorama==0.4.6
 cookiecutter==2.7.1
 coverage==7.18.0
+cryptography==51.0.0
 flet==0.86.5
 flet-cli==0.86.5
 flet-desktop==0.86.5
@@ -24,6 +28,7 @@ msgpack==1.2.4
 oauthlib==4.0.1
 packaging==26.4
 pluggy==1.7.0
+pycparser==3.12
 Pygments==2.21.0
 pytest==9.0.2
 pytest-cov==7.0.0
