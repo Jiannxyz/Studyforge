@@ -36,6 +36,15 @@ class AuthorizationRepository:
 
     def initialize_roles(self, grants: Mapping[str, Set[str]]) -> None:
         """Seed the approved baseline once, preserving subsequent assignments and revocations."""
+        codes = sorted(set().union(*grants.values()))
+        format_update = self._connection.execute(
+            "INSERT OR IGNORE INTO security_state (name, value) VALUES ('permission_format', '1')"
+        )
+        if format_update.rowcount:
+            self._connection.executemany(
+                "UPDATE permissions SET code = ? WHERE code = ?",
+                ((code, code.replace(":", ".")) for code in codes),
+            )
         cursor = self._connection.execute(
             "INSERT OR IGNORE INTO security_state (name, value) VALUES ('role_matrix', '1')"
         )
@@ -44,7 +53,6 @@ class AuthorizationRepository:
         self._connection.executemany(
             "INSERT OR IGNORE INTO roles (name) VALUES (?)", ((role,) for role in grants)
         )
-        codes = sorted(set().union(*grants.values()))
         self._connection.executemany(
             "INSERT OR IGNORE INTO permissions (code) VALUES (?)", ((code,) for code in codes)
         )
@@ -116,17 +124,23 @@ class AuthorizationRepository:
         )
 
     def is_assigned(self, adviser_id: int, learner_id: int) -> bool:
-        """Check for an explicit assignment between active accounts."""
-        return (
-            self._connection.execute(
-                """
-            SELECT 1 FROM adviser_assignments AS a JOIN users AS u ON u.id = a.learner_id
-            WHERE a.adviser_id = ? AND a.learner_id = ? AND u.is_active = 1
-            """,
-                (adviser_id, learner_id),
-            ).fetchone()
-            is not None
+        """Check for an assignment to a currently active learner."""
+        return type(learner_id) is int and any(
+            user_id == learner_id for user_id, _ in self.assigned_learners(adviser_id)
         )
+
+    def assigned_learners(self, adviser_id: int) -> list[tuple[int, str]]:
+        """Return assignments to active accounts with access to their academic records."""
+        return self._connection.execute(
+            """
+            SELECT u.id, u.username FROM adviser_assignments AS a
+            JOIN users AS u ON u.id = a.learner_id
+            JOIN user_roles AS ur ON ur.user_id = u.id JOIN roles AS r ON r.id = ur.role_id
+            WHERE a.adviser_id = ? AND u.is_active = 1 AND r.name IN ('Student', 'Administrator')
+            ORDER BY u.username COLLATE NOCASE, u.id
+            """,
+            (adviser_id,),
+        ).fetchall()
 
     def assign_adviser(self, adviser_id: int, learner_id: int) -> None:
         """Record an assignment checked by the administration service."""
@@ -134,6 +148,20 @@ class AuthorizationRepository:
             "INSERT OR IGNORE INTO adviser_assignments (adviser_id, learner_id) VALUES (?, ?)",
             (adviser_id, learner_id),
         )
+
+    def unassign_adviser(self, adviser_id: int, learner_id: int) -> bool:
+        """Remove an adviser assignment checked by the administration service."""
+        return (
+            self._connection.execute(
+                "DELETE FROM adviser_assignments WHERE adviser_id = ? AND learner_id = ?",
+                (adviser_id, learner_id),
+            ).rowcount
+            == 1
+        )
+
+    def revoke_sessions(self, user_id: int) -> None:
+        """Invalidate existing sessions when an account loses an assigned role."""
+        self._connection.execute("DELETE FROM desktop_sessions WHERE user_id = ?", (user_id,))
 
     def active_admin_count(self) -> int:
         """Count active accounts holding the Administrator role."""

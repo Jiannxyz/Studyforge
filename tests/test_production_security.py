@@ -234,7 +234,7 @@ def test_roles_ownership_adviser_scope_and_revocation(installation, administrato
     with pytest.raises(AuthorizationDenied):
         admin.accounts.audit_entries()
     admin.accounts.assign_roles(student_id, set(), confirmation=admin_password)
-    with pytest.raises(AuthorizationDenied):
+    with pytest.raises(SessionUnavailableError):
         stud.courses.list_courses()
     admin.accounts.set_account_active(student_id, False, confirmation=admin_password)
     with pytest.raises(SessionUnavailableError):
@@ -317,7 +317,7 @@ def test_sensitive_admin_actions_require_password_and_permission_revocation_is_l
             """
             DELETE FROM role_permissions
             WHERE role_id = (SELECT id FROM roles WHERE name = 'Administrator')
-            AND permission_id = (SELECT id FROM permissions WHERE code = 'course.write')
+            AND permission_id = (SELECT id FROM permissions WHERE code = 'course:write')
             """
         )
     with pytest.raises(AuthorizationDenied):

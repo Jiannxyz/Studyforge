@@ -7,24 +7,53 @@ from pathlib import Path
 from data.authorization_repository import AuthorizationRepository
 from data.sqlite_connection import sqlite_transaction
 from security.audit import AuditLog
+from security.audit_checkpoint import AuditCheckpoint
 from security.authentication import Authentication, SessionUnavailableError
 from security.authorization import Authorization, AuthorizationDenied
-from services.application_errors import PersistenceError
+from services.application_errors import (
+    ConflictError,
+    NotFoundError,
+    PersistenceError,
+    ValidationError,
+)
 
 
 class ProtectedOperations:
     """Bind a production service to one opaque session and one database."""
 
-    def __init__(self, database: Path, token: str, auth: Authentication, audit: AuditLog) -> None:
+    def __init__(
+        self,
+        database: Path,
+        token: str,
+        auth: Authentication,
+        audit: AuditLog,
+        checkpoint: AuditCheckpoint,
+    ) -> None:
         self._database = database
         self._token = token
         self._auth = auth
         self._audit = audit
+        self._checkpoint = checkpoint
         self.authorization = Authorization(auth)
 
     def reauthenticate(self, password: str) -> None:
         """Require the current actor to confirm their password before an admin operation."""
         self._auth.reauthenticate(self._token, password)
+
+    def current_permissions(self) -> frozenset[str]:
+        """Read an active session's permissions for presentation."""
+        try:
+            with sqlite_transaction(self._database) as connection:
+                _, permissions = self.authorization.current_permissions(connection, self._token)
+                return permissions
+        except (AuthorizationDenied, SessionUnavailableError) as denial:
+            actor = denial.actor if isinstance(denial, AuthorizationDenied) else None
+            self._log_failed("workspace.permissions", "denied", actor, None)
+            raise
+        except sqlite3.Error as error:
+            raise PersistenceError(
+                "StudyForge could not read the workspace permissions."
+            ) from error
 
     def require_additional(self, connection: sqlite3.Connection, permission: str) -> None:
         """Require a second permission within an existing protected operation."""
@@ -46,6 +75,7 @@ class ProtectedOperations:
             with sqlite_transaction(self._database) as connection:
                 if write:
                     AuthorizationRepository(connection).reserve_write()
+                    self._checkpoint.verify(connection, required=True)
                 actor = self.authorization.require(connection, self._token, permission)
                 if scope is not None:
                     self.authorization.require_owner(connection, actor, *scope)
@@ -58,19 +88,27 @@ class ProtectedOperations:
         except (AuthorizationDenied, SessionUnavailableError) as denial:
             if actor is None and isinstance(denial, AuthorizationDenied):
                 actor = denial.actor
-            try:
-                with sqlite_transaction(self._database) as connection:
-                    AuthorizationRepository(connection).reserve_write()
-                    self._log(
-                        connection, action or permission, "denied", actor, scope or audit_target
-                    )
-            except sqlite3.Error as error:
-                raise PersistenceError("StudyForge could not record the denied action.") from error
+            self._log_failed(action or permission, "denied", actor, scope or audit_target)
+            raise
+        except (ConflictError, NotFoundError, ValidationError):
+            if write:
+                self._log_failed(action or permission, "failure", actor, scope or audit_target)
             raise
         except sqlite3.Error as error:
             raise PersistenceError(
                 "StudyForge could not complete the database operation."
             ) from error
+
+    def _log_failed(
+        self, action: str, outcome: str, actor: int | None, scope: tuple[str, int] | None
+    ) -> None:
+        try:
+            with sqlite_transaction(self._database) as connection:
+                AuthorizationRepository(connection).reserve_write()
+                self._checkpoint.verify(connection, required=True)
+                self._log(connection, action, outcome, actor, scope)
+        except sqlite3.Error as error:
+            raise PersistenceError("StudyForge could not record the failed action.") from error
 
     def _log(
         self,

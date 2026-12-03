@@ -38,6 +38,30 @@ class WorkspaceServices:
             raise ApplicationError("The StudyForge workspace services are incomplete.")
 
 
+@dataclass(frozen=True)
+class AccountView:
+    """Account details returned only through the administrator interface."""
+
+    user_id: int
+    username: str
+    display_name: str
+    is_active: bool
+    roles: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class AuditEventView:
+    """Read-only audit data for presentation to an authorized auditor."""
+
+    event_id: int
+    occurred_at: int
+    actor_id: int | None
+    action: str
+    outcome: str
+    resource_type: str | None
+    resource_id: int | None
+
+
 class DesktopAccounts(Protocol):
     """Account operations enforced by the production security boundary."""
 
@@ -63,6 +87,60 @@ class DesktopAccounts(Protocol):
         """Validate the current session and supply its protected services, or raise an error."""
         ...
 
+    def current_permissions(self) -> frozenset[str]:
+        """Return a live permission snapshot for navigation and presentation."""
+        ...
+
     def sign_out(self) -> None:
         """End the current session and revoke its access through the account boundary."""
+        ...
+
+    def list_accounts(self, search: str = "") -> list[AccountView]:
+        """List accounts with masked display names under live administrator permission."""
+        ...
+
+    def get_account(self, user_id: int) -> AccountView:
+        """Read one account with a masked display name."""
+        ...
+
+    def reveal_account_name(self, user_id: int, *, confirmation: str) -> str:
+        """Reveal one confidential display name after fresh password confirmation."""
+        ...
+
+    def create_account(
+        self, *, username: str, display_name: str, password: str, confirmation: str
+    ) -> int:
+        """Create an account after confirming the current administrator's password."""
+        ...
+
+    def update_account(self, user_id: int, *, display_name: str, confirmation: str) -> AccountView:
+        """Update the approved editable account field after reauthentication."""
+        ...
+
+    def set_account_active(self, user_id: int, active: bool, *, confirmation: str) -> None:
+        """Change another account's status and revoke sessions on deactivation."""
+        ...
+
+    def reset_password(self, user_id: int, password: str, *, confirmation: str) -> None:
+        """Reset an account password and revoke old sessions."""
+        ...
+
+    def assign_roles(self, user_id: int, role_names: set[str], *, confirmation: str) -> None:
+        """Replace another account's roles, with an empty set revoking all roles."""
+        ...
+
+    def assign_adviser(self, adviser_id: int, learner_id: int, *, confirmation: str) -> None:
+        """Assign a distinct active adviser and learner."""
+        ...
+
+    def unassign_adviser(self, adviser_id: int, learner_id: int, *, confirmation: str) -> None:
+        """Remove an adviser assignment under the administrator's live permission."""
+        ...
+
+    def audit_entries(self) -> tuple[AuditEventView, ...]:
+        """Read audit events using the auditor permission."""
+        ...
+
+    def verify_audit(self) -> bool:
+        """Verify the retained audit chain and the external checkpoint."""
         ...

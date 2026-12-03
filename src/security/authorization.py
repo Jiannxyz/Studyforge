@@ -10,30 +10,29 @@ from services.application_errors import ApplicationError
 
 _OWN = frozenset(
     {
-        "course.read",
-        "course.write",
-        "topic.read",
-        "topic.write",
-        "assessment.read",
-        "assessment.write",
-        "session.read",
-        "session.write",
-        "preferences.read",
-        "preferences.write",
-        "dashboard.read",
-        "undo.read",
-        "undo.apply",
+        "course:read",
+        "course:write",
+        "topic:read",
+        "topic:write",
+        "assessment:read",
+        "assessment:write",
+        "session:read",
+        "session:write",
+        "preferences:read",
+        "preferences:write",
+        "dashboard:read",
+        "undo:read",
+        "undo:apply",
     }
 )
 ROLE_GRANTS = MappingProxyType(
     {
         "Student": _OWN,
-        "Academic Adviser": frozenset({"advising.read", "study_plan.review"}),
-        "Administrator": _OWN | {"account.manage", "role.assign"},
-        "Auditor": frozenset({"audit.read"}),
+        "Academic Adviser": frozenset({"advising:read", "study_plan:review"}),
+        "Administrator": _OWN | {"account:manage", "role:assign"},
+        "Auditor": frozenset({"audit:read"}),
     }
 )
-_KNOWN_PERMISSIONS = frozenset().union(*ROLE_GRANTS.values())
 
 
 class AuthorizationDenied(ApplicationError):
@@ -59,16 +58,22 @@ class Authorization:
 
     def require(self, connection: sqlite3.Connection, token: str, permission: str) -> int:
         """Resolve a valid session and require a permission from the approved catalog."""
-        actor = self._auth.account_in_transaction(connection, token)
-        grants = AuthorizationRepository(connection).grants(actor)
-        if permission not in _KNOWN_PERMISSIONS or not compatible_roles(grants.keys()):
-            raise AuthorizationDenied("This action is unavailable to your account.", actor=actor)
-        if not any(
-            permission in codes and permission in ROLE_GRANTS[role]
-            for role, codes in grants.items()
-        ):
+        actor, permissions = self.current_permissions(connection, token)
+        if permission not in permissions:
             raise AuthorizationDenied("This action is unavailable to your account.", actor=actor)
         return actor
+
+    def current_permissions(
+        self, connection: sqlite3.Connection, token: str
+    ) -> tuple[int, frozenset[str]]:
+        """Return the live grant intersection for the active session."""
+        actor = self._auth.account_in_transaction(connection, token)
+        grants = AuthorizationRepository(connection).grants(actor)
+        if not compatible_roles(grants.keys()):
+            raise AuthorizationDenied("This action is unavailable to your account.", actor=actor)
+        return actor, frozenset().union(
+            *(codes & ROLE_GRANTS[role] for role, codes in grants.items())
+        )
 
     def require_owner(
         self, connection: sqlite3.Connection, actor: int, kind: str, record_id: int

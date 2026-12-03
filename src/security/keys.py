@@ -41,10 +41,20 @@ class InstallationKeys:
 
     def check_name(self, stored: str) -> None:
         """Verify a legacy encrypted value before binding an existing database."""
+        self.reveal_name(stored)
+
+    def reveal_name(self, stored: str) -> str:
+        """Decrypt a display name after the service has authorized its disclosure."""
+        if not isinstance(stored, str) or not stored.startswith("fernet:"):
+            raise PersistenceError("The stored account name could not be decrypted.")
         try:
-            Fernet(self.field_key).decrypt(stored.removeprefix("fernet:").encode("ascii"))
+            return (
+                Fernet(self.field_key)
+                .decrypt(stored.removeprefix("fernet:").encode("ascii"))
+                .decode()
+            )
         except (InvalidToken, UnicodeError) as error:
-            raise PersistenceError(_KEY_ERROR) from error
+            raise PersistenceError("The stored account name could not be decrypted.") from error
 
 
 def _parse_keys(audit: str, field_key: str) -> InstallationKeys:
@@ -78,15 +88,8 @@ def load_installation_keys(database: Path) -> InstallationKeys:
 
 
 def _load_local_keys(database: Path, key_path: Path) -> InstallationKeys:
-    if key_path.is_symlink():
-        raise PersistenceError(_KEY_ERROR)
-    if key_path.is_file():
-        if os.name == "posix" and key_path.stat().st_mode & 0o077:
-            raise PersistenceError(
-                "The StudyForge key file must be private to the application user."
-            )
-        stored = json.loads(key_path.read_text(encoding="utf-8"))
-        return _parse_keys(stored["audit"], stored["field"])
+    if key_path.is_symlink() or key_path.exists():
+        return _read_key_file(key_path)
     if database.exists():
         raise PersistenceError(_KEY_ERROR)
     if any((parent / ".git").exists() for parent in (key_path.parent, *key_path.parents)):
@@ -111,3 +114,12 @@ def _load_local_keys(database: Path, key_path: Path) -> InstallationKeys:
         handle.flush()
         os.fsync(handle.fileno())
     return keys
+
+
+def _read_key_file(path: Path) -> InstallationKeys:
+    if path.is_symlink() or not path.is_file():
+        raise PersistenceError(_KEY_ERROR)
+    if os.name == "posix" and path.stat().st_mode & 0o077:
+        raise PersistenceError("The StudyForge key file must be private to the application user.")
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    return _parse_keys(stored["audit"], stored["field"])

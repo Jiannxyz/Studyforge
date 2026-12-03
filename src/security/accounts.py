@@ -6,8 +6,8 @@ import sqlite3
 from pathlib import Path
 from threading import RLock
 
-from data.account_repository import AccountRepository
-from data.audit_repository import AuditEntry, AuditRepository
+from data.account_repository import AccountRepository, StoredAccount
+from data.audit_repository import AuditRepository
 from data.authorization_repository import AuthorizationRepository
 from data.sqlite_connection import sqlite_transaction
 from security.audit import AuditLog
@@ -16,7 +16,13 @@ from security.authentication import Authentication, SessionUnavailableError, has
 from security.authorization import ROLE_GRANTS, AuthorizationDenied, compatible_roles
 from security.keys import InstallationKeys, load_installation_keys
 from security.protected_operations import ProtectedOperations
-from services.account_port import AccountEntry, DesktopAccounts, WorkspaceServices
+from services.account_port import (
+    AccountEntry,
+    AccountView,
+    AuditEventView,
+    DesktopAccounts,
+    WorkspaceServices,
+)
 from services.application_errors import (
     ConflictError,
     NotFoundError,
@@ -38,7 +44,7 @@ class ProductionAccounts:
         self._checkpoint = AuditCheckpoint(
             database.parent / CHECKPOINT_FILENAME, keys.audit, keys.binding
         )
-        self._auth = Authentication(database, audit=self._audit.record_authentication)
+        self._auth = Authentication(database, audit=self._record_authentication)
         self._initialized = False
         self._token: str | None = None
         self._lock = RLock()
@@ -65,6 +71,7 @@ class ProductionAccounts:
                             for name in repo.encrypted_names():
                                 self._keys.check_name(name)
                             repo.set_once("key_binding", self._keys.binding)
+                        self._migrate_confidential_names(connection, repo)
                     has_accounts = repo.has_accounts()
                     if has_accounts:
                         repo.set_once("first_administrator_created", "1")
@@ -139,6 +146,10 @@ class ProductionAccounts:
                 dashboard=services,
             )
 
+    def current_permissions(self) -> frozenset[str]:
+        """Read navigation hints from the same rules applied to service calls."""
+        return self._access().current_permissions()
+
     def sign_out(self) -> None:
         """Drop the local token and revoke it from SQLite."""
         with self._lock:
@@ -168,7 +179,79 @@ class ProductionAccounts:
             except sqlite3.IntegrityError as error:
                 raise ConflictError("That username is already in use.") from error
 
-        return access.run("account.manage", create, write=True, action="account.create")
+        return access.run("account:manage", create, write=True, action="account.create")
+
+    def list_accounts(self, search: str = "") -> list[AccountView]:
+        """List accounts matching a login name after checking administrator access."""
+
+        def read(connection, actor):
+            if not isinstance(search, str):
+                raise ValidationError("Enter a username to search.")
+            query = search.strip().casefold()
+            return [
+                self._account_view(connection, row)
+                for row in AccountRepository(connection).list_accounts()
+                if query in row.username.casefold()
+            ]
+
+        return self._access().run("account:manage", read)
+
+    def get_account(self, user_id: int) -> AccountView:
+        """Read masked details for one authorized target account."""
+        return self._access().run(
+            "account:manage", lambda connection, actor: self._read_account(connection, user_id)
+        )
+
+    def reveal_account_name(self, user_id: int, *, confirmation: str) -> str:
+        """Reauthenticate and audit a deliberate reveal of the confidential field."""
+        access = self._access()
+        access.reauthenticate(confirmation)
+
+        def reveal(connection, actor):
+            row = AccountRepository(connection).get_account(user_id)
+            if row is None:
+                raise NotFoundError("This account is unavailable.")
+            return self._keys.reveal_name(row.stored_name)
+
+        return access.run(
+            "account:manage",
+            reveal,
+            write=True,
+            action="account.name.reveal",
+            audit_target=("account", user_id),
+        )
+
+    def update_account(self, user_id: int, *, display_name: str, confirmation: str) -> AccountView:
+        """Edit the encrypted display name after fresh administrator confirmation."""
+        access = self._access()
+        access.reauthenticate(confirmation)
+
+        def update(connection, actor):
+            repo = AccountRepository(connection)
+            if repo.get_account(user_id) is None:
+                raise NotFoundError("This account is unavailable.")
+            repo.set_display_name(
+                user_id, self._keys.protect_name(self._validated_name(display_name))
+            )
+            return self._read_account(connection, user_id)
+
+        return access.run(
+            "account:manage",
+            update,
+            write=True,
+            action="account.update",
+            audit_target=("account", user_id),
+        )
+
+    def _read_account(self, connection: sqlite3.Connection, user_id: int) -> AccountView:
+        row = AccountRepository(connection).get_account(user_id)
+        if row is None:
+            raise NotFoundError("This account is unavailable.")
+        return self._account_view(connection, row)
+
+    def _account_view(self, connection: sqlite3.Connection, row: StoredAccount) -> AccountView:
+        roles = tuple(sorted(AuthorizationRepository(connection).grants(row.user_id)))
+        return AccountView(row.user_id, row.username, "••••", row.is_active, roles)
 
     def set_account_active(self, user_id: int, active: bool, *, confirmation: str) -> None:
         """Deactivate or reactivate another account without removing the last active admin."""
@@ -195,7 +278,7 @@ class ProductionAccounts:
             repo.set_active(user_id, active)
 
         access.run(
-            "account.manage",
+            "account:manage",
             change,
             write=True,
             action="account.status",
@@ -214,7 +297,7 @@ class ProductionAccounts:
             repo.set_password(user_id, hash_password(password))
 
         access.run(
-            "account.manage",
+            "account:manage",
             reset,
             write=True,
             action="account.password_reset",
@@ -234,7 +317,7 @@ class ProductionAccounts:
                 raise NotFoundError("This account is unavailable.")
             return tuple(sorted(AuthorizationRepository(connection).grants(user_id)))
 
-        return self._access().run("account.manage", read)
+        return self._access().run("account:manage", read)
 
     def assign_roles(self, user_id: int, role_names: set[str], *, confirmation: str) -> None:
         """Replace another account's roles subject to compatibility and last-admin safeguards."""
@@ -257,10 +340,14 @@ class ProductionAccounts:
             ):
                 if roles.active_admin_count() == 1:
                     raise ConflictError("The last active administrator must keep that role.")
-            roles.assign_roles(user_id, role_names)
+            current = roles.grants(user_id).keys()
+            if current != role_names:
+                roles.assign_roles(user_id, role_names)
+                if current - role_names:
+                    roles.revoke_sessions(user_id)
 
         access.run(
-            "role.assign",
+            "role:assign",
             assign,
             write=True,
             action="role.assign",
@@ -288,16 +375,47 @@ class ProductionAccounts:
             roles.assign_adviser(adviser_id, learner_id)
 
         access.run(
-            "role.assign",
+            "role:assign",
             assign,
             write=True,
             action="adviser.assign",
             audit_target=("account", learner_id),
         )
 
-    def audit_entries(self) -> tuple[AuditEntry, ...]:
+    def unassign_adviser(self, adviser_id: int, learner_id: int, *, confirmation: str) -> None:
+        """Remove an adviser assignment after confirming the current administrator."""
+        access = self._access()
+        access.reauthenticate(confirmation)
+
+        def unassign(connection, actor):
+            if not AuthorizationRepository(connection).unassign_adviser(adviser_id, learner_id):
+                raise NotFoundError("This adviser assignment is unavailable.")
+
+        access.run(
+            "role:assign",
+            unassign,
+            write=True,
+            action="adviser.unassign",
+            audit_target=("account", learner_id),
+        )
+
+    def audit_entries(self) -> tuple[AuditEventView, ...]:
         """Read audit entries through the read-only auditor permission."""
-        return self._access().run("audit.read", lambda c, _: tuple(AuditRepository(c).in_order()))
+        return self._access().run(
+            "audit:read",
+            lambda c, _: tuple(
+                AuditEventView(
+                    row.event_id,
+                    row.occurred_at,
+                    row.actor_id,
+                    row.action,
+                    row.outcome,
+                    row.resource_type,
+                    row.resource_id,
+                )
+                for row in AuditRepository(c).in_order()
+            ),
+        )
 
     def verify_audit(self) -> bool:
         """Check audit integrity through the read-only auditor permission."""
@@ -306,7 +424,7 @@ class ProductionAccounts:
             self._checkpoint.verify(connection, required=True)
             return self._audit.verify_chain(connection)
 
-        return self._access().run("audit.read", verify)
+        return self._access().run("audit:read", verify)
 
     def _seal_audit(self, connection: sqlite3.Connection, repo: AccountRepository) -> None:
         self._checkpoint.verify(connection, required=repo.state("audit_checkpoint") is not None)
@@ -321,18 +439,53 @@ class ProductionAccounts:
         return self._token
 
     def _access(self) -> ProtectedOperations:
-        return ProtectedOperations(self._database, self._current_token(), self._auth, self._audit)
+        return ProtectedOperations(
+            self._database, self._current_token(), self._auth, self._audit, self._checkpoint
+        )
+
+    def _record_authentication(
+        self, connection: sqlite3.Connection, action: str, outcome: str, actor_id: int | None
+    ) -> None:
+        self._checkpoint.verify(connection, required=True)
+        self._audit.record_authentication(connection, action, outcome, actor_id)
 
     def _prepare_account(self, username: str, name: str, password: str) -> tuple[str, str, str]:
-        username = username.strip()
+        username = username.strip() if isinstance(username, str) else ""
         if not _USERNAME.fullmatch(username):
             raise ValidationError(
                 "Use a username of 3 to 64 letters, digits, dots, dashes, or underscores."
             )
-        name = name.strip()
-        if not 1 <= len(name) <= 100:
-            raise ValidationError("Enter a display name between 1 and 100 characters.")
-        return username, self._keys.protect_name(name), hash_password(password)
+        return (
+            username,
+            self._keys.protect_name(self._validated_name(name)),
+            hash_password(password),
+        )
+
+    @staticmethod
+    def _validated_name(name: str) -> str:
+        name = name.strip() if isinstance(name, str) else ""
+        if not 1 <= len(name) <= 100 or not name.isprintable():
+            raise ValidationError("Enter a display name of 1 to 100 printable characters.")
+        return name
+
+    def _migrate_confidential_names(
+        self, connection: sqlite3.Connection, repo: AccountRepository
+    ) -> None:
+        names = repo.legacy_names()
+        if names:
+            repo.scrub_replaced_names()
+        for user_id, name in names:
+            if not isinstance(name, str):
+                raise PersistenceError("The stored account name could not be protected.")
+            repo.set_display_name(user_id, self._keys.protect_name(name))
+            self._audit.append(
+                connection,
+                action="account.encrypt_legacy_name",
+                outcome="success",
+                actor_id=None,
+                resource_type="account",
+                resource_id=user_id,
+            )
 
 
 def build_accounts(database: Path) -> DesktopAccounts:

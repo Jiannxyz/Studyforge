@@ -2,7 +2,18 @@
 
 import sqlite3
 from contextlib import closing
+from dataclasses import dataclass, field
 from pathlib import Path
+
+
+@dataclass(frozen=True)
+class StoredAccount:
+    """Account information with its stored display-name representation."""
+
+    user_id: int
+    username: str
+    stored_name: str = field(repr=False)
+    is_active: bool
 
 
 def existing_key_binding(database: Path) -> str | None:
@@ -45,6 +56,44 @@ class AccountRepository:
                 "SELECT display_name FROM users WHERE display_name LIKE 'fernet:%'"
             )
         ]
+
+    def legacy_names(self) -> list[tuple[int, str]]:
+        """Find names stored before confidential-field encryption was introduced."""
+        return self._connection.execute(
+            "SELECT id, display_name FROM users WHERE display_name NOT LIKE 'fernet:%'"
+        ).fetchall()
+
+    def scrub_replaced_names(self) -> None:
+        """Have SQLite erase the cells replaced during the plaintext-name migration."""
+        self._connection.execute("PRAGMA secure_delete = ON")
+
+    def list_accounts(self) -> list[StoredAccount]:
+        """Return account rows ordered by login name and stable ID."""
+        return [
+            StoredAccount(user_id, username, name, bool(active))
+            for user_id, username, name, active in self._connection.execute(
+                "SELECT id, username, display_name, is_active FROM users ORDER BY username, id"
+            )
+        ]
+
+    def get_account(self, user_id: int) -> StoredAccount | None:
+        """Return the row for a valid account ID."""
+        if type(user_id) is not int or not 1 <= user_id < 2**63:
+            return None
+        row = self._connection.execute(
+            "SELECT id, username, display_name, is_active FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+        return StoredAccount(row[0], row[1], row[2], bool(row[3])) if row else None
+
+    def set_display_name(self, user_id: int, encrypted_name: str) -> None:
+        """Update the encrypted display name while preserving the login name and ID."""
+        self._connection.execute(
+            """
+            UPDATE users SET display_name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+            WHERE id = ?
+            """,
+            (encrypted_name, user_id),
+        )
 
     def create(self, username: str, encrypted_name: str, password_hash: str) -> int:
         """Persist an active account with validated credentials."""

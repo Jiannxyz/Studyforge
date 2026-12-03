@@ -42,10 +42,10 @@ class StoredUndo:
     def permission(self) -> str:
         """Return the current permission required to reverse the original operation."""
         return {
-            UndoEntity.COURSE: "course.write",
-            UndoEntity.TOPIC: "topic.write",
-            UndoEntity.ASSESSMENT_RESULT: "assessment.write",
-            UndoEntity.STUDY_SESSION: "session.write",
+            UndoEntity.COURSE: "course:write",
+            UndoEntity.TOPIC: "topic:write",
+            UndoEntity.ASSESSMENT_RESULT: "assessment:write",
+            UndoEntity.STUDY_SESSION: "session:write",
         }[self.entity]
 
 

@@ -110,7 +110,7 @@ class AcademicServices:
 
     def list_courses(self, search: str = "") -> list[CourseView]:
         return self._access.run(
-            "course.read",
+            "course:read",
             lambda c, actor: CourseRepository(c).list(
                 AuthorizationRepository(c).course_ids(actor), search
             ),
@@ -118,14 +118,14 @@ class AcademicServices:
 
     def get_course(self, course_id: int) -> CourseView:
         return self._access.run(
-            "course.read",
+            "course:read",
             lambda c, _: _present(CourseRepository(c).get(course_id)),
             scope=("course", course_id),
         )
 
     def create_course(self, draft: CourseDraft) -> Saved[CourseView]:
         return self._access.run(
-            "course.write",
+            "course:write",
             lambda c, actor: Saved(CourseRepository(c).create(actor, draft)),
             write=True,
             action="course.create",
@@ -133,7 +133,7 @@ class AcademicServices:
 
     def update_course(self, course_id: int, draft: CourseDraft) -> Saved[CourseView]:
         return self._access.run(
-            "course.write",
+            "course:write",
             lambda c, _: Saved(_present(CourseRepository(c).update(course_id, draft))),
             write=True,
             scope=("course", course_id),
@@ -141,7 +141,7 @@ class AcademicServices:
         )
 
     def delete_course(self, course_id: int) -> DeleteReceipt:
-        return self._delete(UndoEntity.COURSE, "course.write", course_id, "name")
+        return self._delete(UndoEntity.COURSE, "course:write", course_id, "name")
 
     def list_topics(self, course_id: int, search: str = "") -> list[TopicView]:
         def load(connection, actor):
@@ -152,11 +152,11 @@ class AcademicServices:
                 for topic in TopicRepository(connection).list(course_id, search)
             ]
 
-        return self._access.run("topic.read", load, scope=("course", course_id))
+        return self._access.run("topic:read", load, scope=("course", course_id))
 
     def get_topic(self, topic_id: int) -> TopicView:
         return self._access.run(
-            "topic.read",
+            "topic:read",
             lambda c, actor: self._read_topic(c, actor, topic_id),
             scope=("topic", topic_id),
         )
@@ -175,7 +175,7 @@ class AcademicServices:
             return Saved(self._read_topic(connection, actor, created.topic_id))
 
         return self._access.run(
-            "topic.write", create, write=True, scope=("course", course_id), action="topic.create"
+            "topic:write", create, write=True, scope=("course", course_id), action="topic.create"
         )
 
     def update_topic(self, topic_id: int, draft: TopicDraft) -> Saved[TopicView]:
@@ -184,24 +184,24 @@ class AcademicServices:
             return Saved(self._read_topic(connection, actor, topic_id))
 
         return self._access.run(
-            "topic.write", update, write=True, scope=("topic", topic_id), action="topic.update"
+            "topic:write", update, write=True, scope=("topic", topic_id), action="topic.update"
         )
 
     def delete_topic(self, topic_id: int) -> DeleteReceipt:
-        return self._delete(UndoEntity.TOPIC, "topic.write", topic_id, "title")
+        return self._delete(UndoEntity.TOPIC, "topic:write", topic_id, "title")
 
     def list_assessment_results(
         self, topic_id: int, search: str = ""
     ) -> list[AssessmentResultView]:
         return self._access.run(
-            "assessment.read",
+            "assessment:read",
             lambda c, _: AssessmentResultRepository(c).list(topic_id, search),
             scope=("topic", topic_id),
         )
 
     def get_assessment_result(self, result_id: int) -> AssessmentResultView:
         return self._access.run(
-            "assessment.read",
+            "assessment:read",
             lambda c, _: _present(AssessmentResultRepository(c).get(result_id)),
             scope=("assessment_result", result_id),
         )
@@ -210,7 +210,7 @@ class AcademicServices:
         self, topic_id: int, draft: AssessmentResultDraft
     ) -> Saved[AssessmentResultView]:
         return self._access.run(
-            "assessment.write",
+            "assessment:write",
             lambda c, _: Saved(
                 AssessmentResultRepository(c).create(topic_id, draft, as_of=date.today())
             ),
@@ -223,7 +223,7 @@ class AcademicServices:
         self, result_id: int, draft: AssessmentResultDraft
     ) -> Saved[AssessmentResultView]:
         return self._access.run(
-            "assessment.write",
+            "assessment:write",
             lambda c, _: Saved(
                 _present(AssessmentResultRepository(c).update(result_id, draft, as_of=date.today()))
             ),
@@ -234,12 +234,12 @@ class AcademicServices:
 
     def delete_assessment_result(self, result_id: int) -> DeleteReceipt:
         return self._delete(
-            UndoEntity.ASSESSMENT_RESULT, "assessment.write", result_id, "assessment_name"
+            UndoEntity.ASSESSMENT_RESULT, "assessment:write", result_id, "assessment_name"
         )
 
     def rank_topics(self, course_id: int | None = None) -> list[RankedTopic]:
         return self._access.run(
-            "session.read",
+            "session:read",
             lambda c, actor: rank_topics(
                 _snapshot(c, actor, datetime.now().astimezone()), course_id
             ),
@@ -268,19 +268,19 @@ class AcademicServices:
             )
 
         return self._access.run(
-            "session.read", load, scope=("topic", topic_id) if topic_id is not None else None
+            "session:read", load, scope=("topic", topic_id) if topic_id is not None else None
         )
 
     def get_session(self, session_id: int) -> StudySessionView:
         return self._access.run(
-            "session.read",
+            "session:read",
             lambda c, _: _present(StudySessionRepository(c).get(session_id)),
             scope=("study_session", session_id),
         )
 
     def create_session(self, topic_id: int, draft: SessionDraft) -> Saved[StudySessionView]:
         return self._access.run(
-            "session.write",
+            "session:write",
             lambda c, _: Saved(
                 StudySessionRepository(c).create(topic_id, draft, as_of=date.today())
             ),
@@ -312,7 +312,7 @@ class AcademicServices:
             return Saved(record, undo_id)
 
         return self._access.run(
-            "session.write",
+            "session:write",
             reschedule,
             write=True,
             scope=("study_session", session_id),
@@ -351,7 +351,7 @@ class AcademicServices:
             return Saved(record, undo_id)
 
         return self._access.run(
-            "session.write",
+            "session:write",
             change,
             write=True,
             scope=("study_session", session_id),
@@ -359,21 +359,21 @@ class AcademicServices:
         )
 
     def delete_session(self, session_id: int) -> DeleteReceipt:
-        return self._delete(UndoEntity.STUDY_SESSION, "session.write", session_id, "session_id")
+        return self._delete(UndoEntity.STUDY_SESSION, "session:write", session_id, "session_id")
 
     def get_preferences(self) -> PreferencesView:
-        return self._access.run("preferences.read", _preferences)
+        return self._access.run("preferences:read", _preferences)
 
     def save_preferences(self, data: PreferencesInput) -> PreferencesView:
         def save(connection, actor):
             stored = PreferencesRepository(connection).save(actor, data)
             return PreferencesView(stored.daily_budget_minutes, stored.theme)
 
-        return self._access.run("preferences.write", save, write=True, action="preferences.update")
+        return self._access.run("preferences:write", save, write=True, action="preferences.update")
 
     def get_dashboard(self) -> DashboardView:
         return self._access.run(
-            "dashboard.read",
+            "dashboard:read",
             lambda c, actor: dashboard_view(
                 _snapshot(c, actor, datetime.now().astimezone()), _preferences(c, actor)
             ),
@@ -393,7 +393,7 @@ class AcademicServices:
             except ValueError as error:
                 raise ValidationError(str(error)) from error
 
-        result = self._access.run("session.read", preview)
+        result = self._access.run("session:read", preview)
         with self._preview_lock:
             if len(self._previews) >= 64:
                 del self._previews[next(iter(self._previews))]
@@ -448,7 +448,7 @@ class AcademicServices:
             )
             return PlanSaveResult(rows, sum(row.planned_minutes for row in rows))
 
-        return self._access.run("session.write", save, write=True, action="plan.save")
+        return self._access.run("session:write", save, write=True, action="plan.save")
 
     @staticmethod
     def _decode_receipt(receipt: str, plan_date: date) -> tuple[StudySessionView, ...]:
@@ -463,7 +463,7 @@ class AcademicServices:
         )
 
     def list_available_undo(self) -> list[UndoSummary]:
-        return self._access.run("undo.read", lambda c, actor: AcademicMutations(c).list_undo(actor))
+        return self._access.run("undo:read", lambda c, actor: AcademicMutations(c).list_undo(actor))
 
     def undo(self, undo_id: int) -> UndoReceipt:
         def reverse(connection, actor):
@@ -483,7 +483,7 @@ class AcademicServices:
             mutations.reverse(action, datetime.now(UTC))
             return UndoReceipt(undo_id, {action.entity: (action.record_id,)})
 
-        return self._access.run("undo.apply", reverse, write=True, action="undo.apply")
+        return self._access.run("undo:apply", reverse, write=True, action="undo.apply")
 
     def _delete(
         self, entity: UndoEntity, permission: str, record_id: int, label: str
@@ -515,7 +515,7 @@ class AcademicServices:
             self._access.authorization.require_adviser(connection, actor, learner_id)
             return dashboard_summary(_snapshot(connection, learner_id, datetime.now().astimezone()))
 
-        return self._access.run("advising.read", load)
+        return self._access.run("advising:read", load)
 
     def submit_plan(self, preview_ref: str) -> int:
         """Submit an already saved plan belonging to the current account."""
@@ -533,7 +533,7 @@ class AcademicServices:
                 )
             return mutations.submit_plan(actor, day, datetime.now(UTC).isoformat(), allocations)
 
-        return self._access.run("session.write", submit, write=True, action="plan.submit")
+        return self._access.run("session:write", submit, write=True, action="plan.submit")
 
     def review_plan(self, submission_id: int, decision: str) -> None:
         """Allow an assigned adviser to review another account's submitted plan once."""
@@ -548,7 +548,7 @@ class AcademicServices:
                 raise ConflictError("This plan has already been reviewed.")
 
         self._access.run(
-            "study_plan.review",
+            "study_plan:review",
             review,
             write=True,
             action="study_plan.review",
