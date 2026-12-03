@@ -1,9 +1,10 @@
-"""SQLite persistence for course, topic, and assessment business records."""
+"""SQLite persistence for academic business records."""
 
 import sqlite3
 from collections.abc import Iterable
 from contextlib import closing
-from datetime import date
+from dataclasses import replace
+from datetime import date, datetime
 
 from data.course_mapping import course_view_from_row
 from services.academic_contracts import (
@@ -11,10 +12,18 @@ from services.academic_contracts import (
     AssessmentResultView,
     CourseDraft,
     CourseView,
+    SessionDraft,
+    SessionStatus,
+    StudySessionView,
     TopicDraft,
     TopicRecord,
 )
-from services.academic_workflow import validate_assessment_date
+from services.academic_workflow import (
+    validate_assessment_date,
+    validate_session_reschedule,
+    validate_session_schedule,
+    validate_session_transition,
+)
 from services.application_errors import (
     ConflictError,
     NotFoundError,
@@ -354,3 +363,198 @@ class AssessmentResultRepository:
         except sqlite3.Error as error:
             raise PersistenceError("The assessment result could not be saved.") from error
         return _assessment_from_row(row) if row is not None else None
+
+
+_ACTIVE_STUDY_SESSIONS = """
+    SELECT s.* FROM study_sessions AS s
+    JOIN topics AS t ON t.topic_id = s.topic_id
+    JOIN courses AS c ON c.course_id = t.course_id
+    WHERE s.deleted_at IS NULL AND t.deleted_at IS NULL AND c.deleted_at IS NULL
+"""
+
+
+def _session_from_row(row: sqlite3.Row) -> StudySessionView:
+    try:
+        outcome = row["outcome_at"]
+        return StudySessionView(
+            session_id=row["session_id"],
+            topic_id=row["topic_id"],
+            scheduled_date=date.fromisoformat(row["scheduled_date"]),
+            planned_minutes=row["planned_minutes"],
+            actual_minutes=row["actual_minutes"],
+            status=SessionStatus(row["status"]),
+            outcome_at=datetime.fromisoformat(outcome) if outcome is not None else None,
+            rescheduled_from_id=row["rescheduled_from_id"],
+        )
+    except (IndexError, TypeError, ValueError) as error:
+        raise PersistenceError("The saved study session could not be read.") from error
+
+
+class StudySessionRepository:
+    """Persist study sessions in the caller's transaction for supplied academic IDs.
+
+    Soft deletion and restoration use ``deleted_at`` in the service's undo
+    transaction. The service checks active replacements before deleting a parent.
+    """
+
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        _require_transaction(connection, "study session")
+        self._connection = connection
+
+    def create(self, topic_id: int, draft: SessionDraft, *, as_of: date) -> StudySessionView:
+        """Store one planned session for an active topic on or after the local date."""
+        _validate_id(topic_id, "topic ID")
+        validate_session_schedule(draft, as_of=as_of)
+        return self._insert(topic_id, draft)
+
+    def create_many(
+        self, sessions: Iterable[tuple[int, SessionDraft]], *, as_of: date
+    ) -> tuple[StudySessionView, ...]:
+        """Insert a validated plan's drafts as one batch in the current transaction.
+
+        The caller supplies drafts after checking the preview and current budget.
+        """
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                cursor.execute("SAVEPOINT study_session_batch")
+                try:
+                    saved = tuple(
+                        self.create(topic_id, draft, as_of=as_of) for topic_id, draft in sessions
+                    )
+                except BaseException:
+                    cursor.execute("ROLLBACK TO study_session_batch")
+                    raise
+                finally:
+                    cursor.execute("RELEASE study_session_batch")
+        except sqlite3.Error as error:
+            raise PersistenceError("The study sessions could not be saved together.") from error
+        return saved
+
+    def get(self, session_id: int) -> StudySessionView | None:
+        """Return an active session by ID when its topic and course are active."""
+        _validate_id(session_id, "session ID")
+        rows = self._read(_ACTIVE_STUDY_SESSIONS + " AND s.session_id = ?", (session_id,))
+        return rows[0] if rows else None
+
+    def list(
+        self, topic_id: int, *, on_date: date | None = None, status: SessionStatus | None = None
+    ) -> list[StudySessionView]:
+        """List active sessions for a topic in scheduled date and ID order."""
+        _validate_id(topic_id, "topic ID")
+        if on_date is not None and type(on_date) is not date:
+            raise ValidationError("Choose a local calendar date to filter study sessions.")
+        if status is not None and not isinstance(status, SessionStatus):
+            raise ValidationError("Choose a valid study-session status.")
+        day = on_date.isoformat() if on_date is not None else None
+        return self._read(
+            _ACTIVE_STUDY_SESSIONS
+            + """
+            AND s.topic_id = ? AND (? IS NULL OR s.scheduled_date = ?)
+            AND (? IS NULL OR s.status = ?)
+            ORDER BY s.scheduled_date, s.session_id
+            """,
+            (topic_id, day, day, status, status),
+        )
+
+    def terminal_history(self, topic_id: int) -> list[StudySessionView]:
+        """List active completed and missed records without changing overdue sessions."""
+        return [
+            session
+            for session in self.list(topic_id)
+            if session.status in (SessionStatus.COMPLETED, SessionStatus.MISSED)
+        ]
+
+    def change_status(
+        self,
+        session_id: int,
+        new_status: SessionStatus,
+        *,
+        as_of: date,
+        actual_minutes: int | None = None,
+        outcome_at: datetime | None = None,
+    ) -> StudySessionView | None:
+        """Apply an ordinary transition using the service's local date and UTC outcome time."""
+        current = self.get(session_id)
+        if current is None:
+            return None
+        validate_session_transition(current, new_status, as_of=as_of, actual_minutes=actual_minutes)
+        updated = replace(
+            current, status=new_status, actual_minutes=actual_minutes, outcome_at=outcome_at
+        )
+        return self._write(
+            """
+            UPDATE study_sessions SET status = ?, actual_minutes = ?, outcome_at = ?
+            WHERE session_id = ? RETURNING *
+            """,
+            (
+                updated.status,
+                updated.actual_minutes,
+                updated.outcome_at.isoformat() if updated.outcome_at is not None else None,
+                session_id,
+            ),
+        )
+
+    def reschedule(
+        self, session_id: int, draft: SessionDraft, *, as_of: date
+    ) -> StudySessionView | None:
+        """Move a planned session in place or create a replacement for a missed one."""
+        current = self.get(session_id)
+        if current is None:
+            return None
+        validate_session_reschedule(current, draft, as_of=as_of)
+        if current.status == SessionStatus.MISSED:
+            return self._insert(current.topic_id, draft, rescheduled_from_id=session_id)
+        return self._write(
+            """
+            UPDATE study_sessions SET scheduled_date = ?, planned_minutes = ?
+            WHERE session_id = ? RETURNING *
+            """,
+            (draft.scheduled_date.isoformat(), draft.planned_minutes, session_id),
+        )
+
+    def _insert(
+        self, topic_id: int, draft: SessionDraft, *, rescheduled_from_id: int | None = None
+    ) -> StudySessionView:
+        session = self._write(
+            """
+            INSERT INTO study_sessions (
+                topic_id, scheduled_date, planned_minutes, rescheduled_from_id
+            )
+            SELECT t.topic_id, ?, ?, ?
+            FROM topics AS t JOIN courses AS c ON c.course_id = t.course_id
+            WHERE t.topic_id = ? AND t.deleted_at IS NULL AND c.deleted_at IS NULL
+            RETURNING *
+            """,
+            (
+                draft.scheduled_date.isoformat(),
+                draft.planned_minutes,
+                rescheduled_from_id,
+                topic_id,
+            ),
+        )
+        if session is None:
+            raise NotFoundError("The topic is unavailable.")
+        return session
+
+    def _read(self, statement: str, parameters: tuple[object, ...]) -> list[StudySessionView]:
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                cursor.row_factory = sqlite3.Row
+                return [_session_from_row(row) for row in cursor.execute(statement, parameters)]
+        except sqlite3.Error as error:
+            raise PersistenceError("The study sessions could not be read.") from error
+
+    def _write(self, statement: str, parameters: tuple[object, ...]) -> StudySessionView | None:
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                cursor.row_factory = sqlite3.Row
+                row = cursor.execute(statement, parameters).fetchone()
+        except sqlite3.IntegrityError as error:
+            if error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+                raise ConflictError(
+                    "A study session already occupies that date or has an active replacement."
+                ) from error
+            raise PersistenceError("The study session could not be saved.") from error
+        except sqlite3.Error as error:
+            raise PersistenceError("The study session could not be saved.") from error
+        return _session_from_row(row) if row is not None else None

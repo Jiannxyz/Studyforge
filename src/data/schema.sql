@@ -44,3 +44,38 @@ CREATE TABLE IF NOT EXISTS assessment_results (
 CREATE UNIQUE INDEX IF NOT EXISTS assessment_results_active_attempt
     ON assessment_results (topic_id, assessment_name_key, attempt_no)
     WHERE deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS study_sessions (
+    session_id INTEGER PRIMARY KEY CHECK (session_id > 0),
+    topic_id INTEGER NOT NULL REFERENCES topics(topic_id),
+    scheduled_date TEXT NOT NULL CHECK (date(scheduled_date, '+0 days') IS scheduled_date),
+    planned_minutes INTEGER NOT NULL
+        CHECK (typeof(planned_minutes) = 'integer' AND planned_minutes BETWEEN 1 AND 1440),
+    actual_minutes INTEGER CHECK (
+        actual_minutes IS NULL
+        OR (typeof(actual_minutes) = 'integer' AND actual_minutes BETWEEN 1 AND 1440)
+    ),
+    status TEXT NOT NULL DEFAULT 'planned'
+        CHECK (status IN ('planned', 'in_progress', 'completed', 'missed')),
+    outcome_at TEXT CHECK (
+        outcome_at IS NULL
+        OR (datetime(outcome_at) IS NOT NULL AND substr(outcome_at, -6) = '+00:00')
+    ),
+    rescheduled_from_id INTEGER REFERENCES study_sessions(session_id)
+        CHECK (rescheduled_from_id <> session_id),
+    deleted_at TEXT,
+    CHECK ((status IN ('completed', 'missed')) = (outcome_at IS NOT NULL)),
+    CHECK (status <> 'completed' OR actual_minutes IS NOT NULL)
+);
+
+CREATE INDEX IF NOT EXISTS study_sessions_active_topic_history
+    ON study_sessions (topic_id, scheduled_date, session_id)
+    WHERE deleted_at IS NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS study_sessions_active_open_topic_day
+    ON study_sessions (topic_id, scheduled_date)
+    WHERE deleted_at IS NULL AND status IN ('planned', 'in_progress');
+
+CREATE UNIQUE INDEX IF NOT EXISTS study_sessions_active_replacement
+    ON study_sessions (rescheduled_from_id)
+    WHERE deleted_at IS NULL AND rescheduled_from_id IS NOT NULL;

@@ -1,5 +1,6 @@
 """Presentation state for planner recommendations, previews, and saves."""
 
+from collections.abc import Callable
 from datetime import date
 from threading import Lock
 
@@ -8,10 +9,14 @@ from services.academic_contracts import (
     PlanSaveResult,
     PreferencesView,
     RankedTopic,
+    Saved,
+    SessionDraft,
     SessionStatus,
     StudySessionView,
+    validate_actual_minutes,
 )
-from services.application_errors import ApplicationError, StalePlanError
+from services.academic_workflow import available_session_transitions
+from services.application_errors import ApplicationError, StalePlanError, ValidationError
 from services.planner_port import PlannerService
 from viewmodels.app_state import AcademicChange, AcademicState
 
@@ -35,16 +40,28 @@ class PlannerViewModel:
         self._preview: PlanPreview | None = None
         self._preview_revision = 0
         self._preview_lock = Lock()
+        self._rankings_course_id: int | None = None
+        self._has_loaded_rankings = False
         self.default_budget_minutes = preferences.daily_budget_minutes
         self.ranked_topics: tuple[RankedTopic, ...] = ()
         self.sessions: tuple[StudySessionView, ...] = ()
         self.sessions_on_date: date | None = None
+        self.sessions_topic_id: int | None = None
+        self.sessions_status: SessionStatus | None = None
+        self.has_loaded_sessions = False
+        self.selected_session: StudySessionView | None = None
+        self.last_session_save: Saved[StudySessionView] | None = None
+        self.last_plan_save: PlanSaveResult | None = None
         self.is_loading_rankings = False
         self.is_loading_sessions = False
+        self.is_loading_session_detail = False
+        self.is_saving_session = False
         self.is_previewing = False
         self.is_saving = False
         self.ranking_error: str | None = None
         self.session_error: str | None = None
+        self.session_detail_error: str | None = None
+        self.session_save_error: str | None = None
         self.preview_error: str | None = None
         self.save_error: str | None = None
         self._unsubscribe = (
@@ -79,6 +96,8 @@ class PlannerViewModel:
         self.is_loading_rankings = True
         try:
             self.ranked_topics = tuple(self._service.rank_topics(course_id))
+            self._rankings_course_id = course_id
+            self._has_loaded_rankings = True
         except ApplicationError as exc:
             self.ranking_error = str(exc)
             return False
@@ -100,12 +119,112 @@ class PlannerViewModel:
                 self._service.list_sessions(on_date=on_date, topic_id=topic_id, status=status)
             )
             self.sessions_on_date = on_date
+            self.sessions_topic_id = topic_id
+            self.sessions_status = status
+            self.has_loaded_sessions = True
         except ApplicationError as exc:
             self.session_error = str(exc)
             return False
         finally:
             self.is_loading_sessions = False
         return True
+
+    @property
+    def sessions_are_empty(self) -> bool:
+        """Indicate whether the last confirmed session query returned no rows."""
+        return self.has_loaded_sessions and not self.sessions
+
+    def refresh_sessions(self) -> bool:
+        """Reload session history using the last confirmed filters."""
+        return self.load_sessions(
+            self.sessions_on_date, self.sessions_topic_id, self.sessions_status
+        )
+
+    def load_session(self, session_id: int) -> StudySessionView | None:
+        """Load a session's details while preserving the last detail on failure."""
+        self.session_detail_error = None
+        self.is_loading_session_detail = True
+        try:
+            session = self._service.get_session(session_id)
+        except ApplicationError as exc:
+            self.session_detail_error = str(exc)
+            return None
+        finally:
+            self.is_loading_session_detail = False
+        self.selected_session = session
+        return session
+
+    def available_transitions(
+        self, session: StudySessionView, *, as_of: date
+    ) -> tuple[SessionStatus, ...]:
+        """Return the status actions the view can offer for a session and local date."""
+        return available_session_transitions(session, as_of=as_of)
+
+    def create_session(
+        self, topic_id: int, scheduled_date: date, planned_minutes: int
+    ) -> Saved[StudySessionView] | None:
+        """Validate the form and submit a new planned session."""
+        return self._save_session(
+            lambda: self._service.create_session(
+                topic_id,
+                SessionDraft(scheduled_date=scheduled_date, planned_minutes=planned_minutes),
+            )
+        )
+
+    def reschedule_session(
+        self, session_id: int, scheduled_date: date, planned_minutes: int
+    ) -> Saved[StudySessionView] | None:
+        """Submit a new date and duration for an eligible session."""
+        return self._save_session(
+            lambda: self._service.reschedule_session(
+                session_id,
+                SessionDraft(scheduled_date=scheduled_date, planned_minutes=planned_minutes),
+            )
+        )
+
+    def change_session_status(
+        self, session_id: int, status: SessionStatus, actual_minutes: int | None = None
+    ) -> Saved[StudySessionView] | None:
+        """Ask the service to start, complete, or mark a session missed."""
+
+        def change() -> Saved[StudySessionView]:
+            if not isinstance(status, SessionStatus):
+                raise ValidationError("Choose a valid study-session status.")
+            validate_actual_minutes(actual_minutes, required=status == SessionStatus.COMPLETED)
+            return self._service.change_session_status(session_id, status, actual_minutes)
+
+        return self._save_session(change)
+
+    def _save_session(
+        self, save: Callable[[], Saved[StudySessionView]]
+    ) -> Saved[StudySessionView] | None:
+        self.session_save_error = None
+        self.is_saving_session = True
+        try:
+            saved = save()
+        except ApplicationError as exc:
+            self.session_save_error = str(exc)
+            return None
+        finally:
+            self.is_saving_session = False
+
+        self.last_session_save = saved
+        if (
+            self.selected_session is not None
+            and self.selected_session.session_id == saved.record.session_id
+        ):
+            self.selected_session = saved.record
+            self.session_detail_error = None
+        self._notify_session_change(AcademicChange.STUDY_SESSIONS_CHANGED)
+        self.refresh_sessions()
+        if saved.record.outcome_at is not None and self._has_loaded_rankings:
+            self.load_rankings(self._rankings_course_id)
+        return saved
+
+    def _notify_session_change(self, change: AcademicChange) -> None:
+        self.invalidate_preview()
+        if self._academic_state is not None:
+            self._academic_state.notify(change)
 
     def invalidate_preview(self) -> None:
         """Clear the current preview when the user changes the date or budget."""
@@ -169,8 +288,7 @@ class PlannerViewModel:
         finally:
             self.is_saving = False
 
-        self.invalidate_preview()
-        if self._academic_state is not None:
-            self._academic_state.notify(AcademicChange.PLAN_SAVED)
+        self.last_plan_save = saved
+        self._notify_session_change(AcademicChange.PLAN_SAVED)
         self.load_sessions(on_date=preview.plan_date)
         return saved

@@ -12,12 +12,22 @@ from services.academic_contracts import (
     PlanSaveResult,
     PreferencesView,
     RankedTopic,
+    Saved,
+    SessionDraft,
     SessionStatus,
     StudySessionView,
 )
-from services.application_errors import PersistenceError, StalePlanError, ValidationError
+from services.application_errors import (
+    ConflictError,
+    InvalidTransitionError,
+    NotFoundError,
+    PersistenceError,
+    StalePlanError,
+    ValidationError,
+)
 from services.learning_engine import LearningRisk
 from services.planner_port import PlannerService
+from viewmodels.app_state import AcademicChange, AcademicState
 from viewmodels.planner import PlannerViewModel
 
 DAY = date(2026, 12, 3)
@@ -226,6 +236,7 @@ def test_retryable_save_error_keeps_same_preview_and_success_refreshes_plan_date
     service.save_plan.side_effect = save_plan
     service.list_sessions.return_value = [EXISTING, NEW_SESSION]
     assert planner.save_plan() is RECEIPT
+    assert planner.last_plan_save is RECEIPT
     assert planner.preview is None and not planner.can_save and not planner.is_saving
     assert planner.save_error is None
     assert planner.sessions == (EXISTING, NEW_SESSION)
@@ -252,3 +263,163 @@ def test_successful_save_returns_receipt_when_refresh_fails(service):
     assert planner.sessions == (EXISTING, NEW_SESSION)
     assert planner.session_error is None
     service.save_plan.assert_called_once_with(PREVIEW)
+
+
+def test_session_details_empty_history_and_refresh_preserve_filters(service):
+    planner = PlannerViewModel(service)
+    assert not planner.sessions_are_empty
+    service.list_sessions.return_value = []
+    assert planner.load_sessions(PLAN_DAY, 1, SessionStatus.COMPLETED)
+    assert planner.sessions_are_empty
+
+    def get_session(session_id):
+        assert session_id == EXISTING.session_id and planner.is_loading_session_detail
+        return EXISTING
+
+    service.get_session.side_effect = get_session
+    assert planner.load_session(EXISTING.session_id) == EXISTING
+    service.get_session.side_effect = NotFoundError("The study session is unavailable.")
+    assert planner.load_session(99) is None
+    assert planner.selected_session == EXISTING
+    assert planner.session_detail_error == "The study session is unavailable."
+    assert not planner.is_loading_session_detail
+
+    service.list_sessions.side_effect = PersistenceError("Could not refresh sessions.")
+    assert not planner.load_sessions(DAY, 2, SessionStatus.MISSED)
+    assert planner.sessions_are_empty
+    service.list_sessions.side_effect = None
+    assert planner.refresh_sessions()
+    service.list_sessions.assert_called_with(
+        on_date=PLAN_DAY, topic_id=1, status=SessionStatus.COMPLETED
+    )
+
+
+def test_manual_schedule_and_reschedule_publish_once_per_confirmed_save(service):
+    state = AcademicState()
+    events = Mock()
+    state.subscribe(events)
+    planner = PlannerViewModel(service, academic_state=state)
+    another_planner = PlannerViewModel(service, academic_state=state)
+    assert planner.preview_plan(PLAN_DAY) is PREVIEW
+    assert another_planner.preview_plan(PLAN_DAY) is PREVIEW
+
+    def create(topic_id, draft):
+        assert planner.is_saving_session
+        assert (topic_id, draft) == (1, SessionDraft(scheduled_date=PLAN_DAY, planned_minutes=30))
+        return Saved(EXISTING)
+
+    service.list_sessions.return_value = [EXISTING]
+    service.create_session.side_effect = create
+    assert planner.create_session(1, PLAN_DAY, 30) == Saved(EXISTING)
+    assert planner.preview is another_planner.preview is None
+    assert planner.sessions == (EXISTING,)
+    events.assert_called_once_with(AcademicChange.STUDY_SESSIONS_CHANGED)
+
+    service.get_session.return_value = EXISTING
+    assert planner.load_session(EXISTING.session_id) == EXISTING
+    moved = replace(EXISTING, scheduled_date=PLAN_DAY + timedelta(days=1), planned_minutes=45)
+    receipt = Saved(moved, undo_id=20)
+    service.reschedule_session.return_value = receipt
+    service.list_sessions.return_value = [moved]
+    assert planner.reschedule_session(EXISTING.session_id, moved.scheduled_date, 45) is receipt
+    service.reschedule_session.assert_called_once_with(
+        EXISTING.session_id, SessionDraft(scheduled_date=moved.scheduled_date, planned_minutes=45)
+    )
+    assert planner.selected_session == moved and planner.sessions == (moved,)
+    assert planner.last_session_save is receipt and not planner.is_saving_session
+    assert events.call_count == 2
+
+
+def test_session_status_commands_use_workflow_and_keep_receipt_after_refresh_error(service):
+    state = AcademicState()
+    events = Mock()
+    state.subscribe(events)
+    planner = PlannerViewModel(service, academic_state=state)
+    service.list_sessions.return_value = [EXISTING]
+    assert planner.load_sessions(PLAN_DAY, 1, SessionStatus.PLANNED)
+    service.rank_topics.return_value = [RECOMMENDATION]
+    assert planner.load_rankings(course_id=7)
+    assert planner.preview_plan(PLAN_DAY) is PREVIEW
+    assert planner.available_transitions(EXISTING, as_of=DAY) == ()
+    assert planner.available_transitions(EXISTING, as_of=PLAN_DAY) == (
+        SessionStatus.IN_PROGRESS,
+        SessionStatus.MISSED,
+    )
+
+    started = replace(EXISTING, status=SessionStatus.IN_PROGRESS)
+    undoable_start = Saved(started, undo_id=21)
+    service.change_session_status.return_value = undoable_start
+    service.list_sessions.side_effect = PersistenceError("Could not refresh sessions.")
+    assert (
+        planner.change_session_status(EXISTING.session_id, SessionStatus.IN_PROGRESS)
+        is undoable_start
+    )
+    service.change_session_status.assert_called_once_with(
+        EXISTING.session_id, SessionStatus.IN_PROGRESS, None
+    )
+    service.list_sessions.assert_called_with(
+        on_date=PLAN_DAY, topic_id=1, status=SessionStatus.PLANNED
+    )
+    assert planner.last_session_save is undoable_start and planner.session_save_error is None
+    assert planner.session_error == "Could not refresh sessions." and planner.sessions == (
+        EXISTING,
+    )
+    assert planner.preview is None and not planner.can_save
+    assert planner.available_transitions(started, as_of=PLAN_DAY) == (
+        SessionStatus.COMPLETED,
+        SessionStatus.MISSED,
+    )
+    events.assert_called_once_with(AcademicChange.STUDY_SESSIONS_CHANGED)
+    service.rank_topics.assert_called_once_with(7)
+
+    outcome = datetime.fromisoformat(f"{PLAN_DAY.isoformat()}T12:00:00+00:00")
+    actions = (
+        (
+            SessionStatus.COMPLETED,
+            24,
+            replace(started, status=SessionStatus.COMPLETED, actual_minutes=24, outcome_at=outcome),
+        ),
+        (
+            SessionStatus.MISSED,
+            None,
+            replace(started, status=SessionStatus.MISSED, outcome_at=outcome),
+        ),
+    )
+    for status, minutes, record in actions:
+        receipt = Saved(record, undo_id=22)
+        service.change_session_status.return_value = receipt
+        updated = replace(RECOMMENDATION, last_session_missed=status == SessionStatus.MISSED)
+        service.rank_topics.return_value = [updated]
+        assert planner.change_session_status(EXISTING.session_id, status, minutes) is receipt
+        service.change_session_status.assert_called_with(EXISTING.session_id, status, minutes)
+        assert planner.available_transitions(record, as_of=PLAN_DAY) == ()
+        assert planner.ranked_topics == (updated,)
+        service.rank_topics.assert_called_with(7)
+    assert events.call_count == 3
+    assert service.rank_topics.call_count == 3
+
+
+def test_failed_session_mutations_keep_preview_and_do_not_notify_or_refresh(service):
+    state = AcademicState()
+    events = Mock()
+    state.subscribe(events)
+    planner = PlannerViewModel(service, academic_state=state)
+    assert planner.preview_plan(PLAN_DAY) is PREVIEW
+
+    assert planner.create_session(1, PLAN_DAY, 0) is None
+    assert "planned minutes" in planner.session_save_error
+    service.create_session.assert_not_called()
+    assert planner.change_session_status(EXISTING.session_id, SessionStatus.COMPLETED) is None
+    assert "actual study minutes" in planner.session_save_error
+    service.change_session_status.assert_not_called()
+
+    service.change_session_status.side_effect = InvalidTransitionError("Session cannot start yet.")
+    assert planner.change_session_status(EXISTING.session_id, SessionStatus.IN_PROGRESS) is None
+    assert planner.session_save_error == "Session cannot start yet."
+    service.reschedule_session.side_effect = ConflictError("A session already occupies that date.")
+    assert planner.reschedule_session(EXISTING.session_id, PLAN_DAY, 60) is None
+    assert planner.session_save_error == "A session already occupies that date."
+    assert planner.preview is PREVIEW and planner.can_save
+    assert planner.last_session_save is None and not planner.is_saving_session
+    service.list_sessions.assert_not_called()
+    events.assert_not_called()
