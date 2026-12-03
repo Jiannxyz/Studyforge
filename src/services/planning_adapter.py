@@ -55,7 +55,7 @@ def _engine_inputs(snapshot: AcademicSnapshot, reference: date) -> dict[int, Top
     scores = defaultdict(list)
     reviews = defaultdict(list)
     latest = {}
-    for result in snapshot.results:
+    for result in sorted(snapshot.results, key=lambda row: (row.attempted_on, row.result_id)):
         if result.attempted_on <= snapshot.as_of_date:
             scores[result.topic_id].append(result.score_percent)
             reviews[result.topic_id].append(result.attempted_on)

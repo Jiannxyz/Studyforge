@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
 
+from services import learning_engine
 from services.academic_contracts import (
     AssessmentResultView,
     CourseView,
@@ -165,3 +166,71 @@ def test_contract_validation_and_snapshot_scope():
         preview(day=DAY - timedelta(days=1))
     with pytest.raises(LookupError):
         rank_topics(BASE, 999)
+
+
+def test_score_history_reaches_engine_in_attempt_date_then_result_id_order(monkeypatch):
+    snapshot = replace(
+        BASE,
+        results=(result(3, 70), result(9, 40, DAY - timedelta(days=1)), result(2, 55)),
+    )
+    captured = []
+    engine_rank_topics = learning_engine.rank_topics
+
+    def capture_inputs(topics):
+        inputs = tuple(topics)
+        captured.extend(inputs)
+        return engine_rank_topics(inputs)
+
+    monkeypatch.setattr(learning_engine, "rank_topics", capture_inputs)
+    rank_topics(snapshot)
+
+    (topic,) = captured
+    assert topic.scores == (40, 55, 70)
+
+
+def test_snapshot_recalculates_mastery_after_retake_correction_and_removal():
+    first = result(1, 40, DAY - timedelta(days=1))
+    retake = result(2, 80)
+    initial = replace(BASE, results=(first,))
+    retaken = replace(initial, results=(first, retake))
+    corrected = replace(retaken, results=(replace(first, score_percent=60), retake))
+    removed = replace(corrected, results=(retake,))
+
+    assert rank_topics(initial)[0].mastery_percent == 40
+    assert rank_topics(retaken)[0].mastery_percent == 60
+    assert rank_topics(corrected)[0].mastery_percent == 70
+    assert rank_topics(removed)[0].mastery_percent == 80
+
+
+@pytest.mark.parametrize(("offset", "expected_priority"), [(None, 0), (0, 30), (-1, 30)])
+def test_deadline_priority_distinguishes_missing_from_due_or_overdue(offset, expected_priority):
+    deadline = None if offset is None else DAY + timedelta(days=offset)
+    snapshot = replace(
+        BASE, topics=(replace(TOPIC, next_assessment_on=deadline),), results=(result(1, 100),)
+    )
+
+    (row,) = rank_topics(snapshot)
+    assert row.days_until_assessment == offset
+    assert row.priority_percent == expected_priority
+
+
+def test_newer_completion_clears_missed_signal_and_open_sessions_leave_it_clear():
+    morning = datetime(2026, 12, 3, 1, tzinfo=UTC)
+    missed = session(1, SessionStatus.MISSED, outcome=morning)
+    completed = session(2, SessionStatus.COMPLETED, outcome=morning + timedelta(hours=1), actual=10)
+    after_miss = replace(BASE, sessions=(missed,))
+    after_completion = replace(after_miss, sessions=(completed, missed))
+    with_open_sessions = replace(
+        after_completion,
+        sessions=(
+            *after_completion.sessions,
+            session(3, SessionStatus.PLANNED, day=DAY + timedelta(days=1)),
+            session(4, SessionStatus.IN_PROGRESS),
+        ),
+    )
+
+    assert rank_topics(after_miss)[0].last_session_missed
+    (row,) = rank_topics(after_completion)
+    assert not row.last_session_missed
+    assert row.review_urgency == 0
+    assert rank_topics(with_open_sessions) == [row]
