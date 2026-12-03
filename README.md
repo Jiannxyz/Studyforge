@@ -20,6 +20,8 @@ The launcher uses `STUDYFORGE_AUDIT_KEY` and `STUDYFORGE_FIELD_KEY` when both ar
 
 StudyForge encrypts account display names with Fernet. Account screens receive a masked name and deliberate reveal requires administrator reauthentication. StudyForge hashes passwords with Argon2id and stores session token digests in SQLite. The audit log authenticates its entries and checks their order. A separate authenticated checkpoint seals the latest verified entry on startup and sign-out. This detects truncation through a sealed entry. Entries added after the last checkpoint and coordinated rollback of both files require separate, trusted evidence to detect.
 
+The launcher records operational failures in a bounded `studyforge.log` file in the app data directory when that directory is writable. Its messages use fixed text and omit user input, account details, and credentials.
+
 ## Backup and recover local data
 
 Run these examples from the repository root in Git Bash with a disposable installation. Put the data directory and backup files outside the repository. Use an interactive terminal that supports hidden password input for backup and audit verification.

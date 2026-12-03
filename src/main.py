@@ -3,6 +3,7 @@
 import flet as ft
 
 from app_info import APP_NAME, VERSION
+from app_logging import desktop_log
 from desktop_lifecycle import AccountFactory, DesktopLifecycle, DesktopPhase
 from security.accounts import build_accounts
 from services.course_port import CourseService
@@ -57,4 +58,5 @@ def production_main(page: ft.Page) -> None:
 
 
 if __name__ == "__main__":
-    ft.run(production_main)
+    with desktop_log():
+        ft.run(production_main)

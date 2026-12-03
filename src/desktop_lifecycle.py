@@ -4,6 +4,7 @@ from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
 
+from app_logging import logger
 from data.db import initialize_database
 from data.paths import database_path
 from services.account_port import AccountEntry, DesktopAccounts, WorkspaceServices
@@ -136,6 +137,7 @@ class DesktopLifecycle:
             workspace.close()
 
     def _startup_failure(self, message: str) -> DesktopPhase:
+        logger.error("StudyForge could not initialize or close its desktop session.")
         self._accounts = None
         self.phase = DesktopPhase.STARTUP_FAILED
         self.error = message

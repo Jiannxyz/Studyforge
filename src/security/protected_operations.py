@@ -4,6 +4,7 @@ import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 
+from app_logging import logger
 from data.authorization_repository import AuthorizationRepository
 from data.sqlite_connection import sqlite_transaction
 from security.audit import AuditLog
@@ -51,6 +52,7 @@ class ProtectedOperations:
             self._log_failed("workspace.permissions", "denied", actor, None)
             raise
         except sqlite3.Error as error:
+            logger.error("StudyForge could not read workspace permissions.")
             raise PersistenceError(
                 "StudyForge could not read the workspace permissions."
             ) from error
@@ -94,7 +96,11 @@ class ProtectedOperations:
             if write:
                 self._log_failed(action or permission, "failure", actor, scope or audit_target)
             raise
+        except PersistenceError:
+            logger.error("StudyForge could not complete a protected storage operation.")
+            raise
         except sqlite3.Error as error:
+            logger.error("StudyForge could not complete a protected storage operation.")
             raise PersistenceError(
                 "StudyForge could not complete the database operation."
             ) from error
@@ -108,6 +114,7 @@ class ProtectedOperations:
                 self._checkpoint.verify(connection, required=True)
                 self._log(connection, action, outcome, actor, scope)
         except sqlite3.Error as error:
+            logger.error("StudyForge could not record an audit event.")
             raise PersistenceError("StudyForge could not record the failed action.") from error
 
     def _log(
