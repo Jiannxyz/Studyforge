@@ -38,6 +38,11 @@ class AuditRepository:
         row = self._connection.execute(_SELECT + " ORDER BY event_id DESC LIMIT 1").fetchone()
         return AuditEntry(*row) if row is not None else None
 
+    def at(self, event_id: int) -> AuditEntry | None:
+        """Read the entry named by an external checkpoint."""
+        row = self._connection.execute(_SELECT + " WHERE event_id = ?", (event_id,)).fetchone()
+        return AuditEntry(*row) if row is not None else None
+
     def in_order(self) -> Iterator[AuditEntry]:
         """Read the chain in append order."""
         for row in self._connection.execute(_SELECT + " ORDER BY event_id"):
