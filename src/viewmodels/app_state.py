@@ -12,6 +12,7 @@ class AcademicChange(StrEnum):
     """Successful mutations that can invalidate other academic views."""
 
     COURSE_CREATED = "course_created"
+    TOPICS_CHANGED = "topics_changed"
     PLAN_SAVED = "plan_saved"
 
 
