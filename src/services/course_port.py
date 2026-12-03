@@ -12,6 +12,10 @@ class CourseService(Protocol):
         """Save a course and return the record with its generated ID."""
         ...
 
+    def update_course(self, course_id: int, draft: CourseDraft) -> Saved[CourseView]:
+        """Update an eligible course and return the persisted record."""
+        ...
+
     def list_courses(self, search: str = "") -> list[CourseView]:
         """List active courses matching a case-insensitive code or name search.
 

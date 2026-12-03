@@ -1,4 +1,6 @@
-"""Presentation state for listing, searching, creating, and deleting courses."""
+"""Presentation state for listing, searching, and editing courses."""
+
+from collections.abc import Callable
 
 from services.academic_contracts import (
     CourseDraft,
@@ -78,11 +80,35 @@ class CoursesViewModel:
 
         Return the save receipt even if the subsequent list refresh fails.
         """
+        return self._save_course(
+            self._service.create_course, AcademicChange.COURSE_CREATED, code, name, description
+        )
+
+    def update_course(
+        self, course_id: int, code: str, name: str, description: str = ""
+    ) -> Saved[CourseView] | None:
+        """Submit course edits and publish a change after the service confirms the save."""
+        return self._save_course(
+            lambda draft: self._service.update_course(course_id, draft),
+            AcademicChange.COURSES_CHANGED,
+            code,
+            name,
+            description,
+        )
+
+    def _save_course(
+        self,
+        save: Callable[[CourseDraft], Saved[CourseView]],
+        change: AcademicChange,
+        code: str,
+        name: str,
+        description: str,
+    ) -> Saved[CourseView] | None:
         self.save_error = None
         self.is_saving = True
         try:
             draft = CourseDraft(code=code, name=name, description=description)
-            saved = self._service.create_course(draft)
+            saved = save(draft)
         except ApplicationError as exc:
             self.save_error = str(exc)
             return None
@@ -90,7 +116,7 @@ class CoursesViewModel:
             self.is_saving = False
 
         if self._academic_state is not None:
-            self._academic_state.notify(AcademicChange.COURSE_CREATED, undo_id=saved.undo_id)
+            self._academic_state.notify(change, undo_id=saved.undo_id)
         self.load_courses()
         return saved
 

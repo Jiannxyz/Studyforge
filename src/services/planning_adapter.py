@@ -10,8 +10,10 @@ from services.academic_contracts import (
     AssessmentResultView,
     CourseView,
     DashboardSummary,
+    DashboardView,
     PlanAllocation,
     PlanPreview,
+    PreferencesView,
     RankedTopic,
     SessionStatus,
     StudySessionView,
@@ -122,17 +124,9 @@ def rank_topics(snapshot: AcademicSnapshot, course_id: int | None = None) -> lis
     return rows
 
 
-def preview_plan(
-    snapshot: AcademicSnapshot, plan_date: date, budget_minutes: int, *, preview_ref: str
-) -> PlanPreview:
-    """Project deadline and review urgency to plan_date using evidence known as of the snapshot."""
-    if type(plan_date) is not date or plan_date < snapshot.as_of_date:
-        raise ValueError("Plan date must be today or later")
-    if type(budget_minutes) is not int or not 0 <= budget_minutes <= 1440:
-        raise ValueError("Budget must be a whole number from 0 to 1440")
-    if not isinstance(preview_ref, str) or not preview_ref.strip():
-        raise ValueError("A service-issued preview reference is required")
-
+def _study_capacity(
+    snapshot: AcademicSnapshot, plan_date: date, budget_minutes: int
+) -> tuple[int, int, set[int]]:
     reserved = 0
     occupied = set()
     for session in snapshot.sessions:
@@ -145,7 +139,21 @@ def preview_plan(
             if session.outcome_at.astimezone(snapshot.local_zone).date() <= snapshot.as_of_date:
                 reserved += session.actual_minutes
 
-    available = max(0, budget_minutes - reserved)
+    return reserved, max(0, budget_minutes - reserved), occupied
+
+
+def preview_plan(
+    snapshot: AcademicSnapshot, plan_date: date, budget_minutes: int, *, preview_ref: str
+) -> PlanPreview:
+    """Project deadline and review urgency to plan_date using evidence known as of the snapshot."""
+    if type(plan_date) is not date or plan_date < snapshot.as_of_date:
+        raise ValueError("Plan date must be today or later")
+    if type(budget_minutes) is not int or not 0 <= budget_minutes <= 1440:
+        raise ValueError("Budget must be a whole number from 0 to 1440")
+    if not isinstance(preview_ref, str) or not preview_ref.strip():
+        raise ValueError("A service-issued preview reference is required")
+
+    reserved, available, occupied = _study_capacity(snapshot, plan_date, budget_minutes)
     inputs = _engine_inputs(snapshot, plan_date)
     shares = plan_study((item for key, item in inputs.items() if key not in occupied), available)
     titles = {t.topic_id: t.title for t in snapshot.topics}
@@ -173,7 +181,25 @@ def preview_plan(
 
 def dashboard_summary(snapshot: AcademicSnapshot) -> DashboardSummary:
     """Summarize topic-weighted mastery and session activity as of the captured day."""
+    return _summarize_dashboard(snapshot, rank_topics(snapshot))
+
+
+def dashboard_view(snapshot: AcademicSnapshot, preferences: PreferencesView) -> DashboardView:
+    """Build the dashboard from active records and confirmed preferences supplied by the service."""
     ranked = rank_topics(snapshot)
+    budget = preferences.daily_budget_minutes
+    reserved, available, _ = _study_capacity(snapshot, snapshot.as_of_date, budget)
+    return DashboardView(
+        as_of_date=snapshot.as_of_date,
+        summary=_summarize_dashboard(snapshot, ranked),
+        ranked_topics=tuple(ranked),
+        daily_budget_minutes=budget,
+        reserved_minutes=reserved,
+        available_minutes=available,
+    )
+
+
+def _summarize_dashboard(snapshot: AcademicSnapshot, ranked: list[RankedTopic]) -> DashboardSummary:
     assessed = [r for r in ranked if r.mastery_percent is not None]
     counts = Counter()
     completed_minutes = overdue = 0

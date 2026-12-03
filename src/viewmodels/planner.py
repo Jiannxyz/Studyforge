@@ -102,8 +102,15 @@ class PlannerViewModel:
             self._unsubscribe_undo()
             self._unsubscribe_undo = None
 
-    def _on_academic_change(self, _change: AcademicChange) -> None:
+    def _on_academic_change(self, change: AcademicChange) -> None:
         self.invalidate_preview()
+        if self._has_loaded_rankings and change in (
+            AcademicChange.COURSE_CREATED,
+            AcademicChange.COURSES_CHANGED,
+            AcademicChange.TOPICS_CHANGED,
+            AcademicChange.ASSESSMENTS_CHANGED,
+        ):
+            self.load_rankings(self._rankings_course_id)
 
     def _refresh_after_undo(self, receipt: UndoReceipt) -> None:
         sessions_changed = receipt.affects(UndoEntity.STUDY_SESSION)

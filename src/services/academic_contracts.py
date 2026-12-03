@@ -294,6 +294,18 @@ class DashboardSummary:
 
 
 @dataclass(frozen=True)
+class DashboardView:
+    """Dashboard figures and recommendations from one academic snapshot."""
+
+    as_of_date: date
+    summary: DashboardSummary
+    ranked_topics: tuple[RankedTopic, ...]
+    daily_budget_minutes: int
+    reserved_minutes: int
+    available_minutes: int
+
+
+@dataclass(frozen=True)
 class Saved[T]:
     """A successful mutation and any persistent undo reference."""
 
