@@ -79,3 +79,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS study_sessions_active_open_topic_day
 CREATE UNIQUE INDEX IF NOT EXISTS study_sessions_active_replacement
     ON study_sessions (rescheduled_from_id)
     WHERE deleted_at IS NULL AND rescheduled_from_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS study_preferences (
+    owner_id INTEGER NOT NULL PRIMARY KEY REFERENCES users(id) CHECK (owner_id > 0),
+    daily_budget_minutes INTEGER NOT NULL DEFAULT 120
+        CHECK (typeof(daily_budget_minutes) = 'integer' AND daily_budget_minutes BETWEEN 0 AND 1440),
+    theme TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('system', 'light', 'dark'))
+) WITHOUT ROWID;

@@ -189,17 +189,36 @@ class StudySessionView(SessionDraft):
         return self.status == SessionStatus.PLANNED and self.scheduled_date < as_of
 
 
+Theme = Literal["system", "light", "dark"]
+
+
 @dataclass(frozen=True)
-class PreferencesView:
+class PreferencesInput:
     """Editable study defaults and theme."""
 
     daily_budget_minutes: int = 120
-    theme: Literal["system", "light", "dark"] = "system"
+    theme: Theme = "system"
 
     def __post_init__(self) -> None:
         _integer(self.daily_budget_minutes, "daily budget", 0, 1440)
         if self.theme not in ("system", "light", "dark"):
             raise ValidationError("Choose the system, light, or dark theme.")
+
+
+@dataclass(frozen=True)
+class PreferencesView(PreferencesInput):
+    """Confirmed settings for display and application planning."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class StudyPreferences(PreferencesInput):
+    """Persisted preference values keyed by an account ID in the data layer."""
+
+    owner_id: int
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        _integer(self.owner_id, "preference owner ID", 1)
 
 
 @dataclass(frozen=True)

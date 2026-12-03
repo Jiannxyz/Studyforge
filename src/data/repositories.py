@@ -12,8 +12,10 @@ from services.academic_contracts import (
     AssessmentResultView,
     CourseDraft,
     CourseView,
+    PreferencesInput,
     SessionDraft,
     SessionStatus,
+    StudyPreferences,
     StudySessionView,
     TopicDraft,
     TopicRecord,
@@ -558,3 +560,59 @@ class StudySessionRepository:
         except sqlite3.Error as error:
             raise PersistenceError("The study session could not be saved.") from error
         return _session_from_row(row) if row is not None else None
+
+
+class PreferencesRepository:
+    """Store preferences for the account ID already resolved by the application service."""
+
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        _require_transaction(connection, "study preference")
+        self._connection = connection
+
+    def get(self, owner_id: int) -> StudyPreferences | None:
+        """Return saved preferences, leaving an account without a row untouched."""
+        _validate_id(owner_id, "preference owner ID")
+        try:
+            return self._row(
+                """SELECT owner_id, daily_budget_minutes, theme
+                   FROM study_preferences WHERE owner_id = ?""",
+                (owner_id,),
+            )
+        except sqlite3.Error as error:
+            raise PersistenceError("The study preferences could not be read.") from error
+
+    def save(self, owner_id: int, data: PreferencesInput) -> StudyPreferences:
+        """Insert or update one account's preferences and return the persisted values."""
+        _validate_id(owner_id, "preference owner ID")
+        try:
+            saved = self._row(
+                """
+                INSERT INTO study_preferences (owner_id, daily_budget_minutes, theme)
+                VALUES (?, ?, ?)
+                ON CONFLICT (owner_id) DO UPDATE SET
+                    daily_budget_minutes = excluded.daily_budget_minutes,
+                    theme = excluded.theme
+                RETURNING owner_id, daily_budget_minutes, theme
+                """,
+                (owner_id, data.daily_budget_minutes, data.theme),
+            )
+        except sqlite3.Error as error:
+            raise PersistenceError("The study preferences could not be saved.") from error
+        if saved is None:
+            raise PersistenceError("The study preferences could not be saved.")
+        return saved
+
+    def _row(self, statement: str, parameters: tuple[object, ...]) -> StudyPreferences | None:
+        with closing(self._connection.cursor()) as cursor:
+            cursor.row_factory = sqlite3.Row
+            row = cursor.execute(statement, parameters).fetchone()
+        if row is None:
+            return None
+        try:
+            return StudyPreferences(
+                owner_id=row["owner_id"],
+                daily_budget_minutes=row["daily_budget_minutes"],
+                theme=row["theme"],
+            )
+        except (IndexError, TypeError, ValueError) as error:
+            raise PersistenceError("The saved study preferences could not be read.") from error

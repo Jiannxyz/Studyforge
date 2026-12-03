@@ -40,6 +40,7 @@ class PlannerViewModel:
         self._preview: PlanPreview | None = None
         self._preview_revision = 0
         self._preview_lock = Lock()
+        self._preview_uses_default_budget = False
         self._rankings_course_id: int | None = None
         self._has_loaded_rankings = False
         self.default_budget_minutes = preferences.daily_budget_minutes
@@ -69,15 +70,33 @@ class PlannerViewModel:
             if academic_state is not None
             else None
         )
+        self._unsubscribe_preferences: Callable[[], None] | None = None
+        if academic_state is not None:
+            self._unsubscribe_preferences = academic_state.subscribe_preferences(
+                self._apply_preferences
+            )
+            current = academic_state.preferences
+            if current is not None:
+                self._apply_preferences(current)
 
     def close(self) -> None:
         """Unsubscribe when the planner view is no longer in use."""
         if self._unsubscribe is not None:
             self._unsubscribe()
             self._unsubscribe = None
+        if self._unsubscribe_preferences is not None:
+            self._unsubscribe_preferences()
+            self._unsubscribe_preferences = None
 
     def _on_academic_change(self, _change: AcademicChange) -> None:
         self.invalidate_preview()
+
+    def _apply_preferences(self, preferences: PreferencesView) -> None:
+        with self._preview_lock:
+            if preferences.daily_budget_minutes != self.default_budget_minutes:
+                self.default_budget_minutes = preferences.daily_budget_minutes
+                if self._preview_uses_default_budget:
+                    self._clear_preview_locked()
 
     @property
     def preview(self) -> PlanPreview | None:
@@ -228,22 +247,25 @@ class PlannerViewModel:
 
     def invalidate_preview(self) -> None:
         """Clear the current preview when the user changes the date or budget."""
-        self._clear_preview()
-
-    def _clear_preview(self) -> int:
         with self._preview_lock:
-            self._preview = None
-            self._preview_revision += 1
-            return self._preview_revision
+            self._clear_preview_locked()
+
+    def _clear_preview_locked(self) -> int:
+        self._preview = None
+        self._preview_uses_default_budget = False
+        self._preview_revision += 1
+        return self._preview_revision
 
     def preview_plan(
         self, plan_date: date, budget_minutes: int | None = None
     ) -> PlanPreview | None:
         """Request a fresh preview for a date and an optional one-time budget override."""
-        revision = self._clear_preview()
+        with self._preview_lock:
+            revision = self._clear_preview_locked()
+            self._preview_uses_default_budget = budget_minutes is None
+            budget = self.default_budget_minutes if budget_minutes is None else budget_minutes
         self.preview_error = None
         self.save_error = None
-        budget = self.default_budget_minutes if budget_minutes is None else budget_minutes
         if type(plan_date) is not date:
             self.preview_error = "Choose a local calendar date for the study plan."
             return None

@@ -1,9 +1,11 @@
-"""Shared notifications for confirmed academic changes."""
+"""Shared notifications for confirmed academic changes and study preferences."""
 
 import logging
 from collections.abc import Callable
 from enum import StrEnum
 from threading import Lock
+
+from services.academic_contracts import PreferencesView
 
 logger = logging.getLogger(__name__)
 
@@ -19,21 +21,53 @@ class AcademicChange(StrEnum):
 
 
 class AcademicState:
-    """Notify views of confirmed changes without caching protected records."""
+    """Share confirmed changes and settings within one account's application state."""
 
     def __init__(self) -> None:
         self._subscribers: dict[object, Callable[[AcademicChange], None]] = {}
+        self._preference_subscribers: dict[object, Callable[[PreferencesView], None]] = {}
+        self._preferences: PreferencesView | None = None
         self._lock = Lock()
 
     def subscribe(self, callback: Callable[[AcademicChange], None]) -> Callable[[], None]:
         """Register a listener and return its idempotent unsubscribe function."""
+        return self._subscribe(self._subscribers, callback)
+
+    @property
+    def preferences(self) -> PreferencesView | None:
+        """Return the most recent confirmed settings, if loaded or saved."""
+        with self._lock:
+            return self._preferences
+
+    def subscribe_preferences(
+        self, callback: Callable[[PreferencesView], None]
+    ) -> Callable[[], None]:
+        """Listen for confirmed settings changes and return an unsubscribe function."""
+        return self._subscribe(self._preference_subscribers, callback)
+
+    def update_preferences(self, preferences: PreferencesView) -> None:
+        """Publish a changed settings snapshot after a successful service response."""
+        with self._lock:
+            if preferences == self._preferences:
+                return
+            self._preferences = preferences
+            subscribers = tuple(self._preference_subscribers.values())
+        for callback in subscribers:
+            try:
+                callback(preferences)
+            except Exception:
+                logger.warning("A preferences subscriber could not handle the update.")
+
+    def _subscribe[T](
+        self, subscribers: dict[object, Callable[[T], None]], callback: Callable[[T], None]
+    ) -> Callable[[], None]:
         key = object()
         with self._lock:
-            self._subscribers[key] = callback
+            subscribers[key] = callback
 
         def unsubscribe() -> None:
             with self._lock:
-                self._subscribers.pop(key, None)
+                subscribers.pop(key, None)
 
         return unsubscribe
 
