@@ -12,6 +12,16 @@ py -3 -m venv .venv
 .\.venv\Scripts\python src/main.py
 ```
 
+## Development preview
+
+Run the preview from the repository root after installing the dependencies:
+
+```powershell
+.\.venv\Scripts\python scripts/preview.py
+```
+
+The preview displays a fictional study session in a Flet window. Production builds use only the configured `src/` application directory. The target release is **1.0.0**. SQLite is provided by Python's standard-library `sqlite3` module. The production security integration is pending human implementation.
+
 ## Development checks
 
 ```powershell
