@@ -14,11 +14,28 @@ from services.academic_contracts import (
 )
 from services.application_errors import ConflictError, NotFoundError
 
-_TARGETS = {
-    UndoEntity.COURSE: ("courses", "course_id"),
-    UndoEntity.TOPIC: ("topics", "topic_id"),
-    UndoEntity.ASSESSMENT_RESULT: ("assessment_results", "result_id"),
-    UndoEntity.STUDY_SESSION: ("study_sessions", "session_id"),
+_SNAPSHOTS = {
+    UndoEntity.COURSE: "SELECT * FROM courses WHERE course_id = ?",
+    UndoEntity.TOPIC: "SELECT * FROM topics WHERE topic_id = ?",
+    UndoEntity.ASSESSMENT_RESULT: "SELECT * FROM assessment_results WHERE result_id = ?",
+    UndoEntity.STUDY_SESSION: "SELECT * FROM study_sessions WHERE session_id = ?",
+}
+_ARCHIVE = {
+    UndoEntity.COURSE: "UPDATE courses SET deleted_at = ?"
+    " WHERE course_id = ? AND deleted_at IS NULL",
+    UndoEntity.TOPIC: "UPDATE topics SET deleted_at = ? WHERE topic_id = ? AND deleted_at IS NULL",
+    UndoEntity.ASSESSMENT_RESULT: "UPDATE assessment_results SET deleted_at = ?"
+    " WHERE result_id = ? AND deleted_at IS NULL",
+    UndoEntity.STUDY_SESSION: "UPDATE study_sessions SET deleted_at = ?"
+    " WHERE session_id = ? AND deleted_at IS NULL",
+}
+_RESTORE = {
+    UndoEntity.COURSE: "UPDATE courses SET deleted_at = NULL WHERE course_id = ?",
+    UndoEntity.TOPIC: "UPDATE topics SET deleted_at = NULL WHERE topic_id = ?",
+    UndoEntity.ASSESSMENT_RESULT: (
+        "UPDATE assessment_results SET deleted_at = NULL WHERE result_id = ?"
+    ),
+    UndoEntity.STUDY_SESSION: "UPDATE study_sessions SET deleted_at = NULL WHERE session_id = ?",
 }
 _DEPENDENTS = {
     UndoEntity.COURSE: ("SELECT 1 FROM topics WHERE course_id = ? AND deleted_at IS NULL",),
@@ -63,11 +80,10 @@ class AcademicMutations:
 
     def snapshot(self, entity: UndoEntity, record_id: int) -> dict:
         """Return the current persisted fields for stale-undo detection."""
-        table, pk = _TARGETS[entity]
         cursor = self._connection.cursor()
         try:
             cursor.row_factory = sqlite3.Row
-            row = cursor.execute(f"SELECT * FROM {table} WHERE {pk} = ?", (record_id,)).fetchone()
+            row = cursor.execute(_SNAPSHOTS[entity], (record_id,)).fetchone()
             if row is None:
                 raise NotFoundError("The academic record is unavailable.")
             return dict(row)
@@ -78,14 +94,7 @@ class AcademicMutations:
         """Soft-delete an active record with no active dependents."""
         if self._has_dependents(entity, record_id):
             raise ConflictError("Archive the dependent records before deleting this record.")
-        table, pk = _TARGETS[entity]
-        if (
-            self._connection.execute(
-                f"UPDATE {table} SET deleted_at = ? WHERE {pk} = ? AND deleted_at IS NULL",
-                (at.isoformat(), record_id),
-            ).rowcount
-            != 1
-        ):
+        if self._connection.execute(_ARCHIVE[entity], (at.isoformat(), record_id)).rowcount != 1:
             raise NotFoundError("The academic record is unavailable.")
 
     def add_undo(
@@ -166,10 +175,7 @@ class AcademicMutations:
             raise ConflictError("Withdraw the replacement before restoring the missed session.")
         try:
             if undo.action == "delete":
-                table, pk = _TARGETS[undo.entity]
-                self._connection.execute(
-                    f"UPDATE {table} SET deleted_at = NULL WHERE {pk} = ?", (undo.record_id,)
-                )
+                self._connection.execute(_RESTORE[undo.entity], (undo.record_id,))
             elif undo.action == "withdraw_replacement":
                 self.archive(undo.entity, undo.record_id, at)
             else:
