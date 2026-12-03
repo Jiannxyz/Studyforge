@@ -3,9 +3,15 @@
 import json
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
+from itertools import groupby
 
-from services.academic_contracts import UndoEntity, UndoSummary
+from services.academic_contracts import (
+    PlanSubmissionView,
+    SubmittedAllocation,
+    UndoEntity,
+    UndoSummary,
+)
 from services.application_errors import ConflictError, NotFoundError
 
 _TARGETS = {
@@ -214,7 +220,16 @@ class AcademicMutations:
             (actor, reference),
         ).fetchone()
 
-    def submit_plan(self, actor: int, day: str, at: str, sessions: list[tuple[int, int]]) -> int:
+    def submitted_plan_id(self, reference: str) -> int | None:
+        """Find the original submission for a previously authorized saved plan."""
+        row = self._connection.execute(
+            "SELECT submission_id FROM submitted_saved_plans WHERE preview_ref = ?", (reference,)
+        ).fetchone()
+        return row[0] if row else None
+
+    def submit_plan(
+        self, actor: int, reference: str, day: str, at: str, sessions: list[tuple[int, int]]
+    ) -> int:
         """Archive the submitted plan's allocation for later review."""
         submission = self._connection.execute(
             "INSERT INTO plan_submissions (author_id, plan_date, submitted_at) "
@@ -228,4 +243,43 @@ class AcademicMutations:
             """,
             ((submission, session_id, minutes) for session_id, minutes in sessions),
         )
+        self._connection.execute(
+            "INSERT INTO submitted_saved_plans (preview_ref, submission_id) VALUES (?, ?)",
+            (reference, submission),
+        )
         return submission
+
+    def list_submissions(self, owner: int) -> list[PlanSubmissionView]:
+        """Build review records for one account already authorized by the service."""
+        rows = self._connection.execute(
+            """
+            SELECT p.submission_id, p.plan_date, p.submitted_at, p.reviewer_id, p.reviewed_at,
+                p.decision, s.session_id, s.planned_minutes
+            FROM plan_submissions AS p
+            JOIN submitted_plan_sessions AS s ON s.submission_id = p.submission_id
+            WHERE p.author_id = ? ORDER BY p.submission_id DESC, s.session_id
+            """,
+            (owner,),
+        )
+        return [
+            PlanSubmissionView(
+                submission_id,
+                owner,
+                date.fromisoformat(plan_day),
+                datetime.fromisoformat(submitted),
+                tuple(
+                    SubmittedAllocation(session_id, minutes) for *_, session_id, minutes in group
+                ),
+                reviewer,
+                datetime.fromisoformat(reviewed) if reviewed else None,
+                decision,
+            )
+            for (
+                submission_id,
+                plan_day,
+                submitted,
+                reviewer,
+                reviewed,
+                decision,
+            ), group in groupby(rows, key=lambda row: row[:6])
+        ]

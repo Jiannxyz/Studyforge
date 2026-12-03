@@ -7,6 +7,7 @@ from services.academic_contracts import (
     DeleteReceipt,
     PlanPreview,
     PlanSaveResult,
+    PlanSubmissionView,
     RankedTopic,
     Saved,
     SessionDraft,
@@ -63,6 +64,14 @@ class PlannerService(Protocol):
 
     def submit_plan(self, preview_ref: str) -> int:
         """Submit a plan that the current account previously saved."""
+        ...
+
+    def list_plan_submissions(self) -> list[PlanSubmissionView]:
+        """List the current account's own submissions and their decisions."""
+        ...
+
+    def advising_submissions(self, learner_id: int) -> list[PlanSubmissionView]:
+        """List submissions for one active learner assigned to the current adviser."""
         ...
 
     def review_plan(self, submission_id: int, decision: str) -> None:

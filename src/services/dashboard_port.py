@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from services.academic_contracts import DashboardSummary, DashboardView
+from services.academic_contracts import AssignedLearnerView, DashboardSummary, DashboardView
 
 
 class DashboardService(Protocol):
@@ -18,4 +18,8 @@ class DashboardService(Protocol):
 
     def advising_summary(self, learner_id: int) -> DashboardSummary:
         """Return academic progress within an explicit adviser assignment."""
+        ...
+
+    def list_assigned_learners(self) -> list[AssignedLearnerView]:
+        """List the active learners assigned to the current adviser."""
         ...

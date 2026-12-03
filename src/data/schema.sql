@@ -110,3 +110,8 @@ CREATE TABLE IF NOT EXISTS saved_plans (
     receipt TEXT NOT NULL,
     preview_digest TEXT NOT NULL
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS submitted_saved_plans (
+    preview_ref TEXT PRIMARY KEY NOT NULL REFERENCES saved_plans(preview_ref),
+    submission_id INTEGER NOT NULL UNIQUE REFERENCES plan_submissions(submission_id)
+) WITHOUT ROWID;

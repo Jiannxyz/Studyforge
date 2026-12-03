@@ -275,6 +275,36 @@ class PlanSaveResult:
 
 
 @dataclass(frozen=True)
+class AssignedLearnerView:
+    """Learner selector returned to the adviser explicitly assigned to them."""
+
+    learner_id: int
+    username: str
+
+
+@dataclass(frozen=True)
+class SubmittedAllocation:
+    """Immutable study-session allocation as submitted for review."""
+
+    session_id: int
+    planned_minutes: int
+
+
+@dataclass(frozen=True)
+class PlanSubmissionView:
+    """Submission state and the allocation snapshot available to its author or adviser."""
+
+    submission_id: int
+    author_id: int
+    plan_date: date
+    submitted_at: datetime
+    allocations: tuple[SubmittedAllocation, ...]
+    reviewer_id: int | None
+    reviewed_at: datetime | None
+    decision: str | None
+
+
+@dataclass(frozen=True)
 class DashboardSummary:
     """Counts and learning statistics derived from active academic records."""
 

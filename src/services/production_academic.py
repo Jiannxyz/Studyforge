@@ -22,6 +22,7 @@ from security.protected_operations import ProtectedOperations
 from services.academic_contracts import (
     AssessmentResultDraft,
     AssessmentResultView,
+    AssignedLearnerView,
     CourseDraft,
     CourseView,
     DashboardSummary,
@@ -29,6 +30,7 @@ from services.academic_contracts import (
     DeleteReceipt,
     PlanPreview,
     PlanSaveResult,
+    PlanSubmissionView,
     PreferencesInput,
     PreferencesView,
     RankedTopic,
@@ -530,23 +532,71 @@ class AcademicServices:
 
         return self._access.run("advising:read", load)
 
+    def list_assigned_learners(self) -> list[AssignedLearnerView]:
+        """List active learner assignments visible to the current adviser."""
+        return self._access.run(
+            "advising:read",
+            lambda connection, actor: [
+                AssignedLearnerView(user_id, username)
+                for user_id, username in AuthorizationRepository(connection).assigned_learners(
+                    actor
+                )
+            ],
+        )
+
     def submit_plan(self, preview_ref: str) -> int:
         """Submit an already saved plan belonging to the current account."""
 
         def submit(connection, actor):
             mutations = AcademicMutations(connection)
+            if not isinstance(preview_ref, str) or not preview_ref:
+                raise NotFoundError("This saved plan is unavailable.")
             saved = mutations.submittable_plan(actor, preview_ref)
             if saved is None:
                 raise NotFoundError("This saved plan is unavailable.")
+            existing = mutations.submitted_plan_id(preview_ref)
+            if existing is not None:
+                return existing
             day, receipt = saved
-            allocations = [(session_id, minutes) for session_id, _, minutes in json.loads(receipt)]
-            for session_id, _ in allocations:
+            allocations = []
+            for session_id, topic_id, minutes in json.loads(receipt):
                 self._access.authorization.require_owner(
                     connection, actor, "study_session", session_id
                 )
-            return mutations.submit_plan(actor, day, datetime.now(UTC).isoformat(), allocations)
+                session = _present(StudySessionRepository(connection).get(session_id))
+                if (
+                    session.status is not SessionStatus.PLANNED
+                    or session.scheduled_date.isoformat() != day
+                    or session.topic_id != topic_id
+                    or session.planned_minutes != minutes
+                ):
+                    raise ConflictError("This plan changed before submission. Save a fresh plan.")
+                allocations.append((session_id, minutes))
+            if not allocations:
+                raise ConflictError(
+                    "Save a plan with at least one allocation before submitting it."
+                )
+            return mutations.submit_plan(
+                actor, preview_ref, day, datetime.now(UTC).isoformat(), allocations
+            )
 
         return self._access.run("session:write", submit, write=True, action="plan.submit")
+
+    def list_plan_submissions(self) -> list[PlanSubmissionView]:
+        """List the current learner's own plan review history."""
+        return self._access.run(
+            "session:read",
+            lambda connection, actor: AcademicMutations(connection).list_submissions(actor),
+        )
+
+    def advising_submissions(self, learner_id: int) -> list[PlanSubmissionView]:
+        """List submission snapshots for one explicitly assigned learner."""
+
+        def load(connection, actor):
+            self._access.authorization.require_adviser(connection, actor, learner_id)
+            return AcademicMutations(connection).list_submissions(learner_id)
+
+        return self._access.run("advising:read", load)
 
     def review_plan(self, submission_id: int, decision: str) -> None:
         """Allow an assigned adviser to review another account's submitted plan once."""
