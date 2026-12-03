@@ -103,7 +103,7 @@ class DesktopLifecycle:
             self.error = str(error)
             return None
         workspace = AcademicWorkspace(services)
-        if isinstance(permissions, frozenset) and "preferences:read" in permissions:
+        if "preferences:read" in permissions:
             workspace.settings.load_preferences()
         self.workspace = workspace
         self.phase = DesktopPhase.WORKSPACE_AVAILABLE

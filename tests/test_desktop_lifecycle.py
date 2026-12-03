@@ -57,6 +57,7 @@ def accounts(services):
     port = Mock(spec=DesktopAccounts)
     port.entry_route.return_value = AccountEntry.SIGN_IN
     port.workspace_services.return_value = services
+    port.current_permissions.return_value = frozenset()
     return port
 
 
@@ -164,6 +165,8 @@ def test_missing_workspace_dependencies_do_not_create_viewmodels(accounts, servi
 
 
 def test_workspace_uses_one_state_and_a_fresh_state_after_logout(accounts, services, tmp_path):
+    accounts.current_permissions.return_value = frozenset({"preferences:read"})
+    services.preferences.get_preferences.return_value = PreferencesView(75, "dark")
     lifecycle = DesktopLifecycle(lambda _: accounts, database=tmp_path / "studyforge.db")
     assert lifecycle.start() is DesktopPhase.SIGN_IN_REQUIRED
     workspace = lifecycle.open_workspace()
@@ -176,12 +179,12 @@ def test_workspace_uses_one_state_and_a_fresh_state_after_logout(accounts, servi
     assert isinstance(workspace.undo, UndoViewModel)
     assert isinstance(workspace.dashboard, DashboardViewModel)
 
-    services.preferences.get_preferences.return_value = PreferencesView(75, "dark")
     services.dashboard.get_dashboard.return_value = dashboard_view(
         AcademicSnapshot(DAY, UTC, (), (), (), ()), PreferencesView(75, "dark")
     )
     services.courses.list_courses.return_value = []
-    assert workspace.settings.load_preferences() == PreferencesView(75, "dark")
+    services.preferences.get_preferences.assert_called_once_with()
+    assert workspace.settings.confirmed_preferences == PreferencesView(75, "dark")
     assert workspace.state.preferences == PreferencesView(75, "dark")
     assert workspace.planner.default_budget_minutes == 75
     assert workspace.dashboard.refresh() and workspace.courses.load_courses()
@@ -206,11 +209,33 @@ def test_workspace_uses_one_state_and_a_fresh_state_after_logout(accounts, servi
     accounts.workspace_services.return_value = replace(services, preferences=another_preferences)
     another = lifecycle.open_workspace()
     assert another is not workspace and another.state is not workspace.state
-    assert another.state.preferences is None and another.dashboard.dashboard is None
-    assert another.planner.default_budget_minutes == 120
-    assert another.settings.load_preferences() == PreferencesView(45, "light")
+    another_preferences.get_preferences.assert_called_once_with()
+    assert another.state.preferences == PreferencesView(45, "light")
+    assert another.dashboard.dashboard is None
     assert another.planner.default_budget_minutes == 45
     assert workspace.planner.default_budget_minutes == 75
+
+
+def test_workspace_without_preferences_permission_skips_loading(accounts, services, tmp_path):
+    accounts.current_permissions.return_value = frozenset({"audit:read"})
+    lifecycle = DesktopLifecycle(lambda _: accounts, database=tmp_path / "studyforge.db")
+    assert lifecycle.start() is DesktopPhase.SIGN_IN_REQUIRED
+    workspace = lifecycle.open_workspace()
+    assert workspace is not None
+    assert workspace.state.preferences is None and workspace.settings.load_error is None
+    services.preferences.get_preferences.assert_not_called()
+
+
+def test_preference_load_failure_leaves_workspace_available(accounts, services, tmp_path):
+    accounts.current_permissions.return_value = frozenset({"preferences:read"})
+    services.preferences.get_preferences.side_effect = PersistenceError("Settings unavailable.")
+    lifecycle = DesktopLifecycle(lambda _: accounts, database=tmp_path / "studyforge.db")
+    assert lifecycle.start() is DesktopPhase.SIGN_IN_REQUIRED
+    workspace = lifecycle.open_workspace()
+    assert workspace is not None and lifecycle.phase is DesktopPhase.WORKSPACE_AVAILABLE
+    assert workspace.settings.load_error == "Settings unavailable."
+    assert workspace.planner.default_budget_minutes == PreferencesView().daily_budget_minutes
+    assert workspace.state.preferences is None
 
 
 def test_account_boundary_can_request_a_new_sign_in(accounts, tmp_path):
