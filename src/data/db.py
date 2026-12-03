@@ -26,6 +26,8 @@ def initialize_database(
         raise PersistenceError("The StudyForge course schema file is missing.")
 
     try:
+        if not identity_schema.read_text(encoding="utf-8").strip():
+            raise PersistenceError("The StudyForge identity schema file is empty.")
         path = database_path() if database is None else database
         path.parent.mkdir(parents=True, exist_ok=True)
         with sqlite_transaction(path) as connection:
