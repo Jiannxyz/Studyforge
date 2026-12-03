@@ -1,5 +1,7 @@
 """SQLite persistence for academic business records."""
 
+from __future__ import annotations
+
 import sqlite3
 from collections.abc import Iterable
 from contextlib import closing
