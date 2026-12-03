@@ -94,13 +94,17 @@ class DesktopLifecycle:
             return None
         try:
             services = self._accounts.workspace_services()
+            if not isinstance(services, WorkspaceServices):
+                self.error = "The StudyForge workspace services are incomplete."
+                return None
+            permissions = self._accounts.current_permissions()
         except ApplicationError as error:
             self.error = str(error)
             return None
-        if not isinstance(services, WorkspaceServices):
-            self.error = "The StudyForge workspace services are incomplete."
-            return None
-        self.workspace = AcademicWorkspace(services)
+        workspace = AcademicWorkspace(services)
+        if isinstance(permissions, frozenset) and "preferences:read" in permissions:
+            workspace.settings.load_preferences()
+        self.workspace = workspace
         self.phase = DesktopPhase.WORKSPACE_AVAILABLE
         self.error = None
         return self.workspace

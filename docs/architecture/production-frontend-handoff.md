@@ -6,6 +6,8 @@ The desktop entry point starts `DesktopLifecycle(build_accounts)` and renders fi
 
 Use `accounts.current_permissions()` to decide which navigation entries and controls to offer. The response is a snapshot. Every service call still checks current permissions and record scope. Derive route targets from authorized result IDs. Reuse course and topic IDs during navigation, and clear dependent selections when a parent changes. Screens should handle empty lists, missing selections, and absent deadlines or mastery. `None` mastery means unassessed.
 
+Opening the workspace loads persisted preferences for an account with `preferences:read`. Apply `workspace.settings.confirmed_preferences.theme` before the first render and show `workspace.settings.load_error` if restoring settings failed. Use the same Planner ViewModel for preview and save. Capture its `preview.preview_ref` before saving for the optional Submit action. Independent calls to `workspace_services()` use separate in-memory preview collections.
+
 On sign-out, unmount all account-scoped views, release view-level subscriptions, and call `lifecycle.sign_out()`. The workspace closes its ViewModels and their subscriptions. If a direct service call raises `SessionUnavailableError`, remove the old views and call `lifecycle.require_sign_in()` with its message. For ViewModel commands, check the command result and its error state, then refresh the permission snapshot when a session may have expired. Never keep an old session's ViewModels or controls mounted after a new sign-in.
 
 ## Christian's academic screens
