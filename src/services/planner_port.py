@@ -60,3 +60,11 @@ class PlannerService(Protocol):
     def save_plan(self, preview: PlanPreview) -> PlanSaveResult:
         """Save a still-valid preview and return the persisted sessions."""
         ...
+
+    def submit_plan(self, preview_ref: str) -> int:
+        """Submit a plan that the current account previously saved."""
+        ...
+
+    def review_plan(self, submission_id: int, decision: str) -> None:
+        """Record an assigned adviser's decision on another account's submission."""
+        ...

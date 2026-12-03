@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from services.academic_contracts import DashboardView
+from services.academic_contracts import DashboardSummary, DashboardView
 
 
 class DashboardService(Protocol):
@@ -14,4 +14,8 @@ class DashboardService(Protocol):
         The concrete service supplies the approved active records and confirmed
         preferences together to the planning adapter.
         """
+        ...
+
+    def advising_summary(self, learner_id: int) -> DashboardSummary:
+        """Return academic progress within an explicit adviser assignment."""
         ...

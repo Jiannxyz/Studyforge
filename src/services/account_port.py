@@ -1,4 +1,4 @@
-"""Application-facing interfaces for the human-authored desktop account service."""
+"""Application-facing interfaces for the production desktop account service."""
 
 from dataclasses import dataclass, fields
 from enum import StrEnum
@@ -39,7 +39,7 @@ class WorkspaceServices:
 
 
 class DesktopAccounts(Protocol):
-    """Account operations implemented and enforced by the human backend lead."""
+    """Account operations enforced by the production security boundary."""
 
     def entry_route(self) -> AccountEntry:
         """Report whether first-run setup or sign-in is required."""

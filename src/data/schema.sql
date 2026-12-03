@@ -86,3 +86,27 @@ CREATE TABLE IF NOT EXISTS study_preferences (
         CHECK (typeof(daily_budget_minutes) = 'integer' AND daily_budget_minutes BETWEEN 0 AND 1440),
     theme TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('system', 'light', 'dark'))
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS academic_undo (
+    undo_id INTEGER PRIMARY KEY CHECK (undo_id > 0),
+    actor_id INTEGER NOT NULL REFERENCES users(id),
+    entity TEXT NOT NULL,
+    record_id INTEGER NOT NULL CHECK (record_id > 0),
+    action TEXT NOT NULL CHECK (action IN ('delete', 'restore_session', 'withdraw_replacement')),
+    label TEXT NOT NULL,
+    before_json TEXT NOT NULL,
+    after_json TEXT NOT NULL,
+    performed_at TEXT NOT NULL,
+    consumed_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS academic_undo_actor
+    ON academic_undo (actor_id, undo_id DESC) WHERE consumed_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS saved_plans (
+    preview_ref TEXT PRIMARY KEY NOT NULL,
+    actor_id INTEGER NOT NULL REFERENCES users(id),
+    plan_date TEXT NOT NULL,
+    receipt TEXT NOT NULL,
+    preview_digest TEXT NOT NULL
+) WITHOUT ROWID;

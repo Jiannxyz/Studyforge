@@ -30,7 +30,7 @@ class DesktopLifecycle:
     Call commands sequentially from the desktop shell. The shell owns screen
     mounting and removes the old views whenever the workspace is disposed.
     The account factory receives the path before SQLite initialization so the
-    human-authored preflight sees whether the database already exists.
+    key preflight sees whether the database already exists.
     """
 
     def __init__(
