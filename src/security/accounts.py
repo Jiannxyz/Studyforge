@@ -16,6 +16,7 @@ from security.authentication import Authentication, SessionUnavailableError, has
 from security.authorization import ROLE_GRANTS, AuthorizationDenied, compatible_roles
 from security.keys import InstallationKeys, load_installation_keys
 from security.protected_operations import ProtectedOperations
+from security.recovery import create_archive
 from services.account_port import (
     AccountEntry,
     AccountView,
@@ -432,6 +433,20 @@ class ProductionAccounts:
             raise PersistenceError("The audit chain could not be verified.")
         self._checkpoint.seal(connection)
         repo.set_once("audit_checkpoint", "1")
+
+    def create_backup(self, destination: Path, *, confirmation: str) -> Path:
+        """Authorize export before copying a consistent read snapshot."""
+        access = self._access()
+        access.reauthenticate(confirmation)
+        access.run(
+            "account:manage", lambda connection, actor: None, write=True, action="backup.request"
+        )
+
+        def backup(connection, actor):
+            self._checkpoint.verify(connection, required=True)
+            return create_archive(connection, destination, self._keys)
+
+        return access.run("account:manage", backup, action="backup.export")
 
     def _current_token(self) -> str:
         if self._token is None:

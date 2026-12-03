@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, fields
 from enum import StrEnum
+from pathlib import Path
 from typing import Protocol
 
 from services.application_errors import ApplicationError
@@ -143,4 +144,8 @@ class DesktopAccounts(Protocol):
 
     def verify_audit(self) -> bool:
         """Verify the retained audit chain and the external checkpoint."""
+        ...
+
+    def create_backup(self, destination: Path, *, confirmation: str) -> Path:
+        """Export a verified backup after confirming the administrator's password."""
         ...

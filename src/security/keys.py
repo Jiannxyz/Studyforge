@@ -123,3 +123,13 @@ def _read_key_file(path: Path) -> InstallationKeys:
         raise PersistenceError("The StudyForge key file must be private to the application user.")
     stored = json.loads(path.read_text(encoding="utf-8"))
     return _parse_keys(stored["audit"], stored["field"])
+
+
+def load_recovery_keys(key_file: Path | None = None) -> InstallationKeys:
+    """Read the original installation keys without creating replacements."""
+    try:
+        if key_file is not None:
+            return _read_key_file(key_file)
+        return _parse_keys(os.environ[AUDIT_KEY_ENV], os.environ[FIELD_KEY_ENV])
+    except (OSError, UnicodeError, ValueError, TypeError, KeyError) as error:
+        raise PersistenceError(_KEY_ERROR) from error
