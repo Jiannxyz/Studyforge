@@ -5,6 +5,7 @@ from datetime import date
 from threading import Lock
 
 from services.academic_contracts import (
+    DeleteReceipt,
     PlanPreview,
     PlanSaveResult,
     PreferencesView,
@@ -13,10 +14,17 @@ from services.academic_contracts import (
     SessionDraft,
     SessionStatus,
     StudySessionView,
+    UndoEntity,
+    UndoReceipt,
     validate_actual_minutes,
 )
 from services.academic_workflow import available_session_transitions
-from services.application_errors import ApplicationError, StalePlanError, ValidationError
+from services.application_errors import (
+    ApplicationError,
+    NotFoundError,
+    StalePlanError,
+    ValidationError,
+)
 from services.planner_port import PlannerService
 from viewmodels.app_state import AcademicChange, AcademicState
 
@@ -52,6 +60,7 @@ class PlannerViewModel:
         self.has_loaded_sessions = False
         self.selected_session: StudySessionView | None = None
         self.last_session_save: Saved[StudySessionView] | None = None
+        self.last_session_delete: DeleteReceipt | None = None
         self.last_plan_save: PlanSaveResult | None = None
         self.is_loading_rankings = False
         self.is_loading_sessions = False
@@ -71,7 +80,9 @@ class PlannerViewModel:
             else None
         )
         self._unsubscribe_preferences: Callable[[], None] | None = None
+        self._unsubscribe_undo: Callable[[], None] | None = None
         if academic_state is not None:
+            self._unsubscribe_undo = academic_state.subscribe_undo_applied(self._refresh_after_undo)
             self._unsubscribe_preferences = academic_state.subscribe_preferences(
                 self._apply_preferences
             )
@@ -87,9 +98,27 @@ class PlannerViewModel:
         if self._unsubscribe_preferences is not None:
             self._unsubscribe_preferences()
             self._unsubscribe_preferences = None
+        if self._unsubscribe_undo is not None:
+            self._unsubscribe_undo()
+            self._unsubscribe_undo = None
 
     def _on_academic_change(self, _change: AcademicChange) -> None:
         self.invalidate_preview()
+
+    def _refresh_after_undo(self, receipt: UndoReceipt) -> None:
+        sessions_changed = receipt.affects(UndoEntity.STUDY_SESSION)
+        topology_changed = receipt.affects(UndoEntity.COURSE) or receipt.affects(UndoEntity.TOPIC)
+        if self.has_loaded_sessions and (sessions_changed or topology_changed):
+            self.refresh_sessions()
+        selected = self.selected_session
+        if selected is not None and (
+            receipt.affects(UndoEntity.STUDY_SESSION, selected.session_id)
+            or receipt.affects(UndoEntity.TOPIC, selected.topic_id)
+            or receipt.affects(UndoEntity.COURSE)
+        ):
+            self.load_session(selected.session_id, clear_missing=True)
+        if self._has_loaded_rankings:
+            self.load_rankings(self._rankings_course_id)
 
     def _apply_preferences(self, preferences: PreferencesView) -> None:
         with self._preview_lock:
@@ -159,14 +188,18 @@ class PlannerViewModel:
             self.sessions_on_date, self.sessions_topic_id, self.sessions_status
         )
 
-    def load_session(self, session_id: int) -> StudySessionView | None:
-        """Load a session's details while preserving the last detail on failure."""
+    def load_session(
+        self, session_id: int, *, clear_missing: bool = False
+    ) -> StudySessionView | None:
+        """Load session details, optionally clearing the selection if undo withdrew it."""
         self.session_detail_error = None
         self.is_loading_session_detail = True
         try:
             session = self._service.get_session(session_id)
         except ApplicationError as exc:
             self.session_detail_error = str(exc)
+            if clear_missing and isinstance(exc, NotFoundError):
+                self.selected_session = None
             return None
         finally:
             self.is_loading_session_detail = False
@@ -214,6 +247,31 @@ class PlannerViewModel:
 
         return self._save_session(change)
 
+    def delete_session(self, session_id: int) -> DeleteReceipt | None:
+        """Submit a confirmed delete and retain the service's undo reference."""
+        self.session_save_error = None
+        self.is_saving_session = True
+        try:
+            deleted = self._service.delete_session(session_id)
+        except ApplicationError as exc:
+            self.session_save_error = str(exc)
+            return None
+        finally:
+            self.is_saving_session = False
+
+        self.last_session_delete = deleted
+        if (
+            self.selected_session is not None
+            and self.selected_session.session_id == deleted.record_id
+        ):
+            self.selected_session = None
+            self.session_detail_error = None
+        self._notify_session_change(AcademicChange.STUDY_SESSIONS_CHANGED, undo_id=deleted.undo_id)
+        self.refresh_sessions()
+        if self._has_loaded_rankings:
+            self.load_rankings(self._rankings_course_id)
+        return deleted
+
     def _save_session(
         self, save: Callable[[], Saved[StudySessionView]]
     ) -> Saved[StudySessionView] | None:
@@ -234,16 +292,16 @@ class PlannerViewModel:
         ):
             self.selected_session = saved.record
             self.session_detail_error = None
-        self._notify_session_change(AcademicChange.STUDY_SESSIONS_CHANGED)
+        self._notify_session_change(AcademicChange.STUDY_SESSIONS_CHANGED, undo_id=saved.undo_id)
         self.refresh_sessions()
         if saved.record.outcome_at is not None and self._has_loaded_rankings:
             self.load_rankings(self._rankings_course_id)
         return saved
 
-    def _notify_session_change(self, change: AcademicChange) -> None:
+    def _notify_session_change(self, change: AcademicChange, *, undo_id: int | None = None) -> None:
         self.invalidate_preview()
         if self._academic_state is not None:
-            self._academic_state.notify(change)
+            self._academic_state.notify(change, undo_id=undo_id)
 
     def invalidate_preview(self) -> None:
         """Clear the current preview when the user changes the date or budget."""

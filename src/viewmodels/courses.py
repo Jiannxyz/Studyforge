@@ -1,6 +1,13 @@
-"""Presentation state for listing, searching, and creating courses."""
+"""Presentation state for listing, searching, creating, and deleting courses."""
 
-from services.academic_contracts import CourseDraft, CourseView, Saved
+from services.academic_contracts import (
+    CourseDraft,
+    CourseView,
+    DeleteReceipt,
+    Saved,
+    UndoEntity,
+    UndoReceipt,
+)
 from services.application_errors import ApplicationError
 from services.course_port import CourseService
 from viewmodels.app_state import AcademicChange, AcademicState
@@ -19,12 +26,27 @@ class CoursesViewModel:
         self._service = service
         self._academic_state = academic_state
         self.courses: tuple[CourseView, ...] = ()
+        self.last_deleted: DeleteReceipt | None = None
         self.search = ""
         self.has_loaded = False
         self.is_loading = False
         self.is_saving = False
         self.list_error: str | None = None
         self.save_error: str | None = None
+        self._unsubscribe_undo = (
+            academic_state.subscribe_undo_applied(self._refresh_after_undo)
+            if academic_state is not None
+            else None
+        )
+
+    def close(self) -> None:
+        """Unsubscribe from undo refreshes when the courses view closes."""
+        if self._unsubscribe_undo is not None:
+            self._unsubscribe_undo()
+
+    def _refresh_after_undo(self, receipt: UndoReceipt) -> None:
+        if self.has_loaded and receipt.affects(UndoEntity.COURSE):
+            self.load_courses()
 
     @property
     def is_empty(self) -> bool:
@@ -68,6 +90,24 @@ class CoursesViewModel:
             self.is_saving = False
 
         if self._academic_state is not None:
-            self._academic_state.notify(AcademicChange.COURSE_CREATED)
+            self._academic_state.notify(AcademicChange.COURSE_CREATED, undo_id=saved.undo_id)
         self.load_courses()
         return saved
+
+    def delete_course(self, course_id: int) -> DeleteReceipt | None:
+        """Submit a confirmed delete and return the service's undo reference."""
+        self.save_error = None
+        self.is_saving = True
+        try:
+            deleted = self._service.delete_course(course_id)
+        except ApplicationError as exc:
+            self.save_error = str(exc)
+            return None
+        finally:
+            self.is_saving = False
+
+        self.last_deleted = deleted
+        if self._academic_state is not None:
+            self._academic_state.notify(AcademicChange.COURSES_CHANGED, undo_id=deleted.undo_id)
+        self.load_courses()
+        return deleted

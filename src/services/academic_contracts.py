@@ -319,9 +319,23 @@ class UndoSummary:
     performed_at: datetime
 
 
+class UndoEntity(StrEnum):
+    """Academic record keys used in an undo receipt's affected ID groups."""
+
+    COURSE = "course"
+    TOPIC = "topic"
+    ASSESSMENT_RESULT = "assessment_result"
+    STUDY_SESSION = "study_session"
+
+
 @dataclass(frozen=True)
 class UndoReceipt:
     """IDs affected by a successful undo, grouped by entity type."""
 
     undo_id: int
     affected_ids: dict[str, tuple[int, ...]]
+
+    def affects(self, entity: UndoEntity, record_id: int | None = None) -> bool:
+        """Check for changes to the entity group or to a specific record."""
+        ids = self.affected_ids.get(entity, ())
+        return bool(ids) if record_id is None else record_id in ids

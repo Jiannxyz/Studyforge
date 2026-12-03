@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from services.academic_contracts import CourseDraft, CourseView, Saved
+from services.academic_contracts import CourseDraft, CourseView, DeleteReceipt, Saved
 
 
 class CourseService(Protocol):
@@ -18,4 +18,8 @@ class CourseService(Protocol):
         Order results by code then ID. An empty search lists all active courses
         available in the service's current context. No matches return an empty list.
         """
+        ...
+
+    def delete_course(self, course_id: int) -> DeleteReceipt:
+        """Remove an eligible course and return its reference for shared undo."""
         ...
