@@ -6,6 +6,7 @@ from typing import Any, Protocol
 
 import flet as ft
 
+from ml.contracts import RiskPrediction
 from services.application_errors import ApplicationError
 
 GAP = 12
@@ -199,6 +200,16 @@ def whole_number(value: str | None, label: str) -> int:
 def percent(value: float | None) -> str:
     """Display a measured percentage or the explicit unassessed state."""
     return "Unassessed" if value is None else f"{value:.1f}%"
+
+
+def prediction_detail(prediction: RiskPrediction) -> str:
+    """Render the source and evidence available for the current estimate."""
+    if prediction.probabilities is None:
+        return f"{prediction.source.value} · {prediction.observations}/3 scores"
+    return (
+        f"{prediction.source.value} v{prediction.model_version} · "
+        f"{prediction.observations} recent scores"
+    )
 
 
 def show_form(

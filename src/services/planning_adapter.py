@@ -1,10 +1,12 @@
 """Pure projections of an active academic snapshot supplied by the application service."""
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, replace
 from datetime import date, tzinfo
 from statistics import mean
 
+from ml.contracts import RiskPrediction
 from services import learning_engine
 from services.academic_contracts import (
     AssessmentResultView,
@@ -33,6 +35,7 @@ class AcademicSnapshot:
     topics: tuple[TopicRecord, ...]
     results: tuple[AssessmentResultView, ...]
     sessions: tuple[StudySessionView, ...]
+    risk_predictions: tuple[tuple[int, RiskPrediction], ...] = ()
 
     def __post_init__(self) -> None:
         if type(self.as_of_date) is not date or not isinstance(self.local_zone, tzinfo):
@@ -53,14 +56,33 @@ class AcademicSnapshot:
             raise ValueError("Missing session topic")
 
 
+def _active_results(snapshot: AcademicSnapshot) -> Iterable[AssessmentResultView]:
+    for result in sorted(snapshot.results, key=lambda row: (row.attempted_on, row.result_id)):
+        if result.attempted_on <= snapshot.as_of_date:
+            yield result
+
+
+def with_risk_predictions(
+    snapshot: AcademicSnapshot, estimate: Callable[[Sequence[float]], RiskPrediction]
+) -> AcademicSnapshot:
+    """Attach estimates using only results available on the snapshot's as-of date."""
+    scores = defaultdict(list)
+    for result in _active_results(snapshot):
+        scores[result.topic_id].append(result.score_percent)
+    predictions = tuple(
+        (topic.topic_id, estimate(scores[topic.topic_id])) for topic in snapshot.topics
+    )
+    return replace(snapshot, risk_predictions=predictions)
+
+
 def _engine_inputs(snapshot: AcademicSnapshot, reference: date) -> dict[int, TopicInput]:
+    predictions = dict(snapshot.risk_predictions)
     scores = defaultdict(list)
     reviews = defaultdict(list)
     latest = {}
-    for result in sorted(snapshot.results, key=lambda row: (row.attempted_on, row.result_id)):
-        if result.attempted_on <= snapshot.as_of_date:
-            scores[result.topic_id].append(result.score_percent)
-            reviews[result.topic_id].append(result.attempted_on)
+    for result in _active_results(snapshot):
+        scores[result.topic_id].append(result.score_percent)
+        reviews[result.topic_id].append(result.attempted_on)
     for session in snapshot.sessions:
         if session.outcome_at is None:
             continue
@@ -81,13 +103,15 @@ def _engine_inputs(snapshot: AcademicSnapshot, reference: date) -> dict[int, Top
         last_review = max(reviews[topic.topic_id], default=None)
         urgency = 1.0 if last_review is None else min(1.0, (reference - last_review).days / 7)
         last = latest.get(topic.topic_id)
+        topic_scores = tuple(scores[topic.topic_id])
         inputs[topic.topic_id] = TopicInput(
             str(topic.topic_id),
             topic.difficulty,
-            tuple(scores[topic.topic_id]),
+            topic_scores,
             (topic.next_assessment_on - reference).days if topic.next_assessment_on else None,
             urgency,
             last is not None and last.status == SessionStatus.MISSED,
+            predictions.get(topic.topic_id),
         )
     return inputs
 
@@ -119,6 +143,7 @@ def rank_topics(snapshot: AcademicSnapshot, course_id: int | None = None) -> lis
                 evidence.review_urgency,
                 evidence.last_session_missed,
                 rec.explanation,
+                evidence.prediction,
             )
         )
     return rows

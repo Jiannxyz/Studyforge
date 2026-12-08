@@ -5,7 +5,18 @@ from datetime import timedelta
 import flet as ft
 
 from viewmodels.dashboard import DashboardViewModel
-from views.ui import GAP, ScreenContext, actions, button, feedback, heading, muted, panel, percent
+from views.ui import (
+    GAP,
+    ScreenContext,
+    actions,
+    button,
+    feedback,
+    heading,
+    muted,
+    panel,
+    percent,
+    prediction_detail,
+)
 
 
 def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Column:
@@ -28,6 +39,7 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
             ("Assessed topics", summary.assessed_topic_count),
             ("Unassessed topics", summary.unassessed_topic_count),
             ("On Track", summary.on_track_topic_count),
+            ("Moderate Risk", summary.moderate_risk_topic_count),
             ("High Risk", summary.high_risk_topic_count),
             ("Planned sessions", summary.planned_session_count),
             ("In progress", summary.in_progress_session_count),
@@ -78,11 +90,36 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
                         f"{row.priority_percent:.1f}% priority"
                     ),
                     muted(row.explanation),
+                    *([muted(prediction_detail(row.prediction))] if row.prediction else []),
                 ],
                 spacing=4,
             )
             for row in vm.ranked_topics
         ]
+        model = next(
+            (
+                row.prediction
+                for row in vm.ranked_topics
+                if row.prediction and row.prediction.evaluation
+            ),
+            None,
+        )
+        model_notes = []
+        if model is not None and model.evaluation is not None:
+            benchmark = model.evaluation
+            model_notes.append(
+                panel(
+                    ft.Text(f"Risk model v{model.model_version}", weight=ft.FontWeight.W_600),
+                    muted(
+                        f"OULAD held-out accuracy {benchmark.accuracy:.1%} · "
+                        f"macro F1 {benchmark.macro_f1:.3f} · {benchmark.windows:,} windows."
+                    ),
+                    muted(
+                        "Trained on module-level scores. StudyForge topic predictions remain "
+                        "unvalidated on local learners."
+                    ),
+                )
+            )
         deadlines = []
         for assessment in vm.upcoming_assessments:
             deadline = data.as_of_date + timedelta(days=assessment.days_until_assessment or 0)
@@ -135,6 +172,7 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
                     spacing=GAP,
                     run_spacing=GAP,
                 ),
+                *model_notes,
             ]
         )
         body.controls = controls

@@ -6,8 +6,8 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Literal
 
+from ml.contracts import LearningRisk, RiskPrediction
 from services.application_errors import ValidationError
-from services.learning_engine import LearningRisk
 
 
 def _integer(value: int, label: str, lower: int, upper: int | None = None) -> None:
@@ -99,6 +99,7 @@ class TopicView(TopicRecord):
 
     mastery_percent: float | None
     risk_level: LearningRisk
+    prediction: RiskPrediction | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -238,6 +239,7 @@ class RankedTopic:
     review_urgency: float
     last_session_missed: bool
     explanation: str
+    prediction: RiskPrediction | None = None
 
 
 @dataclass(frozen=True)
@@ -321,6 +323,11 @@ class DashboardSummary:
     completed_session_count: int
     missed_session_count: int
     overdue_session_count: int
+
+    @property
+    def moderate_risk_topic_count(self) -> int:
+        """Derive the moderate-risk total among assessed topics."""
+        return self.assessed_topic_count - self.on_track_topic_count - self.high_risk_topic_count
 
 
 @dataclass(frozen=True)

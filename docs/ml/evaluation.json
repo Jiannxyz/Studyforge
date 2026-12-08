@@ -1,0 +1,379 @@
+{
+  "dataset": {
+    "name": "Open University Learning Analytics Dataset (OULAD)",
+    "doi": "10.24432/C5KK69",
+    "license": "CC BY 4.0",
+    "archive_sha256": "f2ed1902616c1fe8d2824d872c0b7d2d72be435bf0124d077044fe4be2c6d3e4",
+    "preparation": {
+      "source_rows": 173912,
+      "missing_or_invalid_score_date_learner": 172,
+      "banked_or_exam": 6868,
+      "usable_rows": 166872,
+      "learner_module_presentations": 25536,
+      "targets_without_three_prior_scores": 70178
+    }
+  },
+  "features": [
+    "recent_mean_percent",
+    "latest_percent",
+    "latest_minus_earliest_percent"
+  ],
+  "class_order": [
+    "On Track",
+    "Moderate Risk",
+    "High Risk"
+  ],
+  "seed": 106,
+  "partitions": {
+    "train": {
+      "windows": 67772,
+      "learners": 12773,
+      "class_counts": {
+        "On Track": 35648,
+        "Moderate Risk": 22112,
+        "High Risk": 10012
+      }
+    },
+    "validation": {
+      "windows": 14473,
+      "learners": 2737,
+      "class_counts": {
+        "On Track": 7473,
+        "Moderate Risk": 4785,
+        "High Risk": 2215
+      }
+    },
+    "test": {
+      "windows": 14449,
+      "learners": 2738,
+      "class_counts": {
+        "On Track": 7592,
+        "Moderate Risk": 4777,
+        "High Risk": 2080
+      }
+    }
+  },
+  "environment": {
+    "python": "3.14.7",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "matplotlib": "3.11.0"
+  },
+  "candidate_configurations": {
+    "majority_baseline": "DummyClassifier(strategy='most_frequent')",
+    "logistic_regression": "Pipeline(steps=[('standardscaler', StandardScaler()),\n                ('logisticregression',\n                 LogisticRegression(class_weight='balanced', max_iter=1000))])",
+    "decision_tree": "DecisionTreeClassifier(class_weight='balanced', max_depth=5,\n                       min_samples_leaf=200, random_state=106)",
+    "random_forest": "RandomForestClassifier(class_weight='balanced_subsample', max_depth=5,\n                       min_samples_leaf=100, n_estimators=48, n_jobs=1,\n                       random_state=106)"
+  },
+  "validation": {
+    "majority_baseline": {
+      "accuracy": 0.5163407724728806,
+      "confusion_matrix": [
+        [
+          7473,
+          0,
+          0
+        ],
+        [
+          4785,
+          0,
+          0
+        ],
+        [
+          2215,
+          0,
+          0
+        ]
+      ],
+      "per_class": {
+        "On Track": {
+          "precision": 0.5163407724728806,
+          "recall": 1.0,
+          "f1": 0.6810352683860385,
+          "support": 7473
+        },
+        "Moderate Risk": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 4785
+        },
+        "High Risk": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 2215
+        }
+      },
+      "macro": {
+        "precision": 0.17211359082429353,
+        "recall": 0.3333333333333333,
+        "f1": 0.2270117561286795
+      },
+      "weighted": {
+        "precision": 0.26660779331789103,
+        "recall": 0.5163407724728806,
+        "f1": 0.3516462765597226
+      }
+    },
+    "logistic_regression": {
+      "accuracy": 0.5796310371035722,
+      "confusion_matrix": [
+        [
+          5353,
+          1394,
+          726
+        ],
+        [
+          1746,
+          1672,
+          1367
+        ],
+        [
+          354,
+          497,
+          1364
+        ]
+      ],
+      "per_class": {
+        "On Track": {
+          "precision": 0.7182342680799678,
+          "recall": 0.7163120567375887,
+          "f1": 0.7172718745812676,
+          "support": 7473
+        },
+        "Moderate Risk": {
+          "precision": 0.46926747123210777,
+          "recall": 0.34942528735632183,
+          "f1": 0.4005749880210829,
+          "support": 4785
+        },
+        "High Risk": {
+          "precision": 0.3945617587503616,
+          "recall": 0.6158013544018058,
+          "f1": 0.4809590973201692,
+          "support": 2215
+        }
+      },
+      "macro": {
+        "precision": 0.5273544993541458,
+        "recall": 0.5605128994985722,
+        "f1": 0.5329353199741732
+      },
+      "weighted": {
+        "precision": 0.5863859483755466,
+        "recall": 0.5796310371035722,
+        "f1": 0.5764007764106176
+      }
+    },
+    "decision_tree": {
+      "accuracy": 0.546396738754923,
+      "confusion_matrix": [
+        [
+          4506,
+          2008,
+          959
+        ],
+        [
+          1293,
+          1925,
+          1567
+        ],
+        [
+          228,
+          510,
+          1477
+        ]
+      ],
+      "per_class": {
+        "On Track": {
+          "precision": 0.7476356396217023,
+          "recall": 0.6029706945002007,
+          "f1": 0.6675555555555556,
+          "support": 7473
+        },
+        "Moderate Risk": {
+          "precision": 0.43326581138870135,
+          "recall": 0.40229885057471265,
+          "f1": 0.41720849588209796,
+          "support": 4785
+        },
+        "High Risk": {
+          "precision": 0.3689732700474644,
+          "recall": 0.6668171557562077,
+          "f1": 0.47507237053715023,
+          "support": 2215
+        }
+      },
+      "macro": {
+        "precision": 0.5166249070192893,
+        "recall": 0.5573622336103737,
+        "f1": 0.5199454739916013
+      },
+      "weighted": {
+        "precision": 0.5857482094619672,
+        "recall": 0.546396738754923,
+        "f1": 0.5553285856562077
+      }
+    },
+    "random_forest": {
+      "accuracy": 0.5558626407793823,
+      "confusion_matrix": [
+        [
+          4663,
+          1959,
+          851
+        ],
+        [
+          1409,
+          2002,
+          1374
+        ],
+        [
+          247,
+          588,
+          1380
+        ]
+      ],
+      "per_class": {
+        "On Track": {
+          "precision": 0.7379332172812154,
+          "recall": 0.6239796601097284,
+          "f1": 0.6761890951276102,
+          "support": 7473
+        },
+        "Moderate Risk": {
+          "precision": 0.4400967245548472,
+          "recall": 0.41839080459770117,
+          "f1": 0.42896935933147634,
+          "support": 4785
+        },
+        "High Risk": {
+          "precision": 0.3828016643550624,
+          "recall": 0.6230248306997742,
+          "f1": 0.4742268041237113,
+          "support": 2215
+        }
+      },
+      "macro": {
+        "precision": 0.5202772020637084,
+        "recall": 0.5551317651357346,
+        "f1": 0.5264617528609326
+      },
+      "weighted": {
+        "precision": 0.5851132070948615,
+        "recall": 0.5558626407793823,
+        "f1": 0.5635453508895022
+      }
+    }
+  },
+  "selected": "logistic_regression",
+  "held_out": {
+    "selected": {
+      "accuracy": 0.5808706484877846,
+      "confusion_matrix": [
+        [
+          5539,
+          1369,
+          684
+        ],
+        [
+          1935,
+          1534,
+          1308
+        ],
+        [
+          302,
+          458,
+          1320
+        ]
+      ],
+      "per_class": {
+        "On Track": {
+          "precision": 0.7123199588477366,
+          "recall": 0.7295837723919916,
+          "f1": 0.7208485163977095,
+          "support": 7592
+        },
+        "Moderate Risk": {
+          "precision": 0.4564117822076763,
+          "recall": 0.3211220431232991,
+          "f1": 0.3769968051118211,
+          "support": 4777
+        },
+        "High Risk": {
+          "precision": 0.39855072463768115,
+          "recall": 0.6346153846153846,
+          "f1": 0.4896142433234421,
+          "support": 2080
+        }
+      },
+      "macro": {
+        "precision": 0.5224274885643646,
+        "recall": 0.5617737333768917,
+        "f1": 0.5291531882776576
+      },
+      "weighted": {
+        "precision": 0.5825453469738018,
+        "recall": 0.5808706484877846,
+        "f1": 0.5738800817096921
+      }
+    },
+    "majority_baseline": {
+      "accuracy": 0.5254342861097654,
+      "confusion_matrix": [
+        [
+          7592,
+          0,
+          0
+        ],
+        [
+          4777,
+          0,
+          0
+        ],
+        [
+          2080,
+          0,
+          0
+        ]
+      ],
+      "per_class": {
+        "On Track": {
+          "precision": 0.5254342861097654,
+          "recall": 1.0,
+          "f1": 0.6888979628873463,
+          "support": 7592
+        },
+        "Moderate Risk": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 4777
+        },
+        "High Risk": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 2080
+        }
+      },
+      "macro": {
+        "precision": 0.17514476203658846,
+        "recall": 0.3333333333333333,
+        "f1": 0.22963265429578208
+      },
+      "weighted": {
+        "precision": 0.2760811890196788,
+        "recall": 0.5254342861097654,
+        "f1": 0.36197060933218445
+      }
+    }
+  },
+  "artifact_sha256": "c81e2a7a0c735e983c1a2e94c96ca9a97c46752f848d7f7572296e210c4b5dc7",
+  "portable_verification": {
+    "windows": 14449,
+    "absolute_tolerance": 1e-10
+  }
+}
