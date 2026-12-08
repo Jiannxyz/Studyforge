@@ -14,6 +14,7 @@ from views.about import build_about_view
 from views.academic import build_assessments_view, build_topics_view
 from views.accounts import build_account_view
 from views.administration import build_administration_view, build_advising_view, build_audit_view
+from views.ai_assistant import build_ai_assistant
 from views.courses import build_courses_view
 from views.dashboard import build_dashboard_view
 from views.planning import build_planner_view, build_sessions_view
@@ -194,6 +195,18 @@ def main(page: ft.Page, *, account_factory: AccountFactory | None = None) -> Non
                     "about", "About", ft.Icons.INFO_OUTLINE, None, lambda ctx: build_about_view()
                 ),
             )
+            if (assistant := workspace.ai) is not None:
+                routes = (
+                    *routes[:-1],
+                    Route(
+                        "ai",
+                        "AI Study Assistant",
+                        ft.Icons.AUTO_AWESOME,
+                        "topic:read",
+                        lambda ctx: build_ai_assistant(ctx, assistant),
+                    ),
+                    routes[-1],
+                )
             shell = WorkspaceShell(
                 page,
                 workspace,

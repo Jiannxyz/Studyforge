@@ -5,6 +5,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
+from services.ai_port import AIStudyService
 from services.application_errors import ApplicationError
 from services.assessment_port import AssessmentService
 from services.course_port import CourseService
@@ -33,9 +34,12 @@ class WorkspaceServices:
     preferences: PreferencesService
     undo: UndoService
     dashboard: DashboardService
+    ai: AIStudyService | None = None
 
     def __post_init__(self) -> None:
-        if any(getattr(self, service.name) is None for service in fields(self)):
+        if any(
+            getattr(self, service.name) is None for service in fields(self) if service.name != "ai"
+        ):
             raise ApplicationError("The StudyForge workspace services are incomplete.")
 
 

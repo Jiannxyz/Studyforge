@@ -4,7 +4,13 @@ from datetime import date
 
 import flet as ft
 
-from services.academic_contracts import PlanSubmissionView, SessionStatus, StudySessionView
+from ml.contracts import LearningRisk
+from services.academic_contracts import (
+    PlanSubmissionView,
+    RankedTopic,
+    SessionStatus,
+    StudySessionView,
+)
 from services.application_errors import ApplicationError
 from views.academic import AcademicPicker
 from views.ui import (
@@ -20,6 +26,7 @@ from views.ui import (
     muted,
     panel,
     parse_optional_date,
+    prediction_detail,
     required_date,
     show_form,
     text_field,
@@ -46,6 +53,33 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
     editable = ctx.permits("session:write")
     submitted: list[PlanSubmissionView] = []
     submission_error: str | None = None
+
+    def recommendation(row: RankedTopic) -> ft.Column:
+        details = [
+            ft.Text(f"{row.rank}. {row.topic_title}", weight=ft.FontWeight.W_600),
+            muted(
+                f"{row.course_name} · {row.risk_level.value} · {row.priority_percent:.1f}% priority"
+            ),
+            muted(row.explanation),
+        ]
+        if row.prediction is not None:
+            details.append(muted(prediction_detail(row.prediction)))
+        if (
+            workspace.ai is not None
+            and ctx.permits("topic:read")
+            and row.risk_level == LearningRisk.HIGH
+        ):
+            details.append(
+                actions(
+                    button(
+                        "Practice this topic",
+                        lambda: ctx.run(
+                            lambda: ctx.go("ai", course_id=row.course_id, topic_id=row.topic_id)
+                        ),
+                    )
+                )
+            )
+        return ft.Column(details, spacing=4)
 
     def load_submissions() -> None:
         nonlocal submission_error
@@ -132,22 +166,7 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
             panel(
                 ft.Text("Priorities", theme_style=ft.TextThemeStyle.TITLE_MEDIUM),
                 *(
-                    [
-                        ft.Column(
-                            [
-                                ft.Text(
-                                    f"{row.rank}. {row.topic_title}", weight=ft.FontWeight.W_600
-                                ),
-                                muted(
-                                    f"{row.course_name} · {row.risk_level.value} · "
-                                    f"{row.priority_percent:.1f}% priority"
-                                ),
-                                muted(row.explanation),
-                            ],
-                            spacing=4,
-                        )
-                        for row in vm.ranked_topics
-                    ]
+                    [recommendation(row) for row in vm.ranked_topics]
                     or [muted("Add a topic to see adaptive recommendations.")]
                 ),
             )

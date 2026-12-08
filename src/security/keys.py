@@ -37,7 +37,11 @@ class InstallationKeys:
 
     def protect_name(self, display_name: str) -> str:
         """Encrypt a display name for storage."""
-        return "fernet:" + Fernet(self.field_key).encrypt(display_name.encode()).decode("ascii")
+        return self.protect_text(display_name)
+
+    def protect_text(self, value: str) -> str:
+        """Apply the installation's existing field protection to stored text."""
+        return "fernet:" + Fernet(self.field_key).encrypt(value.encode()).decode("ascii")
 
     def check_name(self, stored: str) -> None:
         """Verify a legacy encrypted value before binding an existing database."""
@@ -45,8 +49,15 @@ class InstallationKeys:
 
     def reveal_name(self, stored: str) -> str:
         """Decrypt a display name after the service has authorized its disclosure."""
+        try:
+            return self.reveal_text(stored)
+        except PersistenceError as error:
+            raise PersistenceError("The stored account name could not be decrypted.") from error
+
+    def reveal_text(self, stored: str) -> str:
+        """Read protected text after the service has scoped access."""
         if not isinstance(stored, str) or not stored.startswith("fernet:"):
-            raise PersistenceError("The stored account name could not be decrypted.")
+            raise PersistenceError("The stored protected text could not be read.")
         try:
             return (
                 Fernet(self.field_key)
@@ -54,7 +65,7 @@ class InstallationKeys:
                 .decode()
             )
         except (InvalidToken, UnicodeError) as error:
-            raise PersistenceError("The stored account name could not be decrypted.") from error
+            raise PersistenceError("The stored protected text could not be read.") from error
 
 
 def _parse_keys(audit: str, field_key: str) -> InstallationKeys:

@@ -9,6 +9,8 @@
 - Assessment retakes, explainable study recommendations and study-session tracking.
 - Local preferences and durable undo across restarts.
 - First-run setup, role-aware account administration, academic advising and an audit viewer.
+- Offline supervised risk estimates from recent assessment scores, with source and evaluation details.
+- AI Study Assistant with practice quizzes, explanations, summaries, feedback and encrypted offline responses.
 
 ### Fixed
 

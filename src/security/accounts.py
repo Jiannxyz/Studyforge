@@ -24,6 +24,7 @@ from services.account_port import (
     DesktopAccounts,
     WorkspaceServices,
 )
+from services.ai_learning import ProductionAIStudy
 from services.application_errors import (
     ConflictError,
     NotFoundError,
@@ -132,11 +133,12 @@ class ProductionAccounts:
         self._access().reauthenticate(password)
 
     def workspace_services(self) -> WorkspaceServices:
-        """Construct the seven real service ports for the current session."""
+        """Construct the real service ports for the current session."""
         with self._lock:
             token = self._current_token()
             self._auth.validate_session(token)
-            services = AcademicServices(self._access())
+            access = self._access()
+            services = AcademicServices(access)
             return WorkspaceServices(
                 courses=services,
                 topics=services,
@@ -145,6 +147,7 @@ class ProductionAccounts:
                 preferences=services,
                 undo=services,
                 dashboard=services,
+                ai=ProductionAIStudy(access, self._keys),
             )
 
     def current_permissions(self) -> frozenset[str]:

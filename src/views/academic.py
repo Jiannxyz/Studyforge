@@ -21,6 +21,7 @@ from views.ui import (
     panel,
     parse_optional_date,
     percent,
+    prediction_detail,
     required_date,
     show_form,
     text_field,
@@ -168,6 +169,8 @@ def build_topics_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.Co
             details.append(
                 muted(f"Mastery {percent(record.mastery_percent)} · {record.risk_level.value}")
             )
+            if record.prediction is not None:
+                details.append(muted(prediction_detail(record.prediction)))
         show_form(
             ctx,
             "Topic details" if record else "Add topic",
@@ -217,6 +220,17 @@ def build_topics_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.Co
                         destructive=True,
                     )
                 )
+            if workspace.ai is not None and ctx.permits("topic:read"):
+                commands.append(
+                    button(
+                        "Study assistant",
+                        lambda record=record: ctx.run(
+                            lambda: ctx.go(
+                                "ai", course_id=record.course_id, topic_id=record.topic_id
+                            )
+                        ),
+                    )
+                )
             body.controls.append(
                 panel(
                     ft.Text(record.title, weight=ft.FontWeight.W_600),
@@ -228,6 +242,7 @@ def build_topics_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.Co
                         f"{record.risk_level.value} · "
                         f"Deadline {record.next_assessment_on or 'not set'}"
                     ),
+                    *([muted(prediction_detail(record.prediction))] if record.prediction else []),
                     actions(*commands),
                 )
             )
