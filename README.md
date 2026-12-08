@@ -2,7 +2,7 @@
 
 StudyForge is a local-first higher-education capstone for adaptive study planning. It uses SQLite for local records and a trained model to estimate learning risk from recent assessment scores. The AI Study Assistant can generate practice quizzes, explanations, note summaries and answer feedback through Gemini.
 
-See the [risk model evaluation](docs/ml/model-card.md) and [AI Assistant setup](docs/architecture/ai-integration.md). The earlier Windows candidate predates these features.
+See the [risk model evaluation](docs/ml/model-card.md), [AI Assistant setup](docs/architecture/ai-integration.md), and [ML and AI Windows candidate report](docs/release/ml-ai-candidate.md). The earlier Windows candidate predates these features.
 
 ## Run on Windows
 
