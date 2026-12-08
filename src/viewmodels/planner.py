@@ -18,7 +18,7 @@ from services.academic_contracts import (
     UndoReceipt,
     validate_actual_minutes,
 )
-from services.academic_workflow import available_session_transitions
+from services.academic_workflow import available_session_transitions, validate_session_transition
 from services.application_errors import (
     ApplicationError,
     NotFoundError,
@@ -62,6 +62,7 @@ class PlannerViewModel:
         self.last_session_save: Saved[StudySessionView] | None = None
         self.last_session_delete: DeleteReceipt | None = None
         self.last_plan_save: PlanSaveResult | None = None
+        self.last_saved_preview_ref: str | None = None
         self.is_loading_rankings = False
         self.is_loading_sessions = False
         self.is_loading_session_detail = False
@@ -250,6 +251,14 @@ class PlannerViewModel:
             if not isinstance(status, SessionStatus):
                 raise ValidationError("Choose a valid study-session status.")
             validate_actual_minutes(actual_minutes, required=status == SessionStatus.COMPLETED)
+            selected = self.selected_session
+            if selected is not None and selected.session_id == session_id:
+                validate_session_transition(
+                    selected,
+                    status,
+                    as_of=date.today(),
+                    actual_minutes=actual_minutes,
+                )
             return self._service.change_session_status(session_id, status, actual_minutes)
 
         return self._save_session(change)
@@ -376,6 +385,7 @@ class PlannerViewModel:
             self.is_saving = False
 
         self.last_plan_save = saved
+        self.last_saved_preview_ref = preview.preview_ref
         self._notify_session_change(AcademicChange.PLAN_SAVED)
         self.load_sessions(on_date=preview.plan_date)
         return saved
