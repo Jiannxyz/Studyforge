@@ -16,6 +16,14 @@ On a fresh installation, create the first administrator and then sign in. The wo
 
 For a walkthrough with fictional records, use a dedicated app-data directory and follow the [desktop acceptance checklist](docs/architecture/production-frontend-handoff.md#desktop-acceptance).
 
+For the local Windows candidate, build and extract the ZIP, then open `StudyForge.exe` with its `_internal` directory beside it. The build commands, checksum, verification results and remaining submission items are in the [release candidate report](docs/release/release-candidate.md).
+
+## Dashboard screenshots
+
+These Windows captures use fictional records. The 360 px layout places navigation in a dropdown. The 1280 px layout shows the sidebar and study summary side by side.
+
+[360 px, light theme](docs/screenshots/dashboard-360-light.png) · [1280 px, dark theme](docs/screenshots/dashboard-1280-dark.png)
+
 ## Local production data
 
 The launcher uses `STUDYFORGE_AUDIT_KEY` and `STUDYFORGE_FIELD_KEY` when both are configured. Each must encode a distinct 32-byte key in base64. When both are absent on first run, StudyForge creates a key file in the application data directory, separate from SQLite. An existing database with missing or mismatched keys stops startup. Keep an independent, access-restricted copy of the original installation keys for recovery.
