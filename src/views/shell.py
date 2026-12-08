@@ -55,6 +55,7 @@ class WorkspaceShell:
         self._monitor: Future[None] | None = None
         self._busy = ft.ProgressBar(visible=False)
         self._notice = ft.Text(visible=False, selectable=True)
+        self._undo_state = workspace.undo
         self._undo = ft.TextButton(
             "Undo available",
             icon=ft.Icons.UNDO,
@@ -115,7 +116,6 @@ class WorkspaceShell:
             workspace.state.subscribe(lambda _: self._refresh_view()),
             workspace.state.subscribe_undo_applied(lambda _: self._refresh_view()),
             workspace.state.subscribe_preferences(self._preferences_changed),
-            workspace.state.subscribe_undo_available(self._offer_undo),
         )
         self._preferences_changed(workspace.settings.confirmed_preferences)
         self.resize()
@@ -154,6 +154,7 @@ class WorkspaceShell:
         self._notice.visible = False
         self._viewport.controls = [destination.build(self)]
         self._render_navigation()
+        self._refresh_undo_notice()
 
     def _render_navigation(self) -> None:
         available = self._available()
@@ -201,8 +202,10 @@ class WorkspaceShell:
         self.page.theme_mode = ft.ThemeMode(preferences.theme)
         self._refresh_view()
 
-    def _offer_undo(self, _: int) -> None:
-        self._undo.visible = self.permits("undo:read")
+    def _refresh_undo_notice(self) -> None:
+        self._undo.visible = (
+            self.permits("undo:read") and self._undo_state.recent_undo_id is not None
+        )
 
     def notify(self, message: str) -> None:
         """Show successful action feedback without opening a blocking overlay."""
@@ -222,7 +225,6 @@ class WorkspaceShell:
         if current != self._permissions:
             self._permissions = current
             self._close_dialogs()
-            self._undo.visible = self._undo.visible and self.permits("undo:read")
             allowed = self._available()
             destination = self._active if self._active in allowed else allowed[0]
             self.go(destination.key)
@@ -246,6 +248,7 @@ class WorkspaceShell:
                 if not self._closed:
                     self._refresh_permissions()
         finally:
+            self._refresh_undo_notice()
             self._busy.visible = False
             self._command_lock.release()
             self.page.update()
