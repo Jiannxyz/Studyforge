@@ -12,7 +12,9 @@ py -3 -m venv .venv
 .\.venv\Scripts\python src/main.py
 ```
 
-On a fresh installation, create the first administrator and then sign in. The production desktop shell opens Courses. Set `FLET_APP_STORAGE_DATA` to an absolute directory outside the repository to use disposable app data for a walkthrough.
+On a fresh installation, create the first administrator and then sign in. The workspace opens the first destination allowed for that account. Students and administrators start on Dashboard. Advisers and auditors have their own workspaces. Use Settings to apply the system, light, or dark theme when the account has access.
+
+For a walkthrough with fictional records, use a dedicated app-data directory and follow the [desktop acceptance checklist](docs/architecture/production-frontend-handoff.md#desktop-acceptance).
 
 ## Local production data
 
