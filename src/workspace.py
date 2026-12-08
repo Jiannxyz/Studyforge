@@ -15,6 +15,7 @@ class AcademicWorkspace:
     """Own one group of ViewModels and their shared state for a desktop workspace."""
 
     def __init__(self, services: WorkspaceServices) -> None:
+        self.services = services
         self.state = AcademicState()
         self.courses = CoursesViewModel(services.courses, academic_state=self.state)
         self.topics = TopicsViewModel(services.topics, academic_state=self.state)
