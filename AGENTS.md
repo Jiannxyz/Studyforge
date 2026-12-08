@@ -14,7 +14,9 @@ Read `StudyForge_Project_Playbook.md` and `IMPLEMENTATION_ROADMAP.md` if supplie
 - Victoria Casey Alano: ordinary application QA, CI, packaging, evidence coordination, release. Approved ordinary `tests/`, `.github/workflows/`, and build tooling. Coordinates human IAS tests and peer exchange; does not hand their implementation to AI.
 - All four: review each other's PRs, contribute meaningfully, update SE materials and explain their own work. Human team writes IAS documents and records actual evidence.
 
-Do not edit another owner's files unless that owner and the lead explicitly approve. Agree on common navigation, theme, DTOs and test paths. Do not impersonate a team member in Git or manufacture a contribution.
+While Christian and Arvin are unavailable, Jian temporarily owns production frontend implementation and integration, including their assigned `src/views/` and `src/assets/` files. Jian authorized disclosed AI assistance for this work. Preserve existing contributions and attribute new work accurately. Victoria retains ownership of QA, CI, packaging, and release work.
+
+Outside that temporary frontend delegation, do not edit another owner's files unless that owner and the lead explicitly approve. Agree on common navigation, theme, DTOs and test paths. Do not impersonate a team member in Git or manufacture a contribution.
 
 ## 3. Academic integrity - hard boundaries
 
