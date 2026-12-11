@@ -32,6 +32,7 @@ class AuthorizationRepository:
     """Read and update authorization data in a caller-managed transaction."""
 
     def __init__(self, connection: sqlite3.Connection) -> None:
+        """Bind role and scope queries to the caller's transaction."""
         self._connection = connection
 
     def initialize_roles(self, grants: Mapping[str, Set[str]]) -> None:

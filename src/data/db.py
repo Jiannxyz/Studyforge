@@ -40,6 +40,7 @@ def initialize_database(
 
 
 def _verify_account_key(connection: sqlite3.Connection) -> None:
+    """Require the integer user ID referenced by the academic schema."""
     primary_key = [
         (column[1].casefold(), column[2].upper())
         for column in connection.execute("PRAGMA main.table_info(users)")

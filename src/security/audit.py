@@ -17,6 +17,7 @@ class AuditLog:
     """Sign audit entries with the audit key supplied by startup."""
 
     def __init__(self, key: bytes, *, clock: Callable[[], float] = time) -> None:
+        """Bind the audit signing key and timestamp source."""
         if not isinstance(key, bytes) or len(key) < 32:
             raise PersistenceError("The configured audit key is invalid.")
         self._key = key
@@ -72,9 +73,11 @@ class AuditLog:
         return True
 
     def _valid_mac(self, entry: AuditEntry) -> bool:
+        """Compare an event's stored MAC with the recalculated signature."""
         return hmac.compare_digest(entry.event_mac, self._mac(entry))
 
     def _mac(self, entry: AuditEntry) -> bytes:
+        """Authenticate the event fields and previous MAC in canonical form."""
         fields = (
             entry.event_id,
             entry.occurred_at,

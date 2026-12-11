@@ -51,6 +51,7 @@ class ProductionAccounts:
     """Own a desktop session and construct real protected services for that session."""
 
     def __init__(self, database: Path, keys: InstallationKeys) -> None:
+        """Bind identity, session, and audit services to one installation."""
         self._database = database
         self._keys = keys
         self._audit = AuditLog(keys.audit)
@@ -146,6 +147,7 @@ class ProductionAccounts:
         access.reauthenticate(confirmation)
 
         def update(connection: sqlite3.Connection, actor: int) -> None:
+            """Validate the policy value and write it inside the protected update."""
             if not isinstance(enabled, bool):
                 raise ValidationError("Choose whether to allow Student registration.")
             AccountRepository(connection).set_student_registration(enabled)
@@ -214,6 +216,7 @@ class ProductionAccounts:
                 raise
 
     def _require_student_registration(self, connection: sqlite3.Connection) -> AccountRepository:
+        """Require the current registration policy and a signed-out account flow."""
         repo = AccountRepository(connection)
         if not repo.student_registration_enabled():
             raise RegistrationUnavailableError(_REGISTRATION_UNAVAILABLE)
@@ -228,6 +231,7 @@ class ProductionAccounts:
 
     @contextmanager
     def _registration_write(self) -> Iterator[sqlite3.Connection]:
+        """Reserve the SQLite writer and verify the audit checkpoint before registration writes."""
         try:
             with sqlite_transaction(self._database) as connection:
                 AuthorizationRepository(connection).reserve_write()
@@ -294,6 +298,7 @@ class ProductionAccounts:
         access.reauthenticate(confirmation)
 
         def create(connection, actor):
+            """Validate and insert the account inside the authorized transaction."""
             values = self._prepare_account(username, display_name, password)
             try:
                 return AccountRepository(connection).create(*values)
@@ -306,6 +311,7 @@ class ProductionAccounts:
         """List accounts matching a login name after checking administrator access."""
 
         def read(connection, actor):
+            """Filter installed accounts and return their masked projections."""
             if not isinstance(search, str):
                 raise ValidationError("Enter a username to search.")
             query = search.strip().casefold()
@@ -329,6 +335,7 @@ class ProductionAccounts:
         access.reauthenticate(confirmation)
 
         def reveal(connection, actor):
+            """Read and decrypt the authorized account's confidential display name."""
             row = AccountRepository(connection).get_account(user_id)
             if row is None:
                 raise NotFoundError("This account is unavailable.")
@@ -348,6 +355,7 @@ class ProductionAccounts:
         access.reauthenticate(confirmation)
 
         def update(connection, actor):
+            """Store the validated encrypted name and return the masked projection."""
             repo = AccountRepository(connection)
             if repo.get_account(user_id) is None:
                 raise NotFoundError("This account is unavailable.")
@@ -365,12 +373,14 @@ class ProductionAccounts:
         )
 
     def _read_account(self, connection: sqlite3.Connection, user_id: int) -> AccountView:
+        """Return one masked account, or report that the target is unavailable."""
         row = AccountRepository(connection).get_account(user_id)
         if row is None:
             raise NotFoundError("This account is unavailable.")
         return self._account_view(connection, row)
 
     def _account_view(self, connection: sqlite3.Connection, row: StoredAccount) -> AccountView:
+        """Project a stored account to masked details with its assigned role labels."""
         roles = tuple(sorted(AuthorizationRepository(connection).grants(row.user_id)))
         return AccountView(row.user_id, row.username, "••••", row.is_active, roles)
 
@@ -380,6 +390,7 @@ class ProductionAccounts:
         access.reauthenticate(confirmation)
 
         def change(connection, actor):
+            """Apply a valid status change after checking administrator safeguards."""
             repo = AccountRepository(connection)
             roles = AuthorizationRepository(connection)
             if type(active) is not bool:
@@ -412,6 +423,7 @@ class ProductionAccounts:
         access.reauthenticate(confirmation)
 
         def reset(connection, actor):
+            """Validate and replace the password hash for the authorized account."""
             repo = AccountRepository(connection)
             if repo.active(user_id) is None:
                 raise NotFoundError("This account is unavailable.")
@@ -434,6 +446,7 @@ class ProductionAccounts:
         """Return assigned role labels through the administration permission."""
 
         def read(connection, actor):
+            """Read installed role names for the target account."""
             if AccountRepository(connection).active(user_id) is None:
                 raise NotFoundError("This account is unavailable.")
             return tuple(sorted(AuthorizationRepository(connection).grants(user_id)))
@@ -446,6 +459,7 @@ class ProductionAccounts:
         access.reauthenticate(confirmation)
 
         def assign(connection, actor):
+            """Check the role combination, update assignments, and revoke stale sessions."""
             if user_id == actor:
                 raise AuthorizationDenied("You cannot change your own role assignments.")
             if not compatible_roles(role_names):
@@ -481,6 +495,7 @@ class ProductionAccounts:
         access.reauthenticate(confirmation)
 
         def assign(connection, actor):
+            """Validate both roles and assign an eligible adviser to a learner."""
             repo = AccountRepository(connection)
             roles = AuthorizationRepository(connection)
             if (
@@ -509,6 +524,7 @@ class ProductionAccounts:
         access.reauthenticate(confirmation)
 
         def unassign(connection, actor):
+            """Remove an existing adviser assignment through the authorized transaction."""
             if not AuthorizationRepository(connection).unassign_adviser(adviser_id, learner_id):
                 raise NotFoundError("This adviser assignment is unavailable.")
 
@@ -542,12 +558,14 @@ class ProductionAccounts:
         """Check audit integrity through the read-only auditor permission."""
 
         def verify(connection, actor):
+            """Validate the existing checkpoint and verify the HMAC chain."""
             self._checkpoint.verify(connection, required=True)
             return self._audit.verify_chain(connection)
 
         return self._access().run("audit:read", verify)
 
     def _seal_audit(self, connection: sqlite3.Connection, repo: AccountRepository) -> None:
+        """Verify the audit history before recording its checkpoint."""
         self._checkpoint.verify(connection, required=repo.state("audit_checkpoint") is not None)
         if not self._audit.verify_chain(connection):
             raise PersistenceError("The audit chain could not be verified.")
@@ -563,17 +581,20 @@ class ProductionAccounts:
         )
 
         def backup(connection, actor):
+            """Verify the checkpoint and export the authorized SQLite snapshot."""
             self._checkpoint.verify(connection, required=True)
             return create_archive(connection, destination, self._keys)
 
         return access.run("account:manage", backup, action="backup.export")
 
     def _current_token(self) -> str:
+        """Return the retained session token, or require sign-in."""
         if self._token is None:
             raise SessionUnavailableError("Please sign in again.")
         return self._token
 
     def _access(self) -> ProtectedOperations:
+        """Build a protected operation boundary for the retained session."""
         return ProtectedOperations(
             self._database, self._current_token(), self._auth, self._audit, self._checkpoint
         )
@@ -581,10 +602,12 @@ class ProductionAccounts:
     def _record_authentication(
         self, connection: sqlite3.Connection, action: str, outcome: str, actor_id: int | None
     ) -> None:
+        """Verify the checkpoint before appending an authentication event."""
         self._checkpoint.verify(connection, required=True)
         self._audit.record_authentication(connection, action, outcome, actor_id)
 
     def _prepare_account(self, username: str, name: str, password: str) -> tuple[str, str, str]:
+        """Validate the supplied profile, encrypt its name, and hash its password."""
         username = username.strip() if isinstance(username, str) else ""
         if not _USERNAME.fullmatch(username):
             raise ValidationError(
@@ -598,6 +621,7 @@ class ProductionAccounts:
 
     @staticmethod
     def _validated_name(name: str) -> str:
+        """Normalize a nonempty display name and reject invalid characters."""
         name = name.strip() if isinstance(name, str) else ""
         if not 1 <= len(name) <= 100 or not name.isprintable():
             raise ValidationError("Enter a display name of 1 to 100 printable characters.")
@@ -606,6 +630,7 @@ class ProductionAccounts:
     def _migrate_confidential_names(
         self, connection: sqlite3.Connection, repo: AccountRepository
     ) -> None:
+        """Encrypt legacy names and append one audit event for each migrated account."""
         names = repo.legacy_names()
         if names:
             repo.scrub_replaced_names()

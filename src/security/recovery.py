@@ -91,6 +91,7 @@ def restore_archive(archive: Path, destination: Path, keys: InstallationKeys) ->
 
 
 def _external_path(path: Path) -> Path:
+    """Resolve a backup or restore location and reject repository paths."""
     resolved = path.parent.resolve() / path.name
     if any((parent / ".git").exists() for parent in (resolved, *resolved.parents)):
         raise PersistenceError("Choose a location outside the source repository.")
@@ -98,6 +99,7 @@ def _external_path(path: Path) -> Path:
 
 
 def _validate_installation(connection: sqlite3.Connection, keys: InstallationKeys) -> None:
+    """Verify the recovery key binding, database integrity, and audit history."""
     validate_database(connection)
     accounts = AccountRepository(connection)
     binding = accounts.state("key_binding")
@@ -112,6 +114,7 @@ def _validate_installation(connection: sqlite3.Connection, keys: InstallationKey
 
 
 def _metadata(snapshot: Path, keys: InstallationKeys) -> dict[str, int | str]:
+    """Return the size, digest, and installation binding for a database snapshot."""
     with snapshot.open("rb") as source:
         digest = hashlib.file_digest(source, "sha256").hexdigest()
     return {
@@ -123,14 +126,17 @@ def _metadata(snapshot: Path, keys: InstallationKeys) -> dict[str, int | str]:
 
 
 def _encode(metadata: dict) -> bytes:
+    """Serialize backup metadata consistently for signing and validation."""
     return json.dumps(metadata, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
 
 
 def _sign(metadata: dict, keys: InstallationKeys) -> str:
+    """Authenticate backup metadata with the installation audit key."""
     return hmac.digest(keys.audit, b"StudyForge backup v1\0" + _encode(metadata), "sha256").hex()
 
 
 def _extract_verified(archive: Path, snapshot: Path, keys: InstallationKeys) -> None:
+    """Extract the snapshot only after checking the archive layout and signed manifest."""
     with ZipFile(archive) as backup:
         if sorted(backup.namelist()) != sorted((DATABASE_FILENAME, _MANIFEST_FILENAME)):
             raise PersistenceError(_INVALID)
@@ -151,6 +157,7 @@ def _extract_verified(archive: Path, snapshot: Path, keys: InstallationKeys) -> 
 
 
 def _publish_file(source: Path, destination: Path) -> None:
+    """Copy a validated file into a new destination without replacing existing data."""
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
     descriptor = os.open(destination, flags, 0o600)
     try:

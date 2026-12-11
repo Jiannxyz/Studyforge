@@ -17,6 +17,7 @@ class AuthenticationRepository:
     """Read and write authentication state in a caller-managed transaction."""
 
     def __init__(self, connection: sqlite3.Connection) -> None:
+        """Bind credential and session reads and writes to the caller's transaction."""
         self._connection = connection
 
     def credentials_for_username(self, username: str) -> AccountCredentials | None:

@@ -39,6 +39,7 @@ class AuthorizationDenied(ApplicationError):
     """An operation falls outside the account's effective access."""
 
     def __init__(self, message: str, *, actor: int | None = None) -> None:
+        """Attach a safe denial message and the resolved actor for audit."""
         super().__init__(message)
         self.actor = actor
 
@@ -54,6 +55,7 @@ class Authorization:
     """Read live authorization data in the same transaction as the protected operation."""
 
     def __init__(self, auth: Authentication) -> None:
+        """Use the supplied session validator for permission and scope checks."""
         self._auth = auth
 
     def require(self, connection: sqlite3.Connection, token: str, permission: str) -> int:

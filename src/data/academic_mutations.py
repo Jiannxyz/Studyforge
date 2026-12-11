@@ -76,6 +76,7 @@ class AcademicMutations:
     """Record and reverse business mutations inside the caller's transaction."""
 
     def __init__(self, connection: sqlite3.Connection) -> None:
+        """Bind compound academic writes to the caller's transaction."""
         self._connection = connection
 
     def snapshot(self, entity: UndoEntity, record_id: int) -> dict:
@@ -194,6 +195,7 @@ class AcademicMutations:
         )
 
     def _has_dependents(self, entity: UndoEntity, record_id: int) -> bool:
+        """Check whether the record has dependencies that prevent the proposed mutation."""
         return any(
             self._connection.execute(statement, (record_id,)).fetchone() is not None
             for statement in _DEPENDENTS.get(entity, ())
