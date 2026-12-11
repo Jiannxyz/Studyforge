@@ -1,0 +1,7 @@
+StudyForge manuscript trace cross-check against QA commit 3f4427f
+Requirements: 38 (25 functional, 13 nonfunctional)
+Draft case IDs: 38; missing or duplicate requirement links: 0
+Source paths present: 38/38
+Requirement mappings with passed pytest evidence: 35
+Additional rows: scheduler benchmark, build-host-only package evidence, keyboard review pending.
+Official course tools and approved RTM still needed.

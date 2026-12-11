@@ -1,0 +1,5 @@
+activity,optimistic_hours,most_likely_hours,pessimistic_hours,proposed_expected_hours
+Recover approved SRS and reconcile RTM,2,4,8,4.33
+Run independent Windows acceptance,1.5,3,6,3.25
+Complete representative UAT and record feedback,2,4,8,4.33
+"Review final files, export and verify the source archive",1,2,4,2.17

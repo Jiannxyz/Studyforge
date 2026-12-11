@@ -1,0 +1,9 @@
+risk_id,risk,likelihood,impact,score,owner,response
+R-01,Independent Windows defects remain undetected,4,5,20,Victoria,Partial: build host smoke passed. Execute the package walkthrough on a separate host.
+R-02,Missing representative UAT and approved elicitation evidence,5,5,25,Victoria and team,Schedule at least three representative participants and recover approved earlier records.
+R-03,Original SRS and official trace/layer tools are unavailable,5,4,20,Team requirements owner,"Obtain the approved SRS, RTM and instructor tools. Reconcile draft IDs."
+R-04,Provider connectivity or model change interrupts AI workflow,3,4,12,Jian,Keep local academic features and validated cache available. Verify live package behavior under authorized configuration.
+R-05,Training dataset differs from actual StudyForge use,3,4,12,Jian,State proxy-label and population limitations. Keep insufficient-data fallback and identify prediction source.
+R-06,Layout or keyboard accessibility regresses across themes,3,4,12,Christian and Victoria,Keep native responsive captures and run keyboard-only acceptance on the package.
+R-07,"Source, manuscript and release archive point to different revisions",3,5,15,Victoria,"Review the integrated release commit and compare tag, source ZIP, package provenance and checksums."
+R-08,Course deadline and team-size instructions conflict with project records,4,5,20,Team lead,Confirm classroom deadline and explicit roster decision with the instructor.
