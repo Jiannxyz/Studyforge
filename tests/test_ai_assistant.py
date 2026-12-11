@@ -3,6 +3,7 @@
 import asyncio
 import json
 from datetime import date
+from traceback import format_exception
 
 import flet as ft
 import httpx
@@ -82,7 +83,7 @@ def test_request_sends_only_scoped_fields_and_practice_refreshes_state(installat
         assert content["topic"] == "Fictional arithmetic"
         assert content["material"] == "Fictional exercise"
         assert content["question_count"] == 1 and content["difficulty"] == "Advanced"
-        assert not {"topic_id", "owner_id", "token"} & content.keys()
+        assert set(content) == {"instruction", "topic", "material", "difficulty", "question_count"}
         seen.append(request)
         return httpx.Response(200, json=_envelope(_QUIZ))
 
@@ -197,7 +198,9 @@ def test_invalid_or_filtered_provider_payload_fails(response):
         asyncio.run(client.generate("fictional material", {}))
 
 
-@pytest.mark.parametrize("exception", [httpx.ConnectError, httpx.ReadTimeout])
+@pytest.mark.parametrize(
+    "exception", [httpx.ConnectError, httpx.ReadTimeout, httpx.LocalProtocolError]
+)
 def test_unavailable_network_has_a_safe_message(exception):
     def unavailable(request):
         raise exception("private exception message", request=request)
@@ -205,11 +208,12 @@ def test_unavailable_network_has_a_safe_message(exception):
     client = GeminiClient("sample-model", "dummy", transport=httpx.MockTransport(unavailable))
     with pytest.raises(AssistantError, match="saved response") as error:
         asyncio.run(client.generate("fictional material", {}))
-    assert "private exception" not in str(error.value)
+    assert "private exception" not in "".join(format_exception(error.value))
 
 
-def test_failed_generation_preserves_saved_response(installation, monkeypatch):
-    replies = iter([_QUIZ, {"questions": [{**_QUIZ["questions"][0], "options": ["4"] * 4}]}])
+@pytest.mark.parametrize("invalid_fields", [{"options": ["4"] * 4}, {"question": "\ud800"}])
+def test_failed_generation_preserves_saved_response(installation, monkeypatch, invalid_fields):
+    replies = iter([_QUIZ, {"questions": [{**_QUIZ["questions"][0], **invalid_fields}]}])
     _install_transport(monkeypatch, lambda _: httpx.Response(200, json=_envelope(next(replies))))
     database, _, _ = installation
     _, password = add_account(installation, "ai-cache", "Student")
@@ -250,16 +254,27 @@ def test_failed_generation_preserves_saved_response(installation, monkeypatch):
     ],
 )
 def test_text_tasks_are_structured(installation, monkeypatch, task, inputs, keys):
-    _install_transport(
-        monkeypatch,
-        lambda _: httpx.Response(200, json=_envelope({key: ["Fictional result"] for key in keys})),
-    )
+    def respond(request):
+        body = json.loads(request.content)
+        prompt = json.loads(body["contents"][0]["parts"][0]["text"])
+        relevant = {
+            AITask.EXPLAIN: {"material", "difficulty", "question"},
+            AITask.SUMMARIZE: {"material"},
+            AITask.FEEDBACK: {"material", "question", "answer"},
+        }
+        assert set(prompt) == relevant[task] | {"instruction", "topic"}
+        return httpx.Response(200, json=_envelope({key: ["Fictional result"] for key in keys}))
+
+    _install_transport(monkeypatch, respond)
     database, _, _ = installation
     _, password = add_account(installation, "ai-text", "Student")
     workspace = sign_in(database, "ai-text", password).workspace
     topic = _topic(workspace.services)
+    input_values = {"question": "Other fictional question", "answer": "Other sample", **inputs}
     response = asyncio.run(
-        workspace.services.ai.generate(AIRequest(topic.topic_id, task, consent=True, **inputs))
+        workspace.services.ai.generate(
+            AIRequest(topic.topic_id, task, consent=True, **input_values)
+        )
     )
     assert response.task == task and len(response.sections) == 3
     assert not response.questions
@@ -268,6 +283,17 @@ def test_text_tasks_are_structured(installation, monkeypatch, task, inputs, keys
 def test_missing_provider_configuration_is_reported_before_transmission():
     client = GeminiClient("", "")
     with pytest.raises(AssistantError, match="GEMINI_API_KEY"):
+        asyncio.run(client.generate("fictional material", {}))
+
+
+def test_control_character_in_api_key_is_rejected_before_transmission():
+    def unexpected_request(_):
+        pytest.fail("An invalid header should never reach the transport.")
+
+    client = GeminiClient(
+        "sample-model", "dummy\x00", transport=httpx.MockTransport(unexpected_request)
+    )
+    with pytest.raises(AssistantError, match="configured Gemini API key is invalid"):
         asyncio.run(client.generate("fictional material", {}))
 
 

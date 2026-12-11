@@ -44,7 +44,7 @@ class GeminiClient:
         """Issue one timed request and parse the provider's structured response."""
         if not self.api_key or not _MODEL_ID.fullmatch(self.model):
             raise AssistantError("Set GEMINI_API_KEY and a supported STUDYFORGE_LLM_MODEL.")
-        if not self.api_key.isascii() or any(char.isspace() for char in self.api_key):
+        if any(not "!" <= char <= "~" for char in self.api_key):
             raise AssistantError("The configured Gemini API key is invalid.")
         try:
             async with (
@@ -77,14 +77,14 @@ class GeminiClient:
                     raw.extend(chunk)
                     if len(raw) > _MAX_RESPONSE_BYTES:
                         raise AssistantError("The AI response exceeded the size limit.")
-        except (TimeoutError, httpx.TimeoutException) as error:
+        except (TimeoutError, httpx.TimeoutException):
             raise AssistantError(
                 "The AI request timed out. You can open a saved response."
-            ) from error
-        except httpx.RequestError as error:
+            ) from None
+        except httpx.RequestError:
             raise AssistantError(
                 "Could not reach the AI provider. Check your connection or open a saved response."
-            ) from error
+            ) from None
         return _content(raw)
 
 
@@ -117,8 +117,8 @@ def _content(raw: bytearray) -> dict:
         output = json.loads(text)
         if not isinstance(output, dict):
             raise ValueError("Expected an object.")
-    except (AttributeError, KeyError, IndexError, TypeError, ValueError) as error:
-        raise AssistantError("Gemini returned an empty or invalid response.") from error
+    except (AttributeError, KeyError, IndexError, TypeError, ValueError):
+        raise AssistantError("Gemini returned an empty or invalid response.") from None
     return output
 
 
