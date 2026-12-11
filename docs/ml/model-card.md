@@ -43,3 +43,5 @@ PYTHONPATH=src "$train_py" scripts/train_risk_model.py "/path/to/oulad.zip" \
 ```
 
 The bundled JSON contains the training-fitted scaler and classifier parameters. Its expected SHA-256 is pinned by the production loader. Update the checksum only after model-version review and export parity verification. The desktop runtime uses Python's standard library for inference.
+
+On December 11, 2026, retraining from the official archive reproduced the bundled artifact byte for byte and reproduced the tracked evaluation values. The artifact SHA-256 was `c81e2a7a0c735e983c1a2e94c96ca9a97c46752f848d7f7572296e210c4b5dc7`. All 14,449 held-out probability vectors passed the portable inference parity check during the rerun.
