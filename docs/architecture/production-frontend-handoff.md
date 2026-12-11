@@ -70,6 +70,8 @@ The sidebar switches to a Navigate menu in narrow windows. Changing the width ke
 
 ## Desktop acceptance
 
+To start with fictional accounts, recent assessment history, and a pending adviser submission, follow the [demo seed instructions](../../README.md#fictional-demo-installation). Use a separate empty installation when testing the first-run setup form.
+
 Run from the repository root in PowerShell. Keep the same data directory when restarting during this walkthrough.
 
 ```powershell

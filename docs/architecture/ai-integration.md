@@ -32,6 +32,8 @@ Use fictional educational examples for live verification. Before real use, confi
 
 Generated content can contain errors. The assistant sends material only after the user checks **Allow external processing** for the current request. Use generic notes and questions you are permitted to share. Offline, saved responses can still be opened. Course management, scheduling and the bundled ML predictor remain available without the API.
 
+The desktop launcher writes handled transport, timeout, HTTP, rate-limit and response validation failures to `studyforge.log` in the app data directory. Entries include fixed categories and HTTP status codes. The rotating operational file is separate from the SQLite security audit trail.
+
 ## Verified workflow
 
 On December 11, 2026, the production services validated a live Gemini response for each task using fictional educational material and a disposable data directory. All four results were available offline after reopening the data and restoring a backup. In the same workflow, three scores produced 55% mastery and a model-backed 30-minute plan preview. Saving a locally scored practice quiz raised mastery to 66.25%, refreshed the dashboard and invalidated that preview. These checks exercised the production services and ViewModels headlessly. The visible Windows walkthrough remains a release check.

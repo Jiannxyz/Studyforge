@@ -1,30 +1,93 @@
+Combined project: CCCS 106 + CS 319 (IAS Track A)
+
 # StudyForge
 
-StudyForge is a local-first higher-education capstone for adaptive study planning. It uses SQLite for local records and a trained model to estimate learning risk from recent assessment scores. The AI Study Assistant can generate practice quizzes, explanations, note summaries and answer feedback through Gemini.
+**A Secure AI-Assisted Adaptive Learning and Study Optimization Platform for Higher Education**
+
+StudyForge 1.0.0 is a local-first desktop capstone for an Academic Advising and Student Learning Support Unit in a higher education institution. Students often have to combine assessment history, deadlines and study time by hand. StudyForge brings those records together to recommend where to study next and lets assigned advisers review submitted plans. This scenario describes the intended academic prototype. Classroom declaration, instructor confirmation of Track A, the scenario and SDGs, and the four-member roster exception remain unverified.
+
+**IAS One-Sentence Test.** Our system lets students manage their own academic records and personalized study plans, academic advisers monitor assigned students and review submitted plans, administrators manage accounts and access privileges, and auditors verify security events, while preventing unauthorized access, cross-account data exposure, privilege escalation and unauthorized self-review, with important actions recorded in an attributable audit trail.
+
+**Sustainable development goals.** The team's primary goal is SDG 4, Quality Education, through personalized study plans, learning-risk estimates, progress analytics and educational AI assistance. SDG 16, Peace, Justice and Strong Institutions, is secondary and relates to controlled access, audit accountability and recovery. [UN Sustainable Development Goals](https://sdgs.un.org/goals)
+
+## Features
+
+- Courses, topics, assessments and retakes with search, progress summaries, recommendations and optional deadlines.
+- Adaptive previews, explicitly saved schedules, four-state study sessions, durable undo and persistent preferences.
+- Local supervised risk estimates from recent scores, with a rules-based fallback. The OULAD benchmark is module-level evidence. Local topic prediction remains unvalidated.
+- First-run Administrator setup, password-confirmed account administration, optional Student self-registration, scoped adviser review, read-only audit and backup and recovery.
 
 See the [risk model evaluation](docs/ml/model-card.md), [AI Assistant setup](docs/architecture/ai-integration.md), and [ML and AI Windows candidate report](docs/release/ml-ai-candidate.md). The earlier Windows candidate predates these features.
 
-## Run on Windows
+## Integration options
+
+**Primary option — Advanced State Management.** ST1 shares confirmed changes across the workspace. ST2 enforces Planned, In Progress, Completed and Missed transitions. ST3 persists undo for supported academic changes. ST4 keeps the daily budget and appearance across restarts. ST5 derives dashboard counts, minutes and rankings from saved records.
+
+**Additional option — REST API Integration.** API1 calls Gemini asynchronously. API2 sends consented task-specific fields. API3 provides loading and a timeout. API4 handles offline, timeout, rate-limit, HTTP and malformed-response failures. API5 preserves the last successful result and its timestamp for offline use. API6 uses process-local API configuration and bounded requests. The assistant supports quizzes, explanations, summaries and answer feedback. [AI and ML traceability](docs/testing/ai-learning-traceability.md)
+
+## Run from source
+
+### Windows
 
 From the repository root with Python 3.12 or newer installed:
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python src/main.py
+. .\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+flet run src/main.py
 ```
+
+### macOS or Linux
+
+Use a desktop environment supported by Flet and a Python installation at version 3.12 or newer.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+[ -e .env ] || cp .env.example .env
+flet run src/main.py
+```
+
+The copied `.env` is an optional reference for local configuration. StudyForge reads the process environment. For Gemini, use the [hidden-key launch instructions](docs/architecture/ai-integration.md#configure-gemini) with the public model ID `gemini-3.5-flash-lite`. The template leaves the API key blank. Academic features and the local ML model work with Gemini unconfigured.
 
 On a fresh installation, create the first administrator and then sign in. The workspace opens the first destination allowed for that account. Students and administrators start on Dashboard. Advisers and auditors have their own workspaces. Use Settings to apply the system, light, or dark theme when the account has access.
 
-If you need an account, contact the StudyForge administrator for that installation. The Student self-registration backend is off by default, and the desktop registration and policy controls are pending frontend integration. Accounts and registration settings belong to the local SQLite installation. Separate computers have separate accounts. See the [Student onboarding and frontend contract](docs/architecture/account-onboarding.md).
+Student self-registration is off by default. An Administrator can enable it under **Accounts → Student registration policy** with password confirmation. Sign out to open **Create Student account**. When registration is disabled, contact the administrator for that installation. Separate computers have separate local SQLite accounts and settings. [Student onboarding](docs/architecture/account-onboarding.md)
 
-For a walkthrough with fictional records, use a dedicated app-data directory and follow the [desktop acceptance checklist](docs/architecture/production-frontend-handoff.md#desktop-acceptance).
+## Fictional demo installation
 
-For the local Windows candidate, build and extract the ZIP, then open `StudyForge.exe` with its `_internal` directory beside it. The build commands, checksum, verification results and remaining submission items are in the [release candidate report](docs/release/release-candidate.md).
+Use a terminal with hidden password input and with `STUDYFORGE_AUDIT_KEY` and `STUDYFORGE_FIELD_KEY` unset. Activate the project environment and select a **new** directory outside Git. The seed script creates that directory under an existing parent. It prompts for four passwords, creates a locally keyed installation, and seeds academic records without calling Gemini. If setup stops after creating the directory, choose a new destination for the next attempt.
+
+```powershell
+$demoData = Join-Path $env:TEMP ("studyforge-demo-" + [guid]::NewGuid().ToString("N"))
+$env:PYTHONPATH = (Join-Path (Get-Location) "src")
+python scripts/seed_demo.py --data-dir $demoData
+$env:FLET_APP_STORAGE_DATA = $demoData
+flet run src/main.py
+```
+
+```bash
+demo_root="$(mktemp -d)"
+demo_data="$demo_root/records"
+PYTHONPATH=src python scripts/seed_demo.py --data-dir "$demo_data"
+FLET_APP_STORAGE_DATA="$demo_data" flet run src/main.py
+```
+
+| Role | Fictional username |
+| --- | --- |
+| Administrator | `demo-admin` |
+| Student | `demo-student` |
+| Academic Adviser | `demo-adviser` |
+| Auditor | `demo-auditor` |
+
+The supplied student has past scores for model inference, a completed session, study preferences, and a pending plan visible to the assigned adviser. Use the passwords chosen at the prompts. Reuse the same demo data directory when checking persistence. [Desktop walkthrough](docs/architecture/production-frontend-handoff.md#desktop-acceptance)
 
 ## Dashboard screenshots
 
-These Windows captures use fictional records. The 360 px layout places navigation in a dropdown. The 1280 px layout shows the sidebar and study summary side by side.
+These earlier Windows candidate captures use fictional records. The current redesign uses compact navigation at narrow widths. Refresh the screenshots from the final candidate.
 
 [360 px, light theme](docs/screenshots/dashboard-360-light.png) · [1280 px, dark theme](docs/screenshots/dashboard-1280-dark.png)
 
@@ -34,7 +97,21 @@ The launcher uses `STUDYFORGE_AUDIT_KEY` and `STUDYFORGE_FIELD_KEY` when both ar
 
 StudyForge encrypts account display names with Fernet. Account screens receive a masked name and deliberate reveal requires administrator reauthentication. StudyForge hashes passwords with Argon2id and stores session token digests in SQLite. The audit log authenticates its entries and checks their order. A separate authenticated checkpoint seals the latest verified entry on startup and sign-out. This detects truncation through a sealed entry. Entries added after the last checkpoint and coordinated rollback of both files require separate, trusted evidence to detect.
 
-The launcher records operational failures in a bounded `studyforge.log` file in the app data directory when that directory is writable. Its messages use fixed text and omit user input, account details, and credentials.
+The launcher records handled network, provider, and relevant storage failures in `studyforge.log` beside the SQLite database when the directory is writable. The log keeps the current file and two 256 KiB rotations. Entries use fixed messages and HTTP status codes. The database audit trail separately records authorized security events.
+
+## Roles and permissions
+
+Permissions are read from SQLite and checked in protected service calls. Students and administrators can operate on their own academic records. Advisers can read assigned learners and review their submissions. Auditors have read-only audit access.
+
+| Permission codes | Student | Academic Adviser | Administrator | Auditor |
+| --- | --- | --- | --- | --- |
+| `course:read`, `course:write`, `topic:read`, `topic:write`, `assessment:read`, `assessment:write` | Own | | Own | |
+| `session:read`, `session:write`, `preferences:read`, `preferences:write`, `dashboard:read`, `undo:read`, `undo:apply` | Own | | Own | |
+| `advising:read`, `study_plan:review` | | Assigned learners, with self-review denied | | |
+| `account:manage`, `role:assign` | | | Reauthentication for sensitive changes | |
+| `audit:read` | | | | Read and verify |
+
+The role model permits Student and Academic Adviser together. Administrator and Auditor are exclusive roles. The [requirement and evidence register](docs/testing/requirements-closure.md#ias-team-deliverables) lists the team-authored IAS record locations and their current status.
 
 ## Backup and recover local data
 
@@ -66,14 +143,79 @@ The preview displays a fictional study session in a Flet window. Production buil
 ## Development checks
 
 ```powershell
-.\.venv\Scripts\python -m ruff check .
-.\.venv\Scripts\python -m pytest
+python -m ruff check .
+python -m ruff format --check .
+python -m pip check
+python -m pytest
+python tools/check_layers.py src
+python tools/trace_check.py docs/testing/requirements.csv docs/testing/test_cases.csv
 ```
 
-The workflow runs these checks on Windows on every push and pull request. Pytest collects branch coverage from the application source.
+GitHub Actions runs `pip check`, Ruff lint and pytest on Windows on pushes and pull requests. Pytest collects branch coverage from the application source. Run the formatting, layer, and traceability checks locally as shown above.
 
-## Layout
+For the dependency and source scans, install Bandit and pip-audit into a separate tools environment. Run the commands from the repository root using that environment. Victoria reviews findings and places the reviewed reports in `security/` for release.
 
-Flet screens belong in `src/views/`, screen state in `src/viewmodels/`, application logic in `src/services/`, and SQLite persistence in `src/data/`. The team owns `src/security/` and IAS materials. The top-level `security/` directory is for scan outputs. Place engineering work in the corresponding subfolders under `docs/`, support scripts in `scripts/`, and course tooling in `tools/`.
+```text
+python -m bandit -r src scripts -o security/bandit_report.txt
+python -m pip_audit -r requirements.txt -o security/pip_audit.txt
+```
 
-Use reviewed feature branches and Conventional Commits. Record AI assistance in the team's disclosure.
+## Architecture
+
+```mermaid
+flowchart LR
+    Views[Flet views] --> VM[ViewModels]
+    VM --> Service[Application services]
+    Views --> Account[Account service port]
+    Account --> Gate[Session and permission checks]
+    Service --> Gate
+    Gate --> Data[Repositories and SQLite]
+    Service --> ML[Local ML predictor]
+    Service --> Gemini[Async Gemini client]
+```
+
+The data layer uses parameterized SQL and foreign keys. The security boundary checks current permissions and record ownership before protected operations, and the SQLite audit trail uses an HMAC chain and checkpoint. See the [layer decisions](docs/architecture/adr/0001-combined-layer-dependencies.md), [backend contract](docs/architecture/backend-interface-contract.md), and [frontend handoff](docs/architecture/production-frontend-handoff.md).
+
+## Build, install and report issues
+
+The target is a standalone Windows x64 build of StudyForge 1.0.0. The local candidate documents show checksums and test history for earlier builds. The final release and its checksums are pending. [Release candidate evidence](docs/release/ml-ai-candidate.md) · [GitHub Releases](https://github.com/Jiannxyz/Studyforge/releases)
+
+From the repository root in Windows PowerShell with the project environment active:
+
+```powershell
+python -m pip install PyInstaller==6.22.3
+flet pack src/main.py --yes --onedir --name StudyForge --product-name StudyForge `
+  --product-version 1.0.0 --file-version 1.0.0.0 --distpath dist/windows-1.0.0 `
+  --add-data src/data/identity_schema.sql:data src/data/schema.sql:data src/assets:assets
+```
+
+Distribute the complete generated `StudyForge` directory. Recipients should compare the archive with the SHA-256 supplied with that build, extract it, and run `StudyForge.exe` with `_internal` beside it. The final Windows requirements and clean-machine results belong on the release page. Report defects with the app version, operating system and fictional reproduction steps. [GitHub Issues](https://github.com/Jiannxyz/Studyforge/issues)
+
+## Team and review workflow
+
+Jian Alvarez leads backend, integration, the learning engine and AI. Christian Enzo Sta. Cruz implemented the Flet redesign and Student onboarding UI. Arvin Opiana was assigned planner, settings and account presentation. Victoria Casey Alano owns QA, CI, packaging and release verification. The team still needs to reconcile individual contributions and review evidence in its disclosure. [Backend integration PR](https://github.com/Jiannxyz/Studyforge/pull/3) · [Frontend redesign PR](https://github.com/Jiannxyz/Studyforge/pull/4) · [Student onboarding PR](https://github.com/Jiannxyz/Studyforge/pull/5)
+
+Use scoped feature branches and Conventional Commits. A change is ready when the intended workflow passes, Ruff and pytest are green, affected docs and evidence are current, and another team member has reviewed the pull request. Tag the verified release only after the package, submission documents and course evidence are ready.
+
+## Credits, license and AI disclosure
+
+StudyForge source is available under the [MIT License](LICENSE). Third-party assets and dependencies retain their respective terms. Flet is Apache-2.0, HTTPX is BSD-3-Clause, argon2-cffi is MIT, and cryptography is dual-licensed under Apache-2.0 or BSD-3-Clause. Development and measurement use pytest, pytest-cov and Ruff under MIT, and coverage.py under Apache-2.0. Other pinned dependencies retain their own upstream terms.
+
+Inter, Montserrat, and Merriweather carry the SIL Open Font License 1.1 in [the bundled font notices](src/assets/fonts). The crest and wordmark entered the repository with Christian's design system. Record their original source and reuse terms in the final credits. Gemini is supplied by Google. The model uses the CC BY 4.0 Open University Learning Analytics Dataset by Kuzilek, Hlosta and Zdrahal. Training-only tooling is described separately. [OULAD attribution and model limits](docs/ml/model-card.md) · [Gemini API terms](https://ai.google.dev/gemini-api/terms)
+
+The team records actual authorship, instructor-approved use and AI assistance in `docs/contribution_and_ai_statement.md`. Its availability is tracked in the [IAS deliverables register](docs/testing/requirements-closure.md#ias-team-deliverables). The unlisted App Dev, IAS, and CS 3110 recordings are release-dependent. Add their actual links after tagging.
+
+## Known limitations
+
+Accounts and records belong to one SQLite installation. ML benchmark performance is measured on OULAD, and its use is advisory. Offline AI use is limited to previously saved responses. Local key-file storage relies on access controls for the application data and keys. The final Windows build, full course evidence, and administrative approvals are pending. [Current requirement status](docs/testing/requirements-closure.md)
+
+## Software Engineering (CS 3110)
+
+Use the [local traceability inputs](docs/testing/requirements.csv) and [pytest case links](docs/testing/test_cases.csv) when reconciling the final SRS, RTM, and manuscript. The original laboratory files, M2 issue list, approved SRS, UAT records, manuscript PDF and recording remain team deliverables.
+
+```text
+python -m coverage run --branch -m pytest -q --no-cov > docs/evidence/pytest.txt
+python -m coverage report -m --include="src/viewmodels/*,src/services/*" > docs/evidence/coverage.txt
+python tools/check_layers.py src > docs/evidence/check_layers.txt
+python tools/trace_check.py docs/testing/requirements.csv docs/testing/test_cases.csv > docs/evidence/trace_check.txt
+```

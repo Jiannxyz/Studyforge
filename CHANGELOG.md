@@ -1,5 +1,8 @@
 # Changelog
 
+This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+The first planned release is 1.0.0.
+
 ## [Unreleased]
 
 ### Added
@@ -11,10 +14,20 @@
 - First-run setup, role-aware account administration, academic advising and an audit viewer.
 - Offline supervised risk estimates from recent assessment scores, with source and evaluation details.
 - AI Study Assistant with practice quizzes, explanations, summaries, feedback and encrypted offline responses.
+- Administrator-controlled Student self-registration, a public About view, and password-confirmed policy changes.
+- Source-run fictional demo seeding for all four roles, including an adviser assignment and reviewable plan.
+- CS 3110 layer and traceability checks with project-specific engineering reference data.
+
+### Changed
+
+- Apply the HTML-derived Flet design to entry and workspace screens.
+- Document the combined setup, integration options, local data, release workflow, and project license.
 
 ### Fixed
 
 - Clear the recent undo notice when the corresponding action has been restored or is no longer available.
+- Limit Gemini prompts to fields relevant to the selected task and handle malformed provider responses.
+- Record sanitized network, provider and SQLite failures in the bounded local operational log.
 
 ### Security
 
