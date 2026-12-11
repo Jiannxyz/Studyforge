@@ -8,15 +8,38 @@ Read `StudyForge_Project_Playbook.md` and `IMPLEMENTATION_ROADMAP.md` if supplie
 
 ## 2. Team and file ownership
 
-- Jian Alvarez: backend lead; domain types, pure business logic, ViewModels, services, data interfaces, adaptive engine, integration, and security implementation oversight. Reviews backend changes and approved AI assistance.
-- Christian Enzo Sta. Cruz: academic frontend (dashboard, courses, topics, assessments, learning analytics). Assigned `src/views/` and `src/assets/` files.
-- Arvin Opiana: planner frontend, study sessions, account/admin/audit presentation, settings and About. Assigned `src/views/` and `src/assets/` files.
-- Victoria Casey Alano: ordinary application QA, CI, packaging, evidence coordination, release. Approved ordinary `tests/`, `.github/workflows/`, and build tooling. Coordinates human IAS tests and peer exchange; does not hand their implementation to AI.
-- All four: review each other's PRs, contribute meaningfully, update SE materials and explain their own work. Human team writes IAS documents and records actual evidence.
+- **Jian Alvarez** (`feat/backend-finalization`) is the technical lead and owns backend, ML, AI integration and security implementation oversight. His paths include `src/services/`, `src/viewmodels/`, `src/data/`, `src/security/`, `src/ml/`, `src/assets/models/`, `scripts/train_risk_model.py`, `scripts/requirements-ml.txt`, and application composition in `src/main.py`, `src/workspace.py` and `src/desktop_lifecycle.py`. Jian owns service contracts and reviews approved AI assistance.
+- **Christian Enzo Sta. Cruz** (`feat/frontend-redesign`) owns production Flet UI and UX in `src/views/` and visual assets under `src/assets/` outside `src/assets/models/`. His HTML design is the visual reference for the Flet implementation. Christian resumes ownership of the academic frontend and temporarily covers Arvin's planner, study sessions, account/admin/audit presentation, settings and About as needed. Christian owns presentation for the AI Study Assistant and coordinates interface changes with Jian.
+- **Victoria Casey Alano** (`feat/qa-release`) owns ordinary application QA, `tests/`, `.github/workflows/`, Windows packaging and build tooling, release evidence and release coordination. She coordinates human IAS tests and peer exchange. The human team implements the official IAS verification and records the evidence.
+- **Arvin Opiana** remains a team member. Preserve his existing work and attribution during Christian's temporary coverage. All four members review each other's PRs, contribute meaningfully and explain their own work. They update SE materials, author IAS documents and record actual evidence.
 
-While Christian and Arvin are unavailable, Jian temporarily owns production frontend implementation and integration, including their assigned `src/views/` and `src/assets/` files. Jian authorized disclosed AI assistance for this work. Preserve existing contributions and attribute new work accurately. Victoria retains ownership of QA, CI, packaging, and release work.
+Jian and Christian agree on ViewModel and service contracts, navigation and lifecycle changes before either edits across the UI boundary. Jian and Victoria coordinate changes to `pyproject.toml` and `requirements.txt` so runtime pins, test configuration and packaging stay aligned. Victoria coordinates tests with the owner of the behavior under test. For a shared file, agree on one editor and the required reviewers before editing. Obtain the file owner's and lead's explicit approval before editing another owner's files. Preserve existing commits and attribute new work accurately. Jian's prior authorization for disclosed AI assistance on the temporary frontend work remains part of that work's attribution.
 
-Outside that temporary frontend delegation, do not edit another owner's files unless that owner and the lead explicitly approve. Agree on common navigation, theme, DTOs and test paths. Do not impersonate a team member in Git or manufacture a contribution.
+### Synchronizing the resumption baseline
+
+Start from `1e76cb1b938fed89978ede88a75dff3a95a7c3c1`, the merge on GitHub `main` that includes the ML/AI candidate `6b93372`. Use a clean working tree. For a new clone, run `git clone https://github.com/Jiannxyz/Studyforge.git` and `cd Studyforge` first. In each clone, confirm that `origin` is the shared repository and that `origin/main` contains the baseline.
+
+```sh
+git status --short --branch
+git remote get-url origin
+git fetch --prune origin
+git branch -r --contains 1e76cb1b938fed89978ede88a75dff3a95a7c3c1
+```
+
+After `origin/main` appears in the last command's output, run the command for your assignment. If the assigned branch exists locally, open it with `git switch <branch>`. If it exists on GitHub and you lack a local copy, use `git switch --track origin/<branch>` to pick up the shared work.
+
+```sh
+# Jian
+git switch -c feat/backend-finalization 1e76cb1b938fed89978ede88a75dff3a95a7c3c1
+
+# Christian
+git switch -c feat/frontend-redesign 1e76cb1b938fed89978ede88a75dff3a95a7c3c1
+
+# Victoria
+git switch -c feat/qa-release 1e76cb1b938fed89978ede88a75dff3a95a7c3c1
+```
+
+Verify the new branch with `git status --short --branch` and `git rev-parse HEAD`. Publish branches only with separate explicit authorization. Use reviewed PRs for integration.
 
 ## 3. Academic integrity - hard boundaries
 
