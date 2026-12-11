@@ -16,6 +16,8 @@ py -3 -m venv .venv
 
 On a fresh installation, create the first administrator and then sign in. The workspace opens the first destination allowed for that account. Students and administrators start on Dashboard. Advisers and auditors have their own workspaces. Use Settings to apply the system, light, or dark theme when the account has access.
 
+If you need an account, contact the StudyForge administrator for that installation. The Student self-registration backend is off by default, and the desktop registration and policy controls are pending frontend integration. Accounts and registration settings belong to the local SQLite installation. Separate computers have separate accounts. See the [Student onboarding and frontend contract](docs/architecture/account-onboarding.md).
+
 For a walkthrough with fictional records, use a dedicated app-data directory and follow the [desktop acceptance checklist](docs/architecture/production-frontend-handoff.md#desktop-acceptance).
 
 For the local Windows candidate, build and extract the ZIP, then open `StudyForge.exe` with its `_internal` directory beside it. The build commands, checksum, verification results and remaining submission items are in the [release candidate report](docs/release/release-candidate.md).

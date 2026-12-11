@@ -10,6 +10,10 @@ Opening the workspace loads persisted preferences for an account with `preferenc
 
 On sign-out, unmount all account-scoped views, release view-level subscriptions, and call `lifecycle.sign_out()`. The workspace closes its ViewModels and their subscriptions. If a direct service call raises `SessionUnavailableError`, remove the old views and call `lifecycle.require_sign_in()` with its message. For ViewModel commands, check the command result and its error state, then refresh the permission snapshot when a session may have expired. Never keep an old session's ViewModels or controls mounted after a new sign-in.
 
+## Student registration
+
+Christian can add the Student registration form to the signed-out view and the policy control to account administration using the existing lifecycle and account service. See the [onboarding frontend contract](account-onboarding.md#desktop-integration-for-christian) for signatures, loading behavior, errors and return-to-sign-in handling.
+
 ## Christian's academic screens
 
 - **Courses** uses `workspace.courses`. Call `load_courses(search)`, `load_course(id)`, `create_course`, `update_course`, and `delete_course`. Render `courses`, `selected_course`, and the list, detail, and save errors. The shell already opens the existing Courses screen. Gate its route with `course:read` and its mutations with `course:write`.
