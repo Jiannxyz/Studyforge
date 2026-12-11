@@ -1,9 +1,12 @@
 """Connection and transaction lifecycle for a caller-selected SQLite file."""
 
+import logging
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
+
+_logger = logging.getLogger("studyforge.storage")
 
 
 @contextmanager
@@ -13,11 +16,17 @@ def sqlite_transaction(database: Path) -> Iterator[sqlite3.Connection]:
     SQLite can create the requested file. The caller owns first-run decisions,
     schema initialization, and translation of SQLite errors for the user.
     """
-    with closing(sqlite3.connect(database, autocommit=True)) as connection:
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.autocommit = False
-        with connection:
-            yield connection
+    try:
+        with closing(sqlite3.connect(database, autocommit=True)) as connection:
+            connection.execute("PRAGMA foreign_keys = ON")
+            connection.autocommit = False
+            with connection:
+                yield connection
+    except sqlite3.IntegrityError:
+        raise
+    except sqlite3.DatabaseError:
+        _logger.error("StudyForge could not complete a SQLite operation.")
+        raise
 
 
 def apply_schema(connection: sqlite3.Connection, schema_file: Path) -> None:
