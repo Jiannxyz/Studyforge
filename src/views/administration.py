@@ -27,6 +27,67 @@ from workspace import AcademicWorkspace
 _ROLES = ("Student", "Academic Adviser", "Administrator", "Auditor")
 
 
+def build_registration_policy_panel(ctx: ScreenContext, accounts: DesktopAccounts) -> ft.Container:
+    """Read installation policy and request password confirmation before changing it."""
+    confirmed: bool | None = None
+    choice = ft.Switch(label="Allow Student self-registration")
+    status = muted("")
+    error = feedback()
+
+    def load() -> None:
+        nonlocal confirmed
+        try:
+            confirmed = accounts.student_registration_available()
+            error.visible = False
+        except ApplicationError as exc:
+            confirmed = None
+            error.value = str(exc)
+            error.visible = True
+        choice.value = confirmed
+        choice.disabled = confirmed is None
+        save_button.disabled = True
+        if confirmed is None:
+            status.value = "Registration policy is unavailable."
+        elif confirmed:
+            status.value = "Students can create their own accounts from sign-in."
+        else:
+            status.value = "Students must contact an administrator to obtain an account."
+
+    def changed(_: ft.ControlEvent) -> None:
+        save_button.disabled = confirmed is None or choice.value == confirmed
+        ctx.page.update()
+
+    def confirm_change() -> None:
+        if confirmed is None or choice.value is None or choice.value == confirmed:
+            return
+        enabled = choice.value
+        confirmation = secret_field("Your administrator password")
+
+        def save() -> None:
+            accounts.set_student_registration(enabled, confirmation=confirmation.value or "")
+            load()
+            ctx.notify("Registration policy saved.")
+
+        show_form(
+            ctx,
+            "Enable Student registration" if enabled else "Disable Student registration",
+            [muted("This policy applies to this StudyForge installation."), confirmation],
+            save,
+            secrets=(confirmation,),
+        )
+
+    save_button = button("Save registration policy", lambda: ctx.run(confirm_change), primary=True)
+    choice.on_change = changed
+    load()
+    return panel(
+        section_title("Student registration policy", ft.Icons.ADMIN_PANEL_SETTINGS_OUTLINED),
+        choice,
+        status,
+        actions(save_button, button("Reload policy", lambda: ctx.run(load))),
+        error,
+    )
+
+
 def build_administration_view(ctx: ScreenContext, accounts: DesktopAccounts) -> ft.Column:
     """Present account operations through the existing administrative service."""
     body = ft.Column(spacing=GAP, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
@@ -283,6 +344,7 @@ def build_administration_view(ctx: ScreenContext, accounts: DesktopAccounts) -> 
     return ft.Column(
         [
             heading("Account administration"),
+            build_registration_policy_panel(ctx, accounts),
             panel(
                 section_title("Account directory", ft.Icons.PEOPLE_OUTLINE),
                 search,

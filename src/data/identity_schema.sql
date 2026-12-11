@@ -40,6 +40,12 @@ CREATE TABLE IF NOT EXISTS sign_in_attempts (
     reset_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS student_registration_attempts (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    attempts INTEGER NOT NULL CHECK (attempts > 0),
+    reset_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS desktop_sessions (
     token_digest BLOB PRIMARY KEY NOT NULL CHECK (length(token_digest) = 32),
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

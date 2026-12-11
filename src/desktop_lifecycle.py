@@ -7,7 +7,13 @@ from pathlib import Path
 from app_logging import logger
 from data.db import initialize_database
 from data.paths import database_path
-from services.account_port import AccountEntry, DesktopAccounts, WorkspaceServices
+from services.account_port import (
+    AccountEntry,
+    DesktopAccounts,
+    RegistrationUnavailableError,
+    StudentRegistration,
+    WorkspaceServices,
+)
 from services.application_errors import ApplicationError
 from workspace import AcademicWorkspace
 
@@ -85,6 +91,25 @@ class DesktopLifecycle:
             return self._startup_failure("The StudyForge account service returned no entry route.")
         self.error = None
         return self.phase
+
+    def student_registration_available(self) -> bool:
+        """Report whether the signed-out view can offer Student registration."""
+        return (
+            self._accounts is not None
+            and self.phase in (DesktopPhase.SIGN_IN_REQUIRED, DesktopPhase.SIGNED_OUT)
+            and self._accounts.student_registration_available()
+        )
+
+    def register_student(self, request: StudentRegistration) -> None:
+        """Submit Student onboarding and return to sign-in on success."""
+        if self._accounts is None or self.phase not in (
+            DesktopPhase.SIGN_IN_REQUIRED,
+            DesktopPhase.SIGNED_OUT,
+        ):
+            raise RegistrationUnavailableError("Open the sign-in screen to register.")
+        self._accounts.register_student(request)
+        self.phase = DesktopPhase.SIGN_IN_REQUIRED
+        self.error = None
 
     def open_workspace(self) -> AcademicWorkspace | None:
         """Compose a workspace when the account service provides protected services."""
