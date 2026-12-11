@@ -6,13 +6,26 @@ from typing import Any, Protocol
 
 import flet as ft
 
-from ml.contracts import RiskPrediction
+from ml.contracts import LearningRisk, RiskPrediction
 from services.application_errors import ApplicationError
 
-GAP = 12
-PADDING = 16
-RADIUS = 12
+GAP = 16
+PADDING = 20
+RADIUS = 16
 COMPACT_WIDTH = 760
+NAVY = "#040038"
+EMBER = "#FF6B00"
+DISPLAY = "Montserrat"
+BODY = "Inter"
+EDITORIAL = "Merriweather"
+HERO_TEXT = "#D8D6F1"
+HERO_TILE = "#25204F"
+INK = "#FFFFFF"
+RISK_COLORS = {
+    LearningRisk.ON_TRACK: ("#D7F5DE", "#174E2A", "#2FB45A"),
+    LearningRisk.MODERATE: ("#FBE8B0", "#603D00", "#D9A520"),
+    LearningRisk.HIGH: ("#FFDFDF", "#852529", "#D9534F"),
+}
 
 
 class ScreenContext(Protocol):
@@ -34,14 +47,173 @@ class ScreenContext(Protocol):
 def apply_theme(page: ft.Page, choice: str = "system") -> None:
     """Apply the selected theme using a shared semantic color palette."""
     page.theme_mode = ft.ThemeMode(choice)
-    page.theme = ft.Theme(color_scheme_seed=ft.Colors.INDIGO_600, use_material3=True)
-    page.dark_theme = ft.Theme(color_scheme_seed=ft.Colors.INDIGO_300, use_material3=True)
+    page.fonts = {
+        DISPLAY: "fonts/montserrat.ttf",
+        BODY: "fonts/inter.ttf",
+        EDITORIAL: "fonts/merriweather.ttf",
+    }
+    page.theme = _theme(
+        ft.ColorScheme(
+            primary=NAVY,
+            on_primary=INK,
+            secondary="#A84200",
+            on_secondary=INK,
+            secondary_container="#FFE2CC",
+            on_secondary_container="#662600",
+            surface="#E9EDF6",
+            surface_container_low=INK,
+            surface_container_lowest="#F6F7FB",
+            surface_container="#F0F2F9",
+            surface_container_high="#E1E5F1",
+            surface_container_highest="#D5DBEA",
+            on_surface=NAVY,
+            on_surface_variant="#4B5070",
+            outline="#757C98",
+            outline_variant="#CCD2E3",
+            error="#A12C37",
+            on_error=INK,
+        ),
+        focus="#B64800",
+    )
+    page.dark_theme = _theme(
+        ft.ColorScheme(
+            primary="#CBC9FF",
+            on_primary=NAVY,
+            secondary="#FFAB73",
+            on_secondary="#341200",
+            secondary_container="#51290F",
+            on_secondary_container="#FFDCC5",
+            surface="#101126",
+            surface_container_low="#1A1D38",
+            surface_container_lowest="#14172F",
+            surface_container="#202441",
+            surface_container_high="#292D4C",
+            surface_container_highest="#323655",
+            on_surface="#F3F1FF",
+            on_surface_variant="#C0C5E0",
+            outline="#9199BE",
+            outline_variant="#454B6D",
+            error="#FFB4BA",
+            on_error="#5F101B",
+        ),
+        focus="#FFAB73",
+    )
     page.bgcolor = ft.Colors.SURFACE
+
+
+def _theme(colors: ft.ColorScheme, *, focus: str) -> ft.Theme:
+    ink = colors.on_surface
+    return ft.Theme(
+        color_scheme_seed=NAVY,
+        color_scheme=colors,
+        font_family=BODY,
+        use_material3=True,
+        focus_color=focus,
+        text_theme=ft.TextTheme(
+            headline_small=ft.TextStyle(
+                color=ink, font_family=DISPLAY, size=32, weight=ft.FontWeight.W_900
+            ),
+            title_medium=ft.TextStyle(
+                color=ink, font_family=DISPLAY, size=16, weight=ft.FontWeight.W_700
+            ),
+            title_large=ft.TextStyle(
+                color=ink, font_family=DISPLAY, size=20, weight=ft.FontWeight.W_800
+            ),
+            body_small=ft.TextStyle(color=ink, size=12),
+            body_medium=ft.TextStyle(color=ink, size=14),
+            body_large=ft.TextStyle(color=ink, size=16),
+        ),
+        filled_button_theme=ft.FilledButtonTheme(style=button_style()),
+        text_button_theme=ft.TextButtonTheme(style=button_style()),
+        button_theme=ft.ButtonTheme(
+            style=button_style(bgcolor=ft.Colors.PRIMARY, color=ft.Colors.ON_PRIMARY)
+        ),
+        progress_indicator_theme=ft.ProgressIndicatorTheme(
+            color=EMBER,
+            linear_track_color=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            linear_min_height=7,
+            border_radius=ft.BorderRadius.all(8),
+        ),
+        data_table_theme=ft.DataTableTheme(
+            heading_row_color=ft.Colors.SURFACE_CONTAINER,
+            heading_text_style=ft.TextStyle(
+                color=ink, font_family=DISPLAY, weight=ft.FontWeight.W_700
+            ),
+            divider_thickness=1,
+        ),
+        dialog_theme=ft.DialogTheme(
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            shape=ft.RoundedRectangleBorder(radius=20),
+        ),
+    )
+
+
+def button_style(**options: Any) -> ft.ButtonStyle:
+    """Use the reference's rounded shape and a visible native keyboard focus ring."""
+    return ft.ButtonStyle(
+        shape=ft.RoundedRectangleBorder(radius=12),
+        padding=ft.Padding.symmetric(horizontal=16, vertical=12),
+        text_style=ft.TextStyle(font_family=DISPLAY, weight=ft.FontWeight.W_700, size=13),
+        side={ft.ControlState.FOCUSED: ft.BorderSide(2, ft.Colors.SECONDARY)},
+        **options,
+    )
+
+
+def brand(part: str, *, light_ink: bool = False, size: int = 30) -> ft.Image:
+    """Render the supplied crest or wordmark using a bundled vector asset."""
+    variant = "white" if light_ink else "navy"
+    return ft.Image(
+        f"brand/{part}-{variant}.svg",
+        height=size,
+        fit=ft.BoxFit.CONTAIN,
+        semantics_label="StudyForge" if part == "wordmark" else None,
+        exclude_from_semantics=part == "crest",
+    )
 
 
 def heading(label: str) -> ft.Text:
     """Return a consistently styled screen title."""
-    return ft.Text(label, theme_style=ft.TextThemeStyle.HEADLINE_SMALL, weight=ft.FontWeight.W_600)
+    return ft.Text(label, theme_style=ft.TextThemeStyle.HEADLINE_SMALL, color=ft.Colors.ON_SURFACE)
+
+
+def section_title(label: str, icon: ft.IconData | None = None) -> ft.Control:
+    """Give related task and data panels a readable visual anchor."""
+    title = ft.Text(label, theme_style=ft.TextThemeStyle.TITLE_MEDIUM)
+    if icon is None:
+        return title
+    return ft.Row(
+        [
+            ft.Container(
+                ft.Icon(icon, color=NAVY, size=19),
+                bgcolor="#FFE2CC",
+                border_radius=10,
+                padding=9,
+            ),
+            ft.Container(title, expand=True),
+        ],
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+    )
+
+
+def risk_badge(level: LearningRisk) -> ft.Container:
+    """Pair the risk color with the complete classification label."""
+    background, ink, _ = RISK_COLORS[level]
+    return ft.Container(
+        ft.Text(level.value, color=ink, size=12, weight=ft.FontWeight.W_700),
+        bgcolor=background,
+        border_radius=20,
+        padding=ft.Padding.symmetric(horizontal=11, vertical=5),
+    )
+
+
+def risk_panel(level: LearningRisk, *controls: ft.Control) -> ft.Container:
+    """Draw the prototype's risk rail along a standard card."""
+    card = panel(*controls)
+    border = ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)
+    card.border = ft.Border(
+        left=ft.BorderSide(5, RISK_COLORS[level][2]), top=border, bottom=border, right=border
+    )
+    return card
 
 
 def muted(label: str) -> ft.Text:
@@ -84,12 +256,13 @@ def button(
             on_click=lambda _: command(),
             bgcolor=ft.Colors.ERROR if destructive else ft.Colors.PRIMARY,
             color=ft.Colors.ON_ERROR if destructive else ft.Colors.ON_PRIMARY,
+            style=button_style(),
         )
     return ft.TextButton(
         label,
         icon=icon,
         on_click=lambda _: command(),
-        style=ft.ButtonStyle(color=ft.Colors.ERROR) if destructive else None,
+        style=button_style(color=ft.Colors.ERROR if destructive else ft.Colors.ON_SURFACE),
     )
 
 
@@ -110,8 +283,10 @@ def dropdown(
         value=value,
         expanded_insets=ft.Padding.all(0),
         border_color=ft.Colors.OUTLINE,
-        focused_border_color=ft.Colors.PRIMARY,
+        focused_border_color=ft.Colors.SECONDARY,
         border_radius=RADIUS,
+        filled=True,
+        fill_color=ft.Colors.SURFACE_CONTAINER_LOWEST,
         options=[ft.DropdownOption(key, text) for key, text in options],
     )
 
@@ -120,8 +295,10 @@ def text_field(**options: Any) -> ft.TextField:
     """Use the same contrast and focus treatment for text inputs in both themes."""
     return ft.TextField(
         border_color=ft.Colors.OUTLINE,
-        focused_border_color=ft.Colors.PRIMARY,
+        focused_border_color=ft.Colors.SECONDARY,
         border_radius=RADIUS,
+        filled=True,
+        fill_color=ft.Colors.SURFACE_CONTAINER_LOWEST,
         **options,
     )
 
@@ -212,6 +389,30 @@ def prediction_detail(prediction: RiskPrediction) -> str:
     )
 
 
+def prediction_evidence(prediction: RiskPrediction) -> ft.Column:
+    """Show provenance and the model's class estimates when available."""
+    evidence = [muted(prediction_detail(prediction))]
+    if prediction.probabilities is not None:
+        evidence.append(
+            muted(
+                "Model estimates · "
+                + " / ".join(
+                    f"{level.value} {value:.1%}"
+                    for level, value in zip(LearningRisk, prediction.probabilities, strict=True)
+                )
+            )
+        )
+    return ft.Column(evidence, spacing=4)
+
+
+def mastery_meter(value: float | None) -> ft.Column:
+    """Display the measured value next to its meter, including unassessed topics."""
+    controls: list[ft.Control] = [muted(f"Mastery · {percent(value)}")]
+    if value is not None:
+        controls.append(ft.ProgressBar(value=value / 100))
+    return ft.Column(controls, spacing=5, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
+
+
 def show_form(
     ctx: ScreenContext,
     title: str,
@@ -251,7 +452,7 @@ def show_form(
         ft.AlertDialog(
             modal=True,
             scrollable=True,
-            title=ft.Text(title),
+            title=ft.Text(title, theme_style=ft.TextThemeStyle.TITLE_LARGE),
             inset_padding=ft.Padding.symmetric(horizontal=16, vertical=20),
             content=ft.Container(ft.Column([*controls, error_view], tight=True), width=420),
             actions=[
@@ -275,11 +476,12 @@ def confirm_delete(ctx: ScreenContext, label: str, submit: Callable[[], str | No
     )
 
 
-def secret_field(label: str) -> ft.TextField:
+def secret_field(label: str, *, icon: ft.IconData | None = None) -> ft.TextField:
     """Collect a secret while keeping masking and autocomplete settings consistent."""
     return text_field(
         label=label,
         password=True,
+        prefix_icon=icon,
         can_reveal_password=True,
         autocorrect=False,
         enable_suggestions=False,
