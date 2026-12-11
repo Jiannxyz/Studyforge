@@ -213,6 +213,11 @@ def build_account_view(
             registration_button,
             registration_help,
             policy_error,
+            *(
+                [muted("Forgot your password? Ask your StudyForge administrator to reset it.")]
+                if not setup
+                else []
+            ),
             button("About StudyForge", show_about, icon=ft.Icons.INFO_OUTLINE),
         ],
         spacing=GAP,

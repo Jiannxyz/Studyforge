@@ -105,7 +105,7 @@ def _focus(
         [
             ft.Text(
                 title,
-                size=28,
+                size=24,
                 color=INK,
                 font_family=DISPLAY,
                 weight=ft.FontWeight.W_900,
@@ -132,43 +132,13 @@ def _focus(
             ),
         ],
         spacing=12,
-        col={"xs": 12, "md": 6},
-    )
-    chips = ft.Column(
-        [
-            ft.Container(
-                ft.Row(
-                    [
-                        ft.Text(
-                            str(value),
-                            size=20,
-                            color=INK,
-                            font_family=DISPLAY,
-                            weight=ft.FontWeight.W_800,
-                        ),
-                        ft.Text(label, color=HERO_TEXT, expand=True),
-                    ],
-                ),
-                bgcolor=HERO_TILE,
-                border_radius=12,
-                padding=10,
-            )
-            for label, value in (
-                ("High-risk topics", summary.high_risk_topic_count),
-                ("Missed sessions", summary.missed_session_count),
-                ("Topics on track", summary.on_track_topic_count),
-            )
-        ],
-        spacing=8,
-        col={"xs": 12, "md": 3},
-        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        col={"xs": 12, "md": 9},
     )
     return ft.Container(
         ft.ResponsiveRow(
             [
                 ft.Container(meter, alignment=ft.Alignment.CENTER, col={"xs": 12, "md": 3}),
                 focus,
-                chips,
             ],
             spacing=20,
             run_spacing=20,
@@ -291,8 +261,8 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
                     col={"xs": 6, "md": 3},
                 )
                 for label, value in (
-                    ("Average mastery", percent(summary.average_mastery_percent)),
-                    ("High-risk topics", summary.high_risk_topic_count),
+                    ("Active courses", summary.course_count),
+                    ("Assessed topics", summary.assessed_topic_count),
                     ("Completed study", f"{summary.completed_study_minutes} min"),
                     ("Available today", f"{data.available_minutes} min"),
                 )
@@ -327,12 +297,12 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
                 next(iter(vm.ranked_topics), None),
                 next(iter(upcoming), None),
             ),
-            cards,
             ft.ResponsiveRow(
                 [_risk_summary(vm.risk_summary), _model_card(vm.ranked_topics)],
                 spacing=GAP,
                 run_spacing=GAP,
             ),
+            cards,
             ft.ResponsiveRow(
                 [
                     ft.Column(

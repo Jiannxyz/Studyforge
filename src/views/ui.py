@@ -123,7 +123,7 @@ def _theme(colors: ft.ColorScheme, *, focus: str) -> ft.Theme:
         focus_color=focus,
         text_theme=ft.TextTheme(
             headline_small=ft.TextStyle(
-                color=ink, font_family=DISPLAY, size=32, weight=ft.FontWeight.W_900
+                color=ink, font_family=DISPLAY, size=28, weight=ft.FontWeight.W_800
             ),
             title_medium=ft.TextStyle(
                 color=ink, font_family=DISPLAY, size=16, weight=ft.FontWeight.W_700
@@ -266,9 +266,18 @@ def button(
             label,
             icon=icon,
             on_click=lambda _: command(),
-            bgcolor=ft.Colors.ERROR if destructive else ft.Colors.PRIMARY,
-            color=ft.Colors.ON_ERROR if destructive else ft.Colors.ON_PRIMARY,
-            style=button_style(),
+            style=button_style(
+                bgcolor={
+                    ft.ControlState.DEFAULT: ft.Colors.ERROR if destructive else ft.Colors.PRIMARY,
+                    ft.ControlState.DISABLED: ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                },
+                color={
+                    ft.ControlState.DEFAULT: ft.Colors.ON_ERROR
+                    if destructive
+                    else ft.Colors.ON_PRIMARY,
+                    ft.ControlState.DISABLED: ft.Colors.ON_SURFACE_VARIANT,
+                },
+            ),
         )
     return ft.TextButton(
         label,
@@ -394,7 +403,7 @@ def percent(value: float | None) -> str:
 def prediction_detail(prediction: RiskPrediction) -> str:
     """Render the source and evidence available for the current estimate."""
     if prediction.probabilities is None:
-        return f"{prediction.source.value} · {prediction.observations}/3 scores"
+        return f"{prediction.source.value} · {prediction.observations} of 3 recent scores"
     return (
         f"{prediction.source.value} v{prediction.model_version} · "
         f"{prediction.observations} recent scores"
@@ -407,8 +416,8 @@ def prediction_evidence(prediction: RiskPrediction) -> ft.Column:
     if prediction.probabilities is not None:
         evidence.append(
             muted(
-                "Model estimates · "
-                + " / ".join(
+                "Model probabilities · "
+                + " · ".join(
                     f"{level.value} {value:.1%}"
                     for level, value in zip(LearningRisk, prediction.probabilities, strict=True)
                 )

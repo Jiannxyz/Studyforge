@@ -42,6 +42,7 @@ def main(page: ft.Page, *, account_factory: AccountFactory | None = None) -> Non
         page.add(title, ft.Text(lifecycle.error))
         return
 
+    entry_header = ft.Container(title, padding=PADDING, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW)
     content = ft.Column(expand=True, spacing=0)
     shell: WorkspaceShell | None = None
     username = ""
@@ -218,6 +219,7 @@ def main(page: ft.Page, *, account_factory: AccountFactory | None = None) -> Non
                 sign_out=sign_out,
             )
             body = [shell.control]
+        entry_header.visible = shell is None
         content.controls = body
         page.update()
         if shell is not None:
@@ -226,7 +228,7 @@ def main(page: ft.Page, *, account_factory: AccountFactory | None = None) -> Non
     page.on_disconnect = disconnect
     page.on_connect = reconnect
     page.on_resize = resize
-    page.add(ft.Container(title, padding=PADDING, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW), content)
+    page.add(entry_header, content)
     render()
 
 

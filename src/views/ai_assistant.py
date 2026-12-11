@@ -6,8 +6,6 @@ from services.ai_port import AIRequest, AITask
 from services.application_errors import ValidationError
 from viewmodels.ai_assistant import AIAssistantViewModel
 from views.ui import (
-    DISPLAY,
-    EMBER,
     GAP,
     ScreenContext,
     actions,
@@ -30,7 +28,6 @@ from views.ui import (
 def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Column:
     """Open one account's assistant using its existing live workspace."""
     vm.load_topics()
-    task_values = tuple(AITask)
     selected = ctx.topic_id if ctx.topic_id in vm.topics else next(iter(vm.topics), None)
     vm.select(selected, AITask.QUIZ)
     topic = dropdown(
@@ -57,17 +54,8 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
     summary = ft.Column(horizontal_alignment=ft.CrossAxisAlignment.STRETCH, spacing=GAP)
     answer_groups: list[ft.RadioGroup] = []
     shown_result = None
-    tabs = ft.Tabs(
-        length=len(task_values),
-        content=ft.TabBar(
-            [ft.Tab(label=task.value) for task in task_values],
-            indicator_color=EMBER,
-            indicator_thickness=3,
-            label_color=ft.Colors.ON_SURFACE,
-            unselected_label_color=ft.Colors.ON_SURFACE_VARIANT,
-            label_text_style=ft.TextStyle(font_family=DISPLAY, weight=ft.FontWeight.W_700),
-            divider_color=ft.Colors.OUTLINE_VARIANT,
-        ),
+    task_picker = dropdown(
+        "Learning task", ((task.value, task.value) for task in AITask), value=AITask.QUIZ.value
     )
 
     def render() -> None:
@@ -90,7 +78,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
         practice.visible = answer.visible = task == AITask.FEEDBACK
         count.visible = task == AITask.QUIZ
         difficulty.visible = task in (AITask.QUIZ, AITask.EXPLAIN)
-        for control in (topic, tabs, generate_button, saved_button):
+        for control in (topic, task_picker, generate_button, saved_button):
             control.disabled = vm.loading or not vm.topics
         progress.visible = vm.loading
         message.value = vm.error or ""
@@ -123,9 +111,9 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
         summary.controls = []
         if result is None:
             return
-        freshness = "Saved response" if result.cached else "New response"
+        freshness = "Offline saved response" if result.cached else "New response"
         stamp = result.generated_at.astimezone().strftime("%d %b %Y, %H:%M %Z")
-        status.value = f"{freshness} · {stamp} · {result.provider} / {result.model}"
+        status.value = f"{freshness} · Last updated {stamp} · {result.provider} / {result.model}"
         for title, entries in result.sections:
             summary.controls.append(
                 panel(
@@ -180,7 +168,8 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
         render()
 
     def change() -> None:
-        vm.select(int(topic.value) if topic.value else None, task_values[tabs.selected_index])
+        task = AITask(task_picker.value) if task_picker.value else AITask.QUIZ
+        vm.select(int(topic.value) if topic.value else None, task)
         consent.value = False
         material.value = question.value = answer.value = ""
         practice.value = None
@@ -224,7 +213,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
             render()
             ctx.page.update()
             return
-        for control in (topic, tabs, generate_button, saved_button):
+        for control in (topic, task_picker, generate_button, saved_button):
             control.disabled = True
         progress.visible = True
         message.visible = False
@@ -244,7 +233,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
     )
     saved_button = button("Open saved response", lambda: ctx.run(load_saved))
     topic.on_select = lambda _: ctx.run(change)
-    tabs.on_change = lambda _: ctx.run(change)
+    task_picker.on_select = lambda _: ctx.run(change)
     vm.watch(render)
     render()
     return ft.Column(
@@ -270,7 +259,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
             ),
             panel(
                 section_title("AI learning tasks", ft.Icons.AUTO_AWESOME_OUTLINED),
-                tabs,
+                task_picker,
                 material,
                 question,
                 practice,

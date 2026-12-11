@@ -350,6 +350,14 @@ def test_flet_generation_shows_loading_and_renders_a_valid_quiz(installation, mo
     _, root, _ = _desktop(database, monkeypatch)
     _sign_in_view(root, "ai-ui", password)
     _find(root, ft.TextButton, "AI Study Assistant").on_click(None)
+    task_picker = _find(root, ft.Dropdown, "Learning task")
+    assert [choice.key for choice in task_picker.options] == [task.value for task in AITask]
+    task_picker.value = AITask.SUMMARIZE.value
+    task_picker.on_select(None)
+    assert _find(root, ft.TextField, "Learning notes or context").visible
+    assert not _find(root, ft.TextField, "Question count (1–6)").visible
+    task_picker.value = AITask.QUIZ.value
+    task_picker.on_select(None)
     generate = _find(root, ft.Button, "Generate")
     _field(root, "Question count (1–6)", "1")
     _find(root, ft.Checkbox, "Allow external processing").value = True

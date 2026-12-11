@@ -400,6 +400,11 @@ def _card(root, label):
     )
 
 
+def _risk_rows(root):
+    table = next(node for node in _walk(root) if isinstance(node, ft.DataTable))
+    return [tuple(cell.content.value for cell in row.cells) for row in table.rows]
+
+
 def _desktop(installation, monkeypatch):
     monkeypatch.setenv("FLET_APP_STORAGE_DATA", str(installation.parent))
     monkeypatch.setattr(ft.Column, "update", lambda self: None)
@@ -451,7 +456,7 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     with pytest.raises(AssertionError, match="Missing"):
         _find(root, ft.TextButton, "Accounts")
 
-    sidebar = root.controls[0].controls[0]
+    sidebar = next(node for node in _walk(root) if node.key == "workspace-sidebar")
     assert sidebar.visible
     page.width = 360
     page.on_resize(None)
@@ -459,6 +464,14 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     _select(root, "Navigate", "courses", notify=True)
     _field(root, "Course code", "GUI-101")
     _field(root, "Course name", "Fictional study course")
+    page.width = 1280
+    page.on_resize(None)
+    assert (
+        sidebar.visible
+        and _find(root, ft.TextField, "Course name").value == "Fictional study course"
+    )
+    page.width = 360
+    page.on_resize(None)
     _click(root, "Add course")
     assert "Saved GUI-101." in _texts(root)
     _click(_card(root, "GUI-101"), "Topics")
@@ -466,6 +479,9 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     _field(dialogs[-1], "Topic title", "Fictional practice")
     _select(dialogs[-1], "Difficulty", "4")
     _click(dialogs[-1], "Save")
+    _select(root, "Navigate", "dashboard", notify=True)
+    assert ("Unassessed", "1", "100.0%") in _risk_rows(root)
+    _select(root, "Navigate", "topics", notify=True)
     _click(_card(root, "Fictional practice"), "Assessments")
     _click(root, "Record assessment")
     _field(dialogs[-1], "Assessment name", "Fictional quiz")
@@ -474,6 +490,12 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     assert "0.0% · Attempt 1" in _texts(root)
     _select(root, "Navigate", "dashboard", notify=True)
     assert "0.0%" in _texts(root)
+    assert _risk_rows(root) == [
+        ("On Track", "0", "0.0%"),
+        ("Moderate Risk", "0", "0.0%"),
+        ("High Risk", "1", "100.0%"),
+        ("Unassessed", "0", "0.0%"),
+    ]
     _select(root, "Navigate", "planner", notify=True)
     _field(root, "Minute budget override (optional)", "30")
     _click(root, "Generate preview")
@@ -511,6 +533,7 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     assert "Fictional quiz" in _texts(root)
     _click(root, "Sign out")
     assert "Sign in" in _texts(root)
+    assert not any(isinstance(node, ft.DataTable) for node in _walk(root))
 
 
 def test_production_desktop_adviser_and_auditor_routes(installation, administrator, monkeypatch):
