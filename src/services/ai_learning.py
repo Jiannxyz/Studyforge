@@ -67,7 +67,10 @@ def _schema(task: AITask, count: int) -> dict:
 def _text(value: object, size: int) -> str:
     if not isinstance(value, str) or not 1 <= len(value.strip()) <= size:
         raise ValueError("Expected bounded educational text.")
-    return value.strip()
+    text = value.strip()
+    # Validate text before sending it to the UI or the UTF-8 encrypted cache.
+    text.encode("utf-8")
+    return text
 
 
 def _items(value: object, minimum: int, maximum: int) -> list:
@@ -115,10 +118,36 @@ def _parse(
                 for key, label in sections.items()
             ),
         )
-    except (KeyError, TypeError, ValueError) as error:
+    except (KeyError, TypeError, ValueError):
         raise AssistantError(
             "The AI response did not match the requested learning format."
-        ) from error
+        ) from None
+
+
+def _prompt(title: str, request: AIRequest) -> str:
+    data: dict[str, str | int] = {"instruction": _INSTRUCTIONS[request.task], "topic": title}
+    match request.task:
+        case AITask.QUIZ:
+            data.update(
+                material=request.material.strip(),
+                difficulty=request.difficulty,
+                question_count=request.question_count,
+            )
+        case AITask.EXPLAIN:
+            data.update(
+                material=request.material.strip(),
+                difficulty=request.difficulty,
+                question=request.question.strip(),
+            )
+        case AITask.SUMMARIZE:
+            data["material"] = request.material.strip()
+        case AITask.FEEDBACK:
+            data.update(
+                material=request.material.strip(),
+                question=request.question.strip(),
+                answer=request.answer.strip(),
+            )
+    return json.dumps(data, ensure_ascii=False)
 
 
 class ProductionAIStudy:
@@ -167,20 +196,7 @@ class ProductionAIStudy:
                 scope=("topic", request.topic_id),
             )
             client = self._client()
-            prompt = json.dumps(
-                {
-                    "instruction": _INSTRUCTIONS[request.task],
-                    "topic": title,
-                    "difficulty": request.difficulty,
-                    "question_count": request.question_count
-                    if request.task == AITask.QUIZ
-                    else None,
-                    "material": request.material.strip(),
-                    "question": request.question.strip(),
-                    "answer": request.answer.strip(),
-                },
-                ensure_ascii=False,
-            )
+            prompt = _prompt(title, request)
             self._next_request = monotonic() + 3
             raw = await client.generate(prompt, _schema(request.task, request.question_count))
             record = CachedGeneration("", client.provider, client.model, datetime.now(UTC))
