@@ -19,7 +19,7 @@ Keep the form as a view-owned route under Christian’s existing signed-out desi
 
 For disabled registration, show “Contact your StudyForge administrator for an account.” Display the application error from `ValidationError`, `ConflictError`, `RegistrationUnavailableError`, `RegistrationRateLimitedError` or `PersistenceError`. If the policy changes while the form is open, handle `RegistrationUnavailableError`, return to sign-in, and refresh visibility. For account administration, retain the existing sign-in and session error handling for failed reauthentication and lost access. A failed policy read should show the safe storage message while keeping sign-in available.
 
-The backend and lifecycle methods are ready. Christian’s signed-out and administrator views still need to call them before the desktop feature is available.
+Christian's signed-out and administrator views call these methods in the production application. Use **Accounts → Student registration policy** to enable registration with password confirmation, then sign out to use **Create Student account**. Native Windows acceptance remains a release check. [Student onboarding PR](https://github.com/Jiannxyz/Studyforge/pull/5)
 
 ## Persistence and service behavior
 

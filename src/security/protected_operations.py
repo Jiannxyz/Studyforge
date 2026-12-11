@@ -30,6 +30,7 @@ class ProtectedOperations:
         audit: AuditLog,
         checkpoint: AuditCheckpoint,
     ) -> None:
+        """Bind one session to protected operations and its audit dependencies."""
         self._database = database
         self._token = token
         self._auth = auth
@@ -108,6 +109,7 @@ class ProtectedOperations:
     def _log_failed(
         self, action: str, outcome: str, actor: int | None, scope: tuple[str, int] | None
     ) -> None:
+        """Record a safe outcome in a separate transaction after a failed protected action."""
         try:
             with sqlite_transaction(self._database) as connection:
                 AuthorizationRepository(connection).reserve_write()
@@ -125,6 +127,7 @@ class ProtectedOperations:
         actor: int | None,
         scope: tuple[str, int] | None,
     ) -> None:
+        """Validate the audit target and append a protected-operation event."""
         kind, record_id = scope or (None, None)
         safe_id = record_id if type(record_id) is int and 1 <= record_id < 2**63 else None
         self._audit.append(

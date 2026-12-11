@@ -69,6 +69,7 @@ class InstallationKeys:
 
 
 def _parse_keys(audit: str, field_key: str) -> InstallationKeys:
+    """Validate distinct installation keys and return their binary representations."""
     raw_audit = base64.b64decode(audit, altchars=b"-_", validate=True)
     raw_field = base64.b64decode(field_key, altchars=b"-_", validate=True)
     if len(raw_audit) != 32 or len(raw_field) != 32 or raw_audit == raw_field:
@@ -99,6 +100,7 @@ def load_installation_keys(database: Path) -> InstallationKeys:
 
 
 def _load_local_keys(database: Path, key_path: Path) -> InstallationKeys:
+    """Read the existing key file or create one for an eligible fresh installation."""
     if key_path.is_symlink() or key_path.exists():
         return _read_key_file(key_path)
     if database.exists():
@@ -128,6 +130,7 @@ def _load_local_keys(database: Path, key_path: Path) -> InstallationKeys:
 
 
 def _read_key_file(path: Path) -> InstallationKeys:
+    """Load and validate the local installation key file."""
     if path.is_symlink() or not path.is_file():
         raise PersistenceError(_KEY_ERROR)
     if os.name == "posix" and path.stat().st_mode & 0o077:

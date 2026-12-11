@@ -19,6 +19,7 @@ class AIResponseRepository:
     """Bind all cache queries to an actor derived by the calling service."""
 
     def __init__(self, connection: Connection) -> None:
+        """Bind encrypted cache operations to the caller's transaction."""
         self._connection = connection
 
     def get(self, owner_id: int, topic_id: int, task: str) -> CachedGeneration | None:

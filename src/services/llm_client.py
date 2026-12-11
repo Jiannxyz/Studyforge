@@ -9,6 +9,7 @@ from typing import Protocol
 
 import httpx
 
+from app_logging import logger
 from services.ai_port import AssistantError
 
 _BASE_URL = "https://generativelanguage.googleapis.com/v1beta/"
@@ -76,48 +77,65 @@ class GeminiClient:
                 async for chunk in response.aiter_bytes():
                     raw.extend(chunk)
                     if len(raw) > _MAX_RESPONSE_BYTES:
+                        logger.warning("Gemini response exceeded the size limit.")
                         raise AssistantError("The AI response exceeded the size limit.")
         except (TimeoutError, httpx.TimeoutException):
+            logger.warning("Gemini request timed out.")
             raise AssistantError(
                 "The AI request timed out. You can open a saved response."
             ) from None
         except httpx.RequestError:
+            logger.warning("Gemini transport failed.")
             raise AssistantError(
                 "Could not reach the AI provider. Check your connection or open a saved response."
             ) from None
+        except UnicodeError:
+            logger.warning("Gemini request contained invalid text encoding.")
+            raise AssistantError("The supplied material contains invalid text.") from None
         return _content(raw)
 
 
 def _check_status(status: int) -> None:
+    """Map non-success HTTP statuses to sanitized diagnostics and user feedback."""
     if 200 <= status < 300:
         return
     if status == 400:
+        category = "request rejected"
         message = "Gemini rejected the request. Check the model and shorten the supplied material."
     elif status in (401, 403):
+        category = "authorization failed"
         message = "Gemini denied access. Check your API key and model permissions."
     elif status == 404:
+        category = "model unavailable"
         message = "The configured Gemini model is unavailable."
     elif status == 429:
+        category = "rate limited"
         message = "Gemini's request limit was reached. Wait before trying again."
     else:
+        category = "upstream error" if 500 <= status < 600 else "unexpected status"
         message = "The AI provider is unavailable. You can open a saved response."
+    logger.warning("Gemini HTTP failure (%d, %s).", status, category)
     raise AssistantError(message)
 
 
 def _content(raw: bytearray) -> dict:
+    """Extract a structured object from a successful Gemini response envelope."""
     try:
         envelope = json.loads(raw)
         if envelope.get("promptFeedback", {}).get("blockReason"):
+            logger.warning("Gemini declined the request.")
             raise AssistantError("Gemini declined the request. Try a different educational prompt.")
         candidate = envelope["candidates"][0]
         if candidate.get("finishReason") != "STOP":
+            logger.warning("Gemini returned filtered or incomplete content.")
             raise AssistantError("Gemini filtered or did not finish the response.")
         parts = candidate["content"]["parts"]
         text = "".join(part.get("text", "") for part in parts if not part.get("thought"))
         output = json.loads(text)
         if not isinstance(output, dict):
             raise ValueError("Expected an object.")
-    except (AttributeError, KeyError, IndexError, TypeError, ValueError):
+    except (AttributeError, KeyError, IndexError, RecursionError, TypeError, ValueError):
+        logger.warning("Gemini returned malformed or empty structured output.")
         raise AssistantError("Gemini returned an empty or invalid response.") from None
     return output
 

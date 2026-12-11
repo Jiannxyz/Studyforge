@@ -2,7 +2,7 @@
 
 ## 1. Mission and authority
 
-StudyForge is a higher-education adaptive study planner and the proposed combined CCCS 106 / CS 319 project, with the same application serving CS 3110. Deadline: December 10, 2026, 11:59 PM Philippine time. Target feature freeze December 6; target release December 9. These are targets, not proof of progress.
+StudyForge is a higher-education adaptive study planner and the proposed combined CCCS 106 / CS 319 project, with the same application serving CS 3110. Jian reports the extended submission deadline as December 12, 2026 at 11:59 PM Philippine time.
 
 Read `StudyForge_Project_Playbook.md` and `IMPLEMENTATION_ROADMAP.md` if supplied in the workspace. The five original course PDFs, existing approved SRS and explicit instructor decisions govern. If an important source is missing, ask the human to provide it; do not invent requirements. Confirm the four-member roster, combined declaration and IAS track, organizational scenario, and any change to ML/LLM or database scope. Do not infer approval from these planning files. Do not restart or overwrite existing work. The roadmap starts from the first incomplete task; use actual repository evidence.
 
@@ -14,9 +14,11 @@ Read `StudyForge_Project_Playbook.md` and `IMPLEMENTATION_ROADMAP.md` if supplie
 - Victoria Casey Alano: ordinary application QA, CI, packaging, evidence coordination, release. Approved ordinary `tests/`, `.github/workflows/`, and build tooling. Coordinates human IAS tests and peer exchange; does not hand their implementation to AI.
 - All four: review each other's PRs, contribute meaningfully, update SE materials and explain their own work. Human team writes IAS documents and records actual evidence.
 
-While Christian and Arvin are unavailable, Jian temporarily owns production frontend implementation and integration, including their assigned `src/views/` and `src/assets/` files. Jian authorized disclosed AI assistance for this work. Preserve existing contributions and attribute new work accurately. Victoria retains ownership of QA, CI, packaging, and release work.
+While Christian and Victoria are temporarily unavailable, Jian owns production frontend implementation, ordinary application QA, DevOps, CI, Windows packaging, and release preparation in addition to his backend responsibilities. The delegation covers `src/views/`, frontend assets, `tests/`, `.github/workflows/`, and build tooling as needed. Jian authorized disclosed AI assistance within these responsibilities. Preserve prior contributions, coordinate shared work with available teammates, and attribute new work accurately.
 
-Outside that temporary frontend delegation, do not edit another owner's files unless that owner and the lead explicitly approve. Agree on common navigation, theme, DTOs and test paths. Do not impersonate a team member in Git or manufacture a contribution.
+Use `feat/final-compliance` for review of the completed compliance work and `feat/final-ui-qa` for remaining implementation and release preparation. Review the existing QA and manuscript work before reconciling any shared files. A teammate other than the change author must genuinely review changes before merge.
+
+Outside the temporary delegation, obtain approval from the file owner and the lead before editing. Agree on common navigation, theme, DTOs and test paths. Use each contributor's actual Git identity and document who did the work.
 
 ## 3. Academic integrity - hard boundaries
 

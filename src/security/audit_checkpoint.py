@@ -19,6 +19,7 @@ class AuditCheckpoint:
     """Verify the last sealed audit entry against the current database."""
 
     def __init__(self, path: Path, key: bytes, installation: str) -> None:
+        """Bind the checkpoint path, audit key, and installation identifier."""
         self._path = path
         self._key = key
         self._installation = installation
@@ -74,6 +75,7 @@ class AuditCheckpoint:
                 scratch.unlink(missing_ok=True)
 
     def _sign(self, event_id: int, mac: str) -> str:
+        """Authenticate the checkpoint event and associated installation."""
         message = json.dumps([self._installation, event_id, mac], separators=(",", ":"))
         return hmac.digest(
             self._key, b"StudyForge audit checkpoint v1\0" + message.encode(), "sha256"

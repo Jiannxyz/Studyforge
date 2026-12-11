@@ -63,12 +63,14 @@ from services.planning_adapter import (
 
 
 def _present(record):
+    """Return an existing record or raise the shared missing-record error."""
     if record is None:
         raise NotFoundError("This record is unavailable.")
     return record
 
 
 def _snapshot(connection: sqlite3.Connection, actor: int, now: datetime) -> AcademicSnapshot:
+    """Load the actor's academic records and enrich the snapshot with local risk estimates."""
     courses = CourseRepository(connection).list(
         AuthorizationRepository(connection).course_ids(actor)
     )
@@ -88,6 +90,7 @@ def _snapshot(connection: sqlite3.Connection, actor: int, now: datetime) -> Acad
 
 
 def _preferences(connection: sqlite3.Connection, actor: int) -> PreferencesView:
+    """Return the actor's confirmed settings or the application defaults."""
     stored = PreferencesRepository(connection).get(actor)
     return (
         PreferencesView(stored.daily_budget_minutes, stored.theme) if stored else PreferencesView()
@@ -95,6 +98,7 @@ def _preferences(connection: sqlite3.Connection, actor: int) -> PreferencesView:
 
 
 def _topic_view(topic: TopicRecord, ranked: RankedTopic) -> TopicView:
+    """Attach derived learning metrics to a stored topic record."""
     return TopicView(
         **asdict(topic),
         mastery_percent=ranked.mastery_percent,
@@ -104,6 +108,7 @@ def _topic_view(topic: TopicRecord, ranked: RankedTopic) -> TopicView:
 
 
 def _preview_digest(preview: PlanPreview) -> str:
+    """Fingerprint the preview fields for receipt and freshness checks."""
     value = json.dumps(asdict(preview), default=str, sort_keys=True, separators=(",", ":"))
     return sha256(value.encode()).hexdigest()
 
@@ -119,11 +124,13 @@ class AcademicServices:
     """Implement the seven workspace service ports for one protected session."""
 
     def __init__(self, access: ProtectedOperations) -> None:
+        """Bind the workspace ports to a protected session and retain its plan previews."""
         self._access = access
         self._previews: dict[str, _PreviewInputs] = {}
         self._preview_lock = Lock()
 
     def list_courses(self, search: str = "") -> list[CourseView]:
+        """Return active courses visible to the session, optionally searched by code or name."""
         return self._access.run(
             "course:read",
             lambda c, actor: CourseRepository(c).list(
@@ -132,6 +139,7 @@ class AcademicServices:
         )
 
     def get_course(self, course_id: int) -> CourseView:
+        """Return one active course after verifying the session can read its record."""
         return self._access.run(
             "course:read",
             lambda c, _: _present(CourseRepository(c).get(course_id)),
@@ -139,6 +147,7 @@ class AcademicServices:
         )
 
     def create_course(self, draft: CourseDraft) -> Saved[CourseView]:
+        """Save a course for the session's account and return the saved record."""
         return self._access.run(
             "course:write",
             lambda c, actor: Saved(CourseRepository(c).create(actor, draft)),
@@ -147,6 +156,7 @@ class AcademicServices:
         )
 
     def update_course(self, course_id: int, draft: CourseDraft) -> Saved[CourseView]:
+        """Save validated changes to an owned course and return its updated record."""
         return self._access.run(
             "course:write",
             lambda c, _: Saved(_present(CourseRepository(c).update(course_id, draft))),
@@ -156,10 +166,14 @@ class AcademicServices:
         )
 
     def delete_course(self, course_id: int) -> DeleteReceipt:
+        """Archive an eligible course and return its persistent undo reference."""
         return self._delete(UndoEntity.COURSE, "course:write", course_id, "name")
 
     def list_topics(self, course_id: int, search: str = "") -> list[TopicView]:
+        """Return matching topics in an accessible course with their current learning metrics."""
+
         def load(connection, actor):
+            """Read matching topics and compute their metrics in the same academic snapshot."""
             snapshot = _snapshot(connection, actor, datetime.now().astimezone())
             ranked = {row.topic_id: row for row in rank_topics(snapshot, course_id)}
             return [
@@ -170,6 +184,7 @@ class AcademicServices:
         return self._access.run("topic:read", load, scope=("course", course_id))
 
     def get_topic(self, topic_id: int) -> TopicView:
+        """Read an accessible topic with its derived mastery and risk information."""
         return self._access.run(
             "topic:read",
             lambda c, actor: self._read_topic(c, actor, topic_id),
@@ -177,6 +192,7 @@ class AcademicServices:
         )
 
     def _read_topic(self, connection, actor, topic_id):
+        """Combine an active topic with ranking data from the same authorized snapshot."""
         record = _present(TopicRepository(connection).get(topic_id))
         snapshot = _snapshot(connection, actor, datetime.now().astimezone())
         ranked = next(
@@ -185,7 +201,10 @@ class AcademicServices:
         return _topic_view(record, ranked)
 
     def create_topic(self, course_id: int, draft: TopicDraft) -> Saved[TopicView]:
+        """Create a topic in an authorized course and return its derived detail."""
+
         def create(connection, actor):
+            """Save an authorized topic and return its derived detail."""
             created = TopicRepository(connection).create(course_id, draft)
             return Saved(self._read_topic(connection, actor, created.topic_id))
 
@@ -194,7 +213,10 @@ class AcademicServices:
         )
 
     def update_topic(self, topic_id: int, draft: TopicDraft) -> Saved[TopicView]:
+        """Save editable fields for an authorized topic and return the updated detail."""
+
         def update(connection, actor):
+            """Apply a stored topic update and refresh its derived detail."""
             _present(TopicRepository(connection).update(topic_id, draft))
             return Saved(self._read_topic(connection, actor, topic_id))
 
@@ -203,11 +225,13 @@ class AcademicServices:
         )
 
     def delete_topic(self, topic_id: int) -> DeleteReceipt:
+        """Archive an eligible topic and return its persistent undo reference."""
         return self._delete(UndoEntity.TOPIC, "topic:write", topic_id, "title")
 
     def list_assessment_results(
         self, topic_id: int, search: str = ""
     ) -> list[AssessmentResultView]:
+        """Return accessible attempts for a topic, optionally filtered by assessment name."""
         return self._access.run(
             "assessment:read",
             lambda c, _: AssessmentResultRepository(c).list(topic_id, search),
@@ -215,6 +239,7 @@ class AcademicServices:
         )
 
     def get_assessment_result(self, result_id: int) -> AssessmentResultView:
+        """Read an active assessment attempt after the record-scope check."""
         return self._access.run(
             "assessment:read",
             lambda c, _: _present(AssessmentResultRepository(c).get(result_id)),
@@ -224,6 +249,7 @@ class AcademicServices:
     def record_assessment_result(
         self, topic_id: int, draft: AssessmentResultDraft
     ) -> Saved[AssessmentResultView]:
+        """Save a valid attempt for an owned topic and return the stored result."""
         return self._access.run(
             "assessment:write",
             lambda c, _: Saved(
@@ -237,6 +263,7 @@ class AcademicServices:
     def update_assessment_result(
         self, result_id: int, draft: AssessmentResultDraft
     ) -> Saved[AssessmentResultView]:
+        """Save a correction to an authorized assessment attempt and return the result."""
         return self._access.run(
             "assessment:write",
             lambda c, _: Saved(
@@ -248,11 +275,13 @@ class AcademicServices:
         )
 
     def delete_assessment_result(self, result_id: int) -> DeleteReceipt:
+        """Archive a recorded attempt and return its persistent undo reference."""
         return self._delete(
             UndoEntity.ASSESSMENT_RESULT, "assessment:write", result_id, "assessment_name"
         )
 
     def rank_topics(self, course_id: int | None = None) -> list[RankedTopic]:
+        """Return due-date and mastery-based recommendations for the authorized scope."""
         return self._access.run(
             "session:read",
             lambda c, actor: rank_topics(
@@ -267,7 +296,10 @@ class AcademicServices:
         topic_id: int | None = None,
         status: SessionStatus | None = None,
     ) -> list[StudySessionView]:
+        """List accessible sessions with optional date, topic, and status filters."""
+
         def load(connection, actor):
+            """Read active sessions matching the supplied date, topic, and status."""
             repo = StudySessionRepository(connection)
             if topic_id is not None:
                 return repo.list(topic_id, on_date=on_date, status=status)
@@ -287,6 +319,7 @@ class AcademicServices:
         )
 
     def get_session(self, session_id: int) -> StudySessionView:
+        """Return an active study session after checking the record's scope."""
         return self._access.run(
             "session:read",
             lambda c, _: _present(StudySessionRepository(c).get(session_id)),
@@ -294,6 +327,7 @@ class AcademicServices:
         )
 
     def create_session(self, topic_id: int, draft: SessionDraft) -> Saved[StudySessionView]:
+        """Schedule a new session for an authorized topic and return the saved record."""
         return self._access.run(
             "session:write",
             lambda c, _: Saved(
@@ -305,7 +339,10 @@ class AcademicServices:
         )
 
     def reschedule_session(self, session_id: int, draft: SessionDraft) -> Saved[StudySessionView]:
+        """Move or replace an eligible session and return its persistent undo reference."""
+
         def reschedule(connection, actor):
+            """Move or replace a session and keep the corresponding undo snapshot."""
             now = datetime.now(UTC)
             mutations = AcademicMutations(connection)
             before = mutations.snapshot(UndoEntity.STUDY_SESSION, session_id)
@@ -340,7 +377,10 @@ class AcademicServices:
         status: SessionStatus,
         actual_minutes: int | None = None,
     ) -> Saved[StudySessionView]:
+        """Apply an allowed status transition and store its undo reference."""
+
         def change(connection, actor):
+            """Apply an eligible transition and persist the preceding state for undo."""
             now = datetime.now(UTC)
             mutations = AcademicMutations(connection)
             before = mutations.snapshot(UndoEntity.STUDY_SESSION, session_id)
@@ -374,19 +414,25 @@ class AcademicServices:
         )
 
     def delete_session(self, session_id: int) -> DeleteReceipt:
+        """Archive an eligible session and return its persistent undo reference."""
         return self._delete(UndoEntity.STUDY_SESSION, "session:write", session_id, "session_id")
 
     def get_preferences(self) -> PreferencesView:
+        """Read study defaults for the current authorized account."""
         return self._access.run("preferences:read", _preferences)
 
     def save_preferences(self, data: PreferencesInput) -> PreferencesView:
+        """Persist the current account's study defaults and return the confirmed values."""
+
         def save(connection, actor):
+            """Store validated preferences and project the confirmed settings."""
             stored = PreferencesRepository(connection).save(actor, data)
             return PreferencesView(stored.daily_budget_minutes, stored.theme)
 
         return self._access.run("preferences:write", save, write=True, action="preferences.update")
 
     def get_dashboard(self) -> DashboardView:
+        """Derive the current account's dashboard from academic records and preferences."""
         return self._access.run(
             "dashboard:read",
             lambda c, actor: dashboard_view(
@@ -395,9 +441,11 @@ class AcademicServices:
         )
 
     def preview_plan(self, plan_date: date, budget_minutes: int) -> PlanPreview:
+        """Generate an unsaved plan for the supplied local date and minute budget."""
         token = secrets.token_urlsafe(24)
 
         def preview(connection, actor):
+            """Build a planning preview from the current records and saved study budget."""
             snapshot = _snapshot(connection, actor, datetime.now().astimezone())
             try:
                 result = preview_plan(snapshot, plan_date, budget_minutes, preview_ref=token)
@@ -415,7 +463,10 @@ class AcademicServices:
         return result.preview
 
     def save_plan(self, preview: PlanPreview) -> PlanSaveResult:
+        """Save a current authorized preview and return the scheduled sessions and undo receipt."""
+
         def save(connection, actor):
+            """Validate freshness and save allocations within the protected transaction."""
             if not isinstance(preview, PlanPreview) or not isinstance(preview.preview_ref, str):
                 raise StalePlanError("Generate a new study plan preview.")
             mutations = AcademicMutations(connection)
@@ -473,6 +524,7 @@ class AcademicServices:
 
     @staticmethod
     def _decode_receipt(receipt: str, plan_date: date) -> tuple[StudySessionView, ...]:
+        """Read the stored plan-save receipt and recover its active session records."""
         return tuple(
             StudySessionView(
                 session_id=session_id,
@@ -484,10 +536,14 @@ class AcademicServices:
         )
 
     def list_available_undo(self) -> list[UndoSummary]:
+        """Return the current account's available actions under its live permissions."""
         return self._access.run("undo:read", lambda c, actor: AcademicMutations(c).list_undo(actor))
 
     def undo(self, undo_id: int) -> UndoReceipt:
+        """Recheck access, reverse an available action, and return the restoration receipt."""
+
         def reverse(connection, actor):
+            """Recheck the original operation's live permission and apply the recorded inverse."""
             mutations = AcademicMutations(connection)
             action = mutations.get_undo(actor, undo_id)
             self._access.require_additional(connection, action.permission)
@@ -509,7 +565,10 @@ class AcademicServices:
     def _delete(
         self, entity: UndoEntity, permission: str, record_id: int, label: str
     ) -> DeleteReceipt:
+        """Archive the eligible record and record the information needed to restore it."""
+
         def archive(connection, actor):
+            """Archive the allowed record and persist the undo details."""
             now = datetime.now(UTC)
             mutations = AcademicMutations(connection)
             before = mutations.snapshot(entity, record_id)
@@ -533,6 +592,7 @@ class AcademicServices:
         """Return academic progress only for an explicitly assigned learner."""
 
         def load(connection, actor):
+            """Read the assigned learner's academic summary after checking the adviser scope."""
             self._access.authorization.require_adviser(connection, actor, learner_id)
             return dashboard_summary(_snapshot(connection, learner_id, datetime.now().astimezone()))
 
@@ -554,6 +614,7 @@ class AcademicServices:
         """Submit an already saved plan belonging to the current account."""
 
         def submit(connection, actor):
+            """Validate the saved allocations and record a stable review submission."""
             mutations = AcademicMutations(connection)
             if not isinstance(preview_ref, str) or not preview_ref:
                 raise NotFoundError("This saved plan is unavailable.")
@@ -599,6 +660,7 @@ class AcademicServices:
         """List submission snapshots for one explicitly assigned learner."""
 
         def load(connection, actor):
+            """Recheck the adviser assignment before reading submissions."""
             self._access.authorization.require_adviser(connection, actor, learner_id)
             return AcademicMutations(connection).list_submissions(learner_id)
 
@@ -608,6 +670,7 @@ class AcademicServices:
         """Allow an assigned adviser to review another account's submitted plan once."""
 
         def review(connection, actor):
+            """Check adviser scope and reviewer separation before recording the decision."""
             repository = AuthorizationRepository(connection)
             owner = repository.submission_owner(submission_id)
             self._access.authorization.require_adviser(connection, actor, owner)

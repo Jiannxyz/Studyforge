@@ -1,0 +1,20 @@
+requirement_id,title,design_ref,code_ref
+APP-01,Preserve and find a course after restart,docs/architecture/backend-interface-contract.md,src/services/production_academic.py
+APP-02,Manage owned topics and assessment attempts,docs/architecture/backend-interface-contract.md,src/services/production_academic.py
+ST-01,Refresh derived views after shared academic changes,docs/architecture/production-frontend-handoff.md,src/viewmodels/app_state.py
+ST-02,Enforce study session status transitions,docs/architecture/backend-interface-contract.md,src/services/academic_workflow.py
+ST-03,Restore supported academic changes after restart,docs/architecture/backend-interface-contract.md,src/services/production_academic.py
+ST-04,Persist study preferences and restore them at sign-in,docs/architecture/production-frontend-handoff.md,src/desktop_lifecycle.py
+ST-05,Compute dashboard metrics from saved academic data,docs/architecture/backend-interface-contract.md,src/viewmodels/dashboard.py
+PLAN-01,Require a current preview before saving a plan,docs/architecture/backend-interface-contract.md,src/services/production_academic.py
+ML-01,Run local risk inference and retain the insufficient-history fallback,docs/ml/model-card.md,src/ml/predictor.py
+API-01,Send bounded asynchronous Gemini requests and map failures,docs/architecture/ai-integration.md,src/services/llm_client.py
+API-02,Send consented task input and preserve the last successful response,docs/architecture/ai-integration.md,src/services/ai_learning.py
+AI-01,Save an explicitly confirmed quiz score through Assessments,docs/architecture/ai-integration.md,src/viewmodels/ai_assistant.py
+AUTH-01,Provision the first administrator and load the role catalog,docs/architecture/production-frontend-handoff.md,src/security/accounts.py
+AUTH-02,Expire and revoke desktop sessions,docs/architecture/production-frontend-handoff.md,src/security/authentication.py
+AUTH-03,Enforce service permissions and record ownership,docs/architecture/production-frontend-handoff.md,src/security/authorization.py
+AUTH-04,Review submitted plans within the adviser assignment,docs/architecture/production-frontend-handoff.md,src/services/production_academic.py
+REC-01,Back up and restore a verified local installation,docs/release/release-candidate.md,src/security/recovery.py
+APP-03,Seed a fresh fictional demo installation through production services,docs/architecture/production-frontend-handoff.md,scripts/seed_demo.py
+OPS-01,Record bounded and sanitized operational failure diagnostics,docs/architecture/ai-integration.md,src/app_logging.py

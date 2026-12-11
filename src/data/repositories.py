@@ -37,11 +37,13 @@ from services.application_errors import (
 
 
 def _validate_id(value: int, name: str) -> None:
+    """Validate a record identifier before binding it in a query."""
     if type(value) is not int or not 1 <= value <= 2**63 - 1:
         raise ValidationError(f"Enter a valid {name}.")
 
 
 def _require_transaction(connection: sqlite3.Connection, resource: str) -> None:
+    """Require the caller's managed transaction for repository operations."""
     if connection.autocommit is not False or not connection.in_transaction:
         raise PersistenceError(f"Open a managed database transaction before using {resource}s.")
     with closing(connection.cursor()) as cursor:
@@ -59,6 +61,7 @@ class CourseRepository:
     """
 
     def __init__(self, connection: sqlite3.Connection) -> None:
+        """Bind course persistence to the authorized transaction."""
         _require_transaction(connection, "course")
         self._connection = connection
 
@@ -138,6 +141,7 @@ class CourseRepository:
 
 
 def _topic_from_row(row: sqlite3.Row) -> TopicRecord:
+    """Convert a topic row into the academic record type."""
     try:
         assessment_date = row["next_assessment_on"]
         return TopicRecord(
@@ -154,6 +158,7 @@ def _topic_from_row(row: sqlite3.Row) -> TopicRecord:
 
 
 def _assessment_date_text(draft: TopicDraft) -> str | None:
+    """Validate the calendar date and convert it to SQLite's ISO representation."""
     deadline = draft.next_assessment_on
     return deadline.isoformat() if deadline is not None else None
 
@@ -166,6 +171,7 @@ class TopicRepository:
     """
 
     def __init__(self, connection: sqlite3.Connection) -> None:
+        """Bind topic persistence to the authorized transaction."""
         _require_transaction(connection, "topic")
         self._connection = connection
 
@@ -235,6 +241,7 @@ class TopicRepository:
         )
 
     def _read(self, statement: str, parameters: tuple[object, ...]) -> list[TopicRecord]:
+        """Read one topic within the current repository transaction."""
         try:
             with closing(self._connection.cursor()) as cursor:
                 cursor.row_factory = sqlite3.Row
@@ -243,6 +250,7 @@ class TopicRepository:
             raise PersistenceError("The topics could not be read.") from error
 
     def _write(self, statement: str, parameters: tuple[object, ...]) -> TopicRecord | None:
+        """Persist an eligible topic change using the repository's transaction."""
         try:
             with closing(self._connection.cursor()) as cursor:
                 cursor.row_factory = sqlite3.Row
@@ -269,6 +277,7 @@ _ACTIVE_ASSESSMENT_RESULTS = """
 
 
 def _assessment_from_row(row: sqlite3.Row) -> AssessmentResultView:
+    """Convert an assessment row into an academic attempt."""
     try:
         return AssessmentResultView(
             result_id=row["result_id"],
@@ -283,6 +292,7 @@ def _assessment_from_row(row: sqlite3.Row) -> AssessmentResultView:
 
 
 def _assessment_values(draft: AssessmentResultDraft, as_of: date) -> tuple[object, ...]:
+    """Validate and prepare assessment fields for a parameterized write."""
     validate_assessment_date(draft, as_of=as_of)
     _validate_id(draft.attempt_no, "attempt number")
     return (
@@ -303,6 +313,7 @@ class AssessmentResultRepository:
     """
 
     def __init__(self, connection: sqlite3.Connection) -> None:
+        """Bind assessment persistence to the authorized transaction."""
         _require_transaction(connection, "assessment result")
         self._connection = connection
 
@@ -369,6 +380,7 @@ class AssessmentResultRepository:
         return tuple(row.score_percent for row in self.list(topic_id))
 
     def _read(self, statement: str, value: int) -> list[AssessmentResultView]:
+        """Read one assessment attempt from the current transaction."""
         try:
             with closing(self._connection.cursor()) as cursor:
                 cursor.row_factory = sqlite3.Row
@@ -377,6 +389,7 @@ class AssessmentResultRepository:
             raise PersistenceError("The assessment results could not be read.") from error
 
     def _write(self, statement: str, parameters: tuple[object, ...]) -> AssessmentResultView | None:
+        """Persist a validated assessment change within the current transaction."""
         try:
             with closing(self._connection.cursor()) as cursor:
                 cursor.row_factory = sqlite3.Row
@@ -401,6 +414,7 @@ _ACTIVE_STUDY_SESSIONS = """
 
 
 def _session_from_row(row: sqlite3.Row) -> StudySessionView:
+    """Convert a stored session into a typed workflow record."""
     try:
         outcome = row["outcome_at"]
         return StudySessionView(
@@ -425,6 +439,7 @@ class StudySessionRepository:
     """
 
     def __init__(self, connection: sqlite3.Connection) -> None:
+        """Bind session persistence to the authorized transaction."""
         _require_transaction(connection, "study session")
         self._connection = connection
 
@@ -542,6 +557,7 @@ class StudySessionRepository:
     def _insert(
         self, topic_id: int, draft: SessionDraft, *, rescheduled_from_id: int | None = None
     ) -> StudySessionView:
+        """Store a new planned session and return its generated record."""
         session = self._write(
             """
             INSERT INTO study_sessions (
@@ -564,6 +580,7 @@ class StudySessionRepository:
         return session
 
     def _read(self, statement: str, parameters: tuple[object, ...]) -> list[StudySessionView]:
+        """Read one session from the current transaction."""
         try:
             with closing(self._connection.cursor()) as cursor:
                 cursor.row_factory = sqlite3.Row
@@ -572,6 +589,7 @@ class StudySessionRepository:
             raise PersistenceError("The study sessions could not be read.") from error
 
     def _write(self, statement: str, parameters: tuple[object, ...]) -> StudySessionView | None:
+        """Persist a validated session change within the current transaction."""
         try:
             with closing(self._connection.cursor()) as cursor:
                 cursor.row_factory = sqlite3.Row
@@ -591,6 +609,7 @@ class PreferencesRepository:
     """Store preferences for the account ID already resolved by the application service."""
 
     def __init__(self, connection: sqlite3.Connection) -> None:
+        """Bind user preference persistence to the authorized transaction."""
         _require_transaction(connection, "study preference")
         self._connection = connection
 
@@ -628,6 +647,7 @@ class PreferencesRepository:
         return saved
 
     def _row(self, statement: str, parameters: tuple[object, ...]) -> StudyPreferences | None:
+        """Convert persisted preferences to the account-scoped preference type."""
         with closing(self._connection.cursor()) as cursor:
             cursor.row_factory = sqlite3.Row
             row = cursor.execute(statement, parameters).fetchone()

@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from time import monotonic
 
+from app_logging import logger
 from data.ai_repository import AIResponseRepository, CachedGeneration
 from data.repositories import TopicRepository
 from security.keys import InstallationKeys
@@ -41,7 +42,10 @@ _INSTRUCTIONS = {
 
 
 def _schema(task: AITask, count: int) -> dict:
+    """Build the expected JSON result schema for the requested learning task."""
+
     def string_array(low: int, high: int) -> dict:
+        """Describe a bounded list of educational text entries."""
         return {"type": "array", "items": {"type": "string"}, "minItems": low, "maxItems": high}
 
     if task != AITask.QUIZ:
@@ -65,6 +69,7 @@ def _schema(task: AITask, count: int) -> dict:
 
 
 def _text(value: object, size: int) -> str:
+    """Read bounded text and verify that it can be encoded for storage."""
     if not isinstance(value, str) or not 1 <= len(value.strip()) <= size:
         raise ValueError("Expected bounded educational text.")
     text = value.strip()
@@ -74,12 +79,14 @@ def _text(value: object, size: int) -> str:
 
 
 def _items(value: object, minimum: int, maximum: int) -> list:
+    """Validate the number of members in a provider output list."""
     if not isinstance(value, list) or not minimum <= len(value) <= maximum:
         raise ValueError("Unexpected number of educational items.")
     return value
 
 
 def _question(raw: dict) -> PracticeQuestion:
+    """Validate and project one structured multiple-choice question."""
     if set(raw) != {"question", "options", "correct_index", "explanation"}:
         raise ValueError("Unexpected practice format.")
     options = tuple(_text(item, 400) for item in _items(raw["options"], 4, 4))
@@ -96,6 +103,7 @@ def _question(raw: dict) -> PracticeQuestion:
 def _parse(
     raw: dict, task: AITask, record: CachedGeneration, expected: int | None = None
 ) -> AssistantResult:
+    """Convert a validated payload to a safe presentation result or raise a friendly error."""
     base = AssistantResult(task, record.generated_at, record.provider, record.model)
     try:
         if task == AITask.QUIZ:
@@ -119,12 +127,14 @@ def _parse(
             ),
         )
     except (KeyError, TypeError, ValueError):
+        logger.warning("Study Assistant output did not match the learning format.")
         raise AssistantError(
             "The AI response did not match the requested learning format."
         ) from None
 
 
 def _prompt(title: str, request: AIRequest) -> str:
+    """Serialize only the request fields required for the selected learning task."""
     data: dict[str, str | int] = {"instruction": _INSTRUCTIONS[request.task], "topic": title}
     match request.task:
         case AITask.QUIZ:
@@ -159,6 +169,7 @@ class ProductionAIStudy:
         keys: InstallationKeys,
         client: Callable[[], LLMClient] = configured_client,
     ) -> None:
+        """Bind the AI service to the account boundary, storage keys, and provider factory."""
         self._access = access
         self._keys = keys
         self._client = client
@@ -178,8 +189,9 @@ class ProductionAIStudy:
             return None
         try:
             raw = json.loads(self._keys.reveal_text(record.protected_content))
-        except ValueError as error:
-            raise AssistantError("The saved AI response could not be read.") from error
+        except ValueError:
+            logger.warning("Study Assistant could not decode a saved response.")
+            raise AssistantError("The saved AI response could not be read.") from None
         return replace(_parse(raw, task, record), cached=True)
 
     async def generate(self, request: AIRequest) -> AssistantResult:
@@ -187,6 +199,7 @@ class ProductionAIStudy:
         if request.consent is not True:
             raise AssistantError("Confirm that the selected material may be sent to the provider.")
         if self._running.locked() or monotonic() < self._next_request:
+            logger.warning("Study Assistant request blocked by the local rate limit.")
             raise AssistantError("Wait before sending another AI request.")
         async with self._running:
             title = await asyncio.to_thread(

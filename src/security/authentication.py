@@ -58,6 +58,7 @@ class SessionUnavailableError(ApplicationError):
 
 
 def _usable_password(password: str) -> bool:
+    """Check the type and UTF-8 size before processing a password."""
     if not isinstance(password, str) or not 1 <= len(password) <= _MAX_PASSWORD_BYTES:
         return False
     try:
@@ -79,6 +80,7 @@ def hash_password(password: str) -> str:
 
 
 def _session_digest(token: str) -> bytes:
+    """Validate the opaque token format and derive its lookup digest."""
     if not isinstance(token, str) or _SESSION_TOKEN.fullmatch(token) is None:
         raise SessionUnavailableError("Please sign in again.")
     return sha256(token.encode("ascii")).digest()
@@ -94,6 +96,7 @@ class Authentication:
     def __init__(
         self, database: Path, *, audit: AuditAuthentication, clock: Callable[[], float] = time
     ) -> None:
+        """Set up password verification, session storage, and audited timing."""
         self._database = database
         self._audit = audit
         self._clock = clock
@@ -195,6 +198,7 @@ class Authentication:
         password: str,
         now: int,
     ) -> bool:
+        """Apply the attempt budget and verify credentials for an active account."""
         bucket = account.user_id if account is not None else _UNKNOWN_ACCOUNT
         failures, reset_at = repo.attempts(bucket, now) or (0, now + _ATTEMPT_WINDOW_SECONDS)
         if failures >= _MAX_FAILURES:

@@ -29,6 +29,7 @@ class AccountRepository:
     """Perform account and installation writes in a caller-managed transaction."""
 
     def __init__(self, connection: sqlite3.Connection) -> None:
+        """Bind account persistence to the caller's transaction."""
         self._connection = connection
 
     def state(self, name: str) -> str | None:

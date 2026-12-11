@@ -1,0 +1,33 @@
+Name                                  Stmts   Miss Branch BrPart  Cover   Missing
+---------------------------------------------------------------------------------
+src\services\__init__.py                  0      0      0      0   100%
+src\services\academic_contracts.py      160      1     34      1    99%   171
+src\services\academic_workflow.py        35      0     14      0   100%
+src\services\account_port.py             56      0      2      0   100%
+src\services\ai_learning.py             112     11     36      9    86%   74, 84, 91, 95, 111, 117, 121, 154->160, 182, 192-194
+src\services\ai_port.py                  50      7     18      7    79%   39, 41, 43, 50, 52, 54, 56
+src\services\application_errors.py        7      0      0      0   100%
+src\services\assessment_port.py           8      0      0      0   100%
+src\services\course_port.py               8      0      0      0   100%
+src\services\dashboard_port.py            6      0      0      0   100%
+src\services\learning_engine.py          73      0     34      0   100%
+src\services\llm_client.py               87      7     26      2    90%   80-81, 136, 145-148
+src\services\planner_port.py             17      0      0      0   100%
+src\services\planning_adapter.py        131      6     64      7    93%   42, 48, 50, 54, 56, 164->157, 179
+src\services\preferences_port.py          5      0      0      0   100%
+src\services\production_academic.py     249     17     38     12    89%   68, 229, 243, 305, 452-453, 461, 471, 476, 483, 498, 551-552, 620, 623, 643, 678
+src\services\scheduler.py                23      0      8      0   100%
+src\services\topic_port.py                8      0      0      0   100%
+src\services\undo_port.py                 5      0      0      0   100%
+src\viewmodels\__init__.py                0      0      0      0   100%
+src\viewmodels\ai_assistant.py          102     25     26      5    69%   53-55, 61->63, 70->exit, 75-84, 88-95, 100, 105->111, 107-109, 119->exit
+src\viewmodels\app_state.py              66      2      6      0    97%   104-106
+src\viewmodels\assessments.py           105      6     20      7    90%   47->exit, 64, 146-148, 154-155, 156->158, 158->160, 191->193, 193->195
+src\viewmodels\courses.py                95      1     14      2    97%   49->exit, 58
+src\viewmodels\dashboard.py              97      6     22      2    93%   98, 116, 124-127
+src\viewmodels\planner.py               244      4     46      6    97%   96->99, 99->102, 102->exit, 252, 283-284, 288
+src\viewmodels\settings.py               56      0      2      1    98%   82->exit
+src\viewmodels\topics.py                103      5     20      6    91%   46->exit, 139-141, 147-148, 149->151, 151->153, 179->181, 181->183
+src\viewmodels\undo.py                   76      1     16      3    96%   35->exit, 48, 76->78
+---------------------------------------------------------------------------------
+TOTAL                                  1984     99    446     70    92%

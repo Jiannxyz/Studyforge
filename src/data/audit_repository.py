@@ -31,6 +31,7 @@ class AuditRepository:
     """Store and read audit events within a caller-managed transaction."""
 
     def __init__(self, connection: sqlite3.Connection) -> None:
+        """Bind audit persistence to the caller's transaction."""
         self._connection = connection
 
     def latest(self) -> AuditEntry | None:
