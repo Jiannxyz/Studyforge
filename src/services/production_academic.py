@@ -17,6 +17,7 @@ from data.repositories import (
     StudySessionRepository,
     TopicRepository,
 )
+from ml.predictor import estimate_risk
 from security.authorization import AuthorizationDenied
 from security.protected_operations import ProtectedOperations
 from services.academic_contracts import (
@@ -57,6 +58,7 @@ from services.planning_adapter import (
     dashboard_view,
     preview_plan,
     rank_topics,
+    with_risk_predictions,
 )
 
 
@@ -74,7 +76,7 @@ def _snapshot(connection: sqlite3.Connection, actor: int, now: datetime) -> Acad
     assessments = AssessmentResultRepository(connection)
     sessions = StudySessionRepository(connection)
     topics = tuple(topic for course in courses for topic in topics_repo.list(course.course_id))
-    return AcademicSnapshot(
+    snapshot = AcademicSnapshot(
         now.date(),
         now.tzinfo,
         tuple(courses),
@@ -82,6 +84,7 @@ def _snapshot(connection: sqlite3.Connection, actor: int, now: datetime) -> Acad
         tuple(result for topic in topics for result in assessments.list(topic.topic_id)),
         tuple(session for topic in topics for session in sessions.list(topic.topic_id)),
     )
+    return with_risk_predictions(snapshot, estimate_risk)
 
 
 def _preferences(connection: sqlite3.Connection, actor: int) -> PreferencesView:
@@ -93,7 +96,10 @@ def _preferences(connection: sqlite3.Connection, actor: int) -> PreferencesView:
 
 def _topic_view(topic: TopicRecord, ranked: RankedTopic) -> TopicView:
     return TopicView(
-        **asdict(topic), mastery_percent=ranked.mastery_percent, risk_level=ranked.risk_level
+        **asdict(topic),
+        mastery_percent=ranked.mastery_percent,
+        risk_level=ranked.risk_level,
+        prediction=ranked.prediction,
     )
 
 

@@ -1,6 +1,8 @@
 # StudyForge
 
-StudyForge is a higher-education capstone for adaptive study planning.
+StudyForge is a local-first higher-education capstone for adaptive study planning. It uses SQLite for local records and a trained model to estimate learning risk from recent assessment scores. The AI Study Assistant can generate practice quizzes, explanations, note summaries and answer feedback through Gemini.
+
+See the [risk model evaluation](docs/ml/model-card.md), [AI Assistant setup](docs/architecture/ai-integration.md), and [ML and AI Windows candidate report](docs/release/ml-ai-candidate.md). The earlier Windows candidate predates these features.
 
 ## Run on Windows
 
@@ -12,7 +14,17 @@ py -3 -m venv .venv
 .\.venv\Scripts\python src/main.py
 ```
 
-On a fresh installation, create the first administrator and then sign in. The production desktop shell opens Courses. Set `FLET_APP_STORAGE_DATA` to an absolute directory outside the repository to use disposable app data for a walkthrough.
+On a fresh installation, create the first administrator and then sign in. The workspace opens the first destination allowed for that account. Students and administrators start on Dashboard. Advisers and auditors have their own workspaces. Use Settings to apply the system, light, or dark theme when the account has access.
+
+For a walkthrough with fictional records, use a dedicated app-data directory and follow the [desktop acceptance checklist](docs/architecture/production-frontend-handoff.md#desktop-acceptance).
+
+For the local Windows candidate, build and extract the ZIP, then open `StudyForge.exe` with its `_internal` directory beside it. The build commands, checksum, verification results and remaining submission items are in the [release candidate report](docs/release/release-candidate.md).
+
+## Dashboard screenshots
+
+These Windows captures use fictional records. The 360 px layout places navigation in a dropdown. The 1280 px layout shows the sidebar and study summary side by side.
+
+[360 px, light theme](docs/screenshots/dashboard-360-light.png) · [1280 px, dark theme](docs/screenshots/dashboard-1280-dark.png)
 
 ## Local production data
 

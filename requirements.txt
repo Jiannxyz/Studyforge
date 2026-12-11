@@ -30,7 +30,7 @@ packaging==26.4
 pluggy==1.7.0
 pycparser==3.12
 Pygments==2.21.0
-pytest==9.0.2
+pytest==9.0.3
 pytest-cov==7.0.0
 python-dateutil==4.0.0
 python-slugify==9.2.0

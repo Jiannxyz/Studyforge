@@ -115,3 +115,15 @@ CREATE TABLE IF NOT EXISTS submitted_saved_plans (
     preview_ref TEXT PRIMARY KEY NOT NULL REFERENCES saved_plans(preview_ref),
     submission_id INTEGER NOT NULL UNIQUE REFERENCES plan_submissions(submission_id)
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS ai_response_cache (
+    owner_id INTEGER NOT NULL REFERENCES users(id),
+    topic_id INTEGER NOT NULL REFERENCES topics(topic_id),
+    task TEXT NOT NULL,
+    fingerprint TEXT NOT NULL CHECK (length(fingerprint) = 64),
+    protected_content TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    generated_at TEXT NOT NULL,
+    PRIMARY KEY (owner_id, topic_id, task)
+) WITHOUT ROWID;

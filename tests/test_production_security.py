@@ -351,31 +351,248 @@ def test_planner_rejects_stale_previews_and_undoes_terminal_status(installation,
     assert services.dashboard.get_dashboard().summary.completed_study_minutes == 0
 
 
-def test_production_shell_routes_setup_signin_and_signout(installation, monkeypatch):
+def _walk(control):
+    if not isinstance(control, ft.Control):
+        return
+    yield control
+    for name in ("controls", "rows", "cells", "actions"):
+        for child in getattr(control, name, ()):
+            yield from _walk(child)
+    for name in ("content", "title", "subtitle"):
+        yield from _walk(getattr(control, name, None))
+
+
+def _texts(root):
+    return {node.value for node in _walk(root) if isinstance(node, ft.Text) and node.visible}
+
+
+def _find(root, kind, label):
+    for control in _walk(root):
+        if isinstance(control, kind):
+            value = getattr(control, "label", getattr(control, "content", None))
+            if value == label:
+                return control
+    raise AssertionError(f"Missing {label!r}")
+
+
+def _click(root, label):
+    action = _find(root, (ft.Button, ft.TextButton), label)
+    assert action.visible and not action.disabled
+    action.on_click(None)
+
+
+def _field(root, label, value):
+    _find(root, ft.TextField, label).value = value
+
+
+def _select(root, label, value, *, notify=False):
+    selector = _find(root, ft.Dropdown, label)
+    selector.value = value
+    if notify:
+        selector.on_select(None)
+
+
+def _card(root, label):
+    return next(
+        node
+        for node in reversed(list(_walk(root)))
+        if isinstance(node, ft.Container) and label in _texts(node)
+    )
+
+
+def _desktop(installation, monkeypatch):
     monkeypatch.setenv("FLET_APP_STORAGE_DATA", str(installation.parent))
     monkeypatch.setattr(ft.Column, "update", lambda self: None)
     page = Mock(spec=ft.Page)
+    page.width = 1280
+    dialogs = []
+    page.show_dialog.side_effect = dialogs.append
+    page.pop_dialog.side_effect = lambda: dialogs.pop() if dialogs else None
     production_main(page)
-    shell = page.add.call_args.args[1]
-    setup = shell.controls[0]
-    assert setup.controls[0].value == "Create the first administrator"
+    return page, page.add.call_args.args[1], dialogs
+
+
+def _sign_in_view(root, username, password):
+    assert "Sign in" in _texts(root)
+    _field(root, "Username", username)
+    _field(root, "Password", password)
+    _click(root, "Sign in")
+
+
+def _create_account_view(root, dialogs, username, password, admin_password, role):
+    _click(root, "Create account")
+    _field(dialogs[-1], "Username", username)
+    _field(dialogs[-1], "Confidential display name", f"Fictional {username}")
+    _field(dialogs[-1], "New account password", password)
+    _field(dialogs[-1], "Your administrator password", admin_password)
+    _click(dialogs[-1], "Create")
+    assert not dialogs
+    _click(_card(root, username), "Roles")
+    _find(dialogs[-1], ft.Checkbox, role).value = True
+    _field(dialogs[-1], "Your administrator password", admin_password)
+    _click(dialogs[-1], "Save roles")
+    assert not dialogs
+
+
+def test_production_desktop_student_workflow_and_restart(installation, monkeypatch):
+    page, root, dialogs = _desktop(installation, monkeypatch)
     password = secrets.token_urlsafe(32)
-    setup.controls[1].value = "test-admin"
-    setup.controls[2].value = "Test administrator"
-    setup.controls[3].value = password
-    setup.controls[4].value = password
-    setup.controls[5].on_click(None)
-    signin = shell.controls[0]
-    assert signin.controls[0].value == "Sign in"
-    signin.controls[1].value = "test-admin"
-    signin.controls[3].value = password
-    signin.controls[5].on_click(None)
-    assert shell.controls[1].controls[0].value == "Courses"
-    courses = shell.controls[1].controls[2]
-    editor = courses.controls[1].content.controls
-    editor[1].value = "GUI-101"
-    editor[2].value = "Fictional desktop smoke test"
-    editor[4].on_click(None)
-    assert editor[5].value == "Saved GUI-101."
-    shell.controls[0].on_click(None)
-    assert shell.controls[0].controls[0].value == "Sign in"
+    student_password = secrets.token_urlsafe(32)
+    _field(root, "Username", "test-admin")
+    _field(root, "Display name", "Fictional administrator")
+    _field(root, "Password", password)
+    _field(root, "Confirm password", password)
+    _click(root, "Create administrator")
+    _sign_in_view(root, "test-admin", password)
+    _click(root, "Accounts")
+    _create_account_view(root, dialogs, "sample-student", student_password, password, "Student")
+    _click(root, "Sign out")
+    _sign_in_view(root, "sample-student", student_password)
+    with pytest.raises(AssertionError, match="Missing"):
+        _find(root, ft.TextButton, "Accounts")
+
+    sidebar = root.controls[0].controls[0]
+    assert sidebar.visible
+    page.width = 360
+    page.on_resize(None)
+    assert not sidebar.visible and _find(root, ft.Dropdown, "Navigate").visible
+    _select(root, "Navigate", "courses", notify=True)
+    _field(root, "Course code", "GUI-101")
+    _field(root, "Course name", "Fictional study course")
+    _click(root, "Add course")
+    assert "Saved GUI-101." in _texts(root)
+    _click(_card(root, "GUI-101"), "Topics")
+    _click(root, "Add topic")
+    _field(dialogs[-1], "Topic title", "Fictional practice")
+    _select(dialogs[-1], "Difficulty", "4")
+    _click(dialogs[-1], "Save")
+    _click(_card(root, "Fictional practice"), "Assessments")
+    _click(root, "Record assessment")
+    _field(dialogs[-1], "Assessment name", "Fictional quiz")
+    _field(dialogs[-1], "Score (%)", "0")
+    _click(dialogs[-1], "Save")
+    assert "0.0% · Attempt 1" in _texts(root)
+    _select(root, "Navigate", "dashboard", notify=True)
+    assert "0.0%" in _texts(root)
+    _select(root, "Navigate", "planner", notify=True)
+    _field(root, "Minute budget override (optional)", "30")
+    _click(root, "Generate preview")
+    assert "30 min allocated · 0 min unallocated" in _texts(root)
+    _click(root, "Save plan")
+    _select(root, "Navigate", "sessions", notify=True)
+    _click(root, "Start")
+    _click(dialogs[-1], "Start")
+    _click(root, "Complete")
+    _field(dialogs[-1], "Actual study minutes", "24")
+    _click(dialogs[-1], "Complete")
+    assert "30 min planned · 24 min actual" in _texts(root)
+    _select(root, "Navigate", "dashboard", notify=True)
+    assert "24 min" in _texts(root)
+    _select(root, "Navigate", "settings", notify=True)
+    _field(root, "Daily study budget (minutes)", "75")
+    _select(root, "Appearance", "dark")
+    _click(root, "Save preferences")
+    assert page.theme_mode is ft.ThemeMode.DARK
+    _select(root, "Navigate", "assessments", notify=True)
+    _click(_card(root, "Fictional quiz"), "Delete")
+    _click(dialogs[-1], "Delete")
+    assert "Fictional quiz" not in _texts(root)
+    page.on_disconnect(None)
+
+    page, root, dialogs = _desktop(installation, monkeypatch)
+    _sign_in_view(root, "sample-student", student_password)
+    assert page.theme_mode is ft.ThemeMode.DARK
+    _click(root, "Study planner")
+    assert "Saved daily budget: 75 min" in _texts(root)
+    _click(root, "Undo")
+    _click(_card(root, "Restore deleted record · Fictional quiz"), "Review undo")
+    _click(dialogs[-1], "Restore")
+    _click(root, "Assessments")
+    assert "Fictional quiz" in _texts(root)
+    _click(root, "Sign out")
+    assert "Sign in" in _texts(root)
+
+
+def test_production_desktop_adviser_and_auditor_routes(installation, administrator, monkeypatch):
+    admin, password = administrator
+    learner_id, learner_password = add_account(
+        admin.accounts, password, "sample-learner", {"Student"}
+    )
+    adviser_id, adviser_password = add_account(
+        admin.accounts, password, "sample-adviser", {"Academic Adviser"}
+    )
+    _, auditor_password = add_account(admin.accounts, password, "sample-auditor", {"Auditor"})
+    admin.accounts.assign_adviser(adviser_id, learner_id, confirmation=password)
+    learner = sign_in(installation, "sample-learner", learner_password)
+    services = learner.workspace.services
+    course = services.courses.create_course(CourseDraft(code="DEMO", name="Sample course")).record
+    services.topics.create_topic(course.course_id, TopicDraft(title="Sample topic"))
+    preview = services.planner.preview_plan(date.today(), 30)
+    services.planner.save_plan(preview)
+    submission_id = services.planner.submit_plan(preview.preview_ref)
+    learner.sign_out()
+    _, root, dialogs = _desktop(installation, monkeypatch)
+    _sign_in_view(root, "sample-adviser", adviser_password)
+    assert "Learning progress" in _texts(root)
+    assert any(text.startswith(f"Plan #{submission_id}") for text in _texts(root))
+    _click(root, "Accept plan")
+    _click(dialogs[-1], "Accept plan")
+    assert "Accepted" in _texts(root)
+    _click(root, "Sign out")
+    _sign_in_view(root, "sample-auditor", auditor_password)
+    _click(root, "Verify integrity")
+    assert "Audit integrity verified." in _texts(root)
+    for label in ("Accounts", "Courses", "Academic advising"):
+        with pytest.raises(AssertionError, match="Missing"):
+            _find(root, ft.TextButton, label)
+    _click(root, "Sign out")
+
+
+def test_production_desktop_admin_confidential_profile_and_account_state(
+    installation, administrator, monkeypatch
+):
+    admin, password = administrator
+    _, student_password = add_account(admin.accounts, password, "sample-profile", {"Student"})
+    _, root, dialogs = _desktop(installation, monkeypatch)
+    _sign_in_view(root, "example-admin", password)
+    _click(root, "Accounts")
+
+    profile_name = "Fictional updated profile"
+    row = _card(root, "sample-profile")
+    _click(row, "Edit profile")
+    _field(dialogs[-1], "New confidential display name", profile_name)
+    _field(dialogs[-1], "Your administrator password", password)
+    _click(dialogs[-1], "Save")
+    assert profile_name not in _texts(root)
+
+    _click(_card(root, "sample-profile"), "Reveal name")
+    dialog = dialogs[-1]
+    assert profile_name not in _texts(dialog)
+    _field(dialog, "Your administrator password", password)
+    _click(dialog, "Reveal")
+    assert profile_name in _texts(dialog)
+    assert not _find(dialog, ft.TextField, "Your administrator password").value
+    _click(dialog, "Close")
+    assert profile_name not in _texts(dialog) and not dialogs
+
+    _click(_card(root, "sample-profile"), "Deactivate")
+    _field(dialogs[-1], "Your administrator password", password)
+    _click(dialogs[-1], "Deactivate")
+    _click(root, "Sign out")
+    _sign_in_view(root, "sample-profile", student_password)
+    assert "Sign in" in _texts(root) and "Dashboard" not in _texts(root)
+
+    _sign_in_view(root, "example-admin", password)
+    _click(root, "Accounts")
+    _click(_card(root, "sample-profile"), "Activate")
+    _field(dialogs[-1], "Your administrator password", password)
+    _click(dialogs[-1], "Activate")
+    new_password = secrets.token_urlsafe(32)
+    _click(_card(root, "sample-profile"), "Reset password")
+    _field(dialogs[-1], "New account password", new_password)
+    _field(dialogs[-1], "Your administrator password", password)
+    _click(dialogs[-1], "Reset password")
+    _click(root, "Sign out")
+    _sign_in_view(root, "sample-profile", new_password)
+    assert "Dashboard" in _texts(root)
+    _click(root, "Sign out")

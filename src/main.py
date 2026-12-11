@@ -6,10 +6,21 @@ from app_info import APP_NAME, VERSION
 from app_logging import desktop_log
 from desktop_lifecycle import AccountFactory, DesktopLifecycle, DesktopPhase
 from security.accounts import build_accounts
+from security.authentication import SessionUnavailableError
+from services.application_errors import ApplicationError
 from services.course_port import CourseService
 from viewmodels.courses import CoursesViewModel
+from views.about import build_about_view
+from views.academic import build_assessments_view, build_topics_view
 from views.accounts import build_account_view
+from views.administration import build_administration_view, build_advising_view, build_audit_view
+from views.ai_assistant import build_ai_assistant
 from views.courses import build_courses_view
+from views.dashboard import build_dashboard_view
+from views.planning import build_planner_view, build_sessions_view
+from views.settings import build_settings_view, build_undo_view
+from views.shell import Route, WorkspaceShell
+from views.ui import PADDING, apply_theme
 
 
 def show_courses(page: ft.Page, course_service: CourseService) -> None:
@@ -20,35 +31,202 @@ def show_courses(page: ft.Page, course_service: CourseService) -> None:
 def main(page: ft.Page, *, account_factory: AccountFactory | None = None) -> None:
     """Start the desktop shell and show its startup status."""
     page.title = APP_NAME
+    page.padding = 0
+    page.spacing = 0
+    page.horizontal_alignment = ft.CrossAxisAlignment.STRETCH
+    apply_theme(page)
     lifecycle = DesktopLifecycle(account_factory)
     lifecycle.start()
-    title = ft.Text(f"{APP_NAME} {VERSION}")
+    title = ft.Text(f"{APP_NAME} {VERSION}", theme_style=ft.TextThemeStyle.TITLE_MEDIUM)
     if lifecycle.phase is DesktopPhase.STARTUP_FAILED:
         page.add(title, ft.Text(lifecycle.error))
         return
 
-    content = ft.Column(expand=True)
+    content = ft.Column(expand=True, spacing=0)
+    shell: WorkspaceShell | None = None
+    username = ""
+
+    def set_username(value: str) -> None:
+        nonlocal username
+        username = value
+
+    def clear_workspace() -> None:
+        nonlocal shell, username
+        if shell is not None:
+            shell.close()
+            shell = None
+        username = ""
+        page.theme_mode = ft.ThemeMode.SYSTEM
 
     def disconnect(event: ft.ControlEvent) -> None:
+        clear_workspace()
         lifecycle.sign_out()
 
-    def sign_out(event: ft.ControlEvent) -> None:
+    def sign_out() -> None:
+        clear_workspace()
         lifecycle.sign_out()
         render()
 
+    def session_error(error: ApplicationError) -> bool:
+        if not isinstance(error, SessionUnavailableError):
+            return False
+        clear_workspace()
+        lifecycle.require_sign_in(str(error))
+        render()
+        return True
+
+    def resize(_: ft.ControlEvent) -> None:
+        if shell is not None:
+            shell.resize()
+            page.update()
+
+    def reconnect(_: ft.ControlEvent) -> None:
+        if shell is None and lifecycle.workspace is None:
+            render()
+
     def render() -> None:
+        nonlocal shell
         workspace = lifecycle.workspace
+        accounts = lifecycle.accounts
         if lifecycle.phase is DesktopPhase.STARTUP_FAILED:
             body = [ft.Text(lifecycle.error)]
-        elif workspace is None:
-            body = [build_account_view(lifecycle, render)]
+        elif workspace is None or accounts is None:
+            form = build_account_view(lifecycle, render, signed_in=set_username)
+            body = [
+                ft.Container(
+                    ft.Column(
+                        [form],
+                        scroll=ft.ScrollMode.AUTO,
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    padding=PADDING,
+                    expand=True,
+                )
+            ]
         else:
-            body = [ft.Button("Sign out", on_click=sign_out), build_courses_view(workspace.courses)]
+            try:
+                permissions = accounts.current_permissions()
+            except ApplicationError as error:
+                if session_error(error):
+                    return
+                clear_workspace()
+                lifecycle.require_sign_in(str(error))
+                render()
+                return
+            routes = (
+                Route(
+                    "dashboard",
+                    "Dashboard",
+                    ft.Icons.DASHBOARD_OUTLINED,
+                    "dashboard:read",
+                    lambda ctx: build_dashboard_view(ctx, workspace.dashboard),
+                ),
+                Route(
+                    "courses",
+                    "Courses",
+                    ft.Icons.SCHOOL_OUTLINED,
+                    "course:read",
+                    lambda ctx: build_courses_view(workspace.courses, ctx=ctx),
+                ),
+                Route(
+                    "topics",
+                    "Topics",
+                    ft.Icons.MENU_BOOK_OUTLINED,
+                    "topic:read",
+                    lambda ctx: build_topics_view(ctx, workspace),
+                ),
+                Route(
+                    "assessments",
+                    "Assessments",
+                    ft.Icons.ASSIGNMENT_OUTLINED,
+                    "assessment:read",
+                    lambda ctx: build_assessments_view(ctx, workspace),
+                ),
+                Route(
+                    "planner",
+                    "Study planner",
+                    ft.Icons.CALENDAR_MONTH_OUTLINED,
+                    "session:read",
+                    lambda ctx: build_planner_view(ctx, workspace),
+                ),
+                Route(
+                    "sessions",
+                    "Study sessions",
+                    ft.Icons.SCHEDULE_OUTLINED,
+                    "session:read",
+                    lambda ctx: build_sessions_view(ctx, workspace),
+                ),
+                Route(
+                    "settings",
+                    "Settings",
+                    ft.Icons.SETTINGS_OUTLINED,
+                    "preferences:read",
+                    lambda ctx: build_settings_view(ctx, workspace.settings),
+                ),
+                Route(
+                    "undo",
+                    "Undo",
+                    ft.Icons.UNDO,
+                    "undo:read",
+                    lambda ctx: build_undo_view(ctx, workspace.undo),
+                ),
+                Route(
+                    "accounts",
+                    "Accounts",
+                    ft.Icons.MANAGE_ACCOUNTS_OUTLINED,
+                    "account:manage",
+                    lambda ctx: build_administration_view(ctx, accounts),
+                ),
+                Route(
+                    "advising",
+                    "Academic advising",
+                    ft.Icons.GROUP_OUTLINED,
+                    "advising:read",
+                    lambda ctx: build_advising_view(ctx, workspace),
+                ),
+                Route(
+                    "audit",
+                    "Audit records",
+                    ft.Icons.FACT_CHECK_OUTLINED,
+                    "audit:read",
+                    lambda ctx: build_audit_view(ctx, accounts),
+                ),
+                Route(
+                    "about", "About", ft.Icons.INFO_OUTLINE, None, lambda ctx: build_about_view()
+                ),
+            )
+            if (assistant := workspace.ai) is not None:
+                routes = (
+                    *routes[:-1],
+                    Route(
+                        "ai",
+                        "AI Study Assistant",
+                        ft.Icons.AUTO_AWESOME,
+                        "topic:read",
+                        lambda ctx: build_ai_assistant(ctx, assistant),
+                    ),
+                    routes[-1],
+                )
+            shell = WorkspaceShell(
+                page,
+                workspace,
+                routes,
+                username=username,
+                permissions=permissions,
+                read_permissions=accounts.current_permissions,
+                session_error=session_error,
+                sign_out=sign_out,
+            )
+            body = [shell.control]
         content.controls = body
         page.update()
+        if shell is not None:
+            shell.start_monitor()
 
     page.on_disconnect = disconnect
-    page.add(title, content)
+    page.on_connect = reconnect
+    page.on_resize = resize
+    page.add(ft.Container(title, padding=PADDING, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW), content)
     render()
 
 

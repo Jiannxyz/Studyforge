@@ -2,16 +2,10 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from enum import StrEnum
 from fractions import Fraction
 
-
-class LearningRisk(StrEnum):
-    """Assessment-based planning categories."""
-
-    ON_TRACK = "On Track"
-    MODERATE = "Moderate Risk"
-    HIGH = "High Risk"
+from ml.contracts import LearningRisk as LearningRisk
+from ml.contracts import RiskPrediction
 
 
 def _in_range(value: object, maximum: int) -> bool:
@@ -28,6 +22,7 @@ class TopicInput:
     days_remaining: int | None
     review_urgency: float
     last_session_missed: bool = False
+    prediction: RiskPrediction | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.topic_id, str) or not self.topic_id.strip():
@@ -92,6 +87,10 @@ def _recommend(topic: TopicInput) -> TopicRecommendation:
         explanation += f" Largest contribution: {drivers}."
     else:
         explanation += " All four priority factors are zero."
+    if topic.prediction is not None and (predicted := topic.prediction.category) is not None:
+        risk = predicted
+        priority = 0.85 * float(priority) + 0.15 * topic.prediction.expected_risk
+        explanation += f" Trained model estimates {risk.value}; model risk weighs 15%."
 
     return TopicRecommendation(
         topic.topic_id,
@@ -107,8 +106,9 @@ def rank_topics(topics: Iterable[TopicInput]) -> list[TopicRecommendation]:
 
     The provisional weights are 40% knowledge gap, 30% deadline urgency over 14 days,
     15% difficulty and 15% review need. These priorities are relative planning weights.
-    Risk thresholds assume comparable scores: below 60 is High, 60 to below 80 is
-    Moderate, and 80 or above is On Track. Unknown mastery uses a neutral 0.5 gap.
+    With a model estimate, the four factors retain their relative weights at 85% of
+    priority and expected risk supplies 15%. Fallback risk uses the mastery thresholds
+    of 60 and 80. Unknown mastery uses a neutral 0.5 gap.
     """
     if not isinstance(topics, Iterable) or isinstance(topics, (str, bytes)):
         raise ValueError("topics must be an iterable of TopicInput records")

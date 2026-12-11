@@ -32,6 +32,33 @@ Use the ViewModel commands for academic edits so a confirmed edit publishes an `
 
 Display the command's user-facing message for validation or conflict errors and retain the user's form input where appropriate. Ask for a fresh preview when a plan is stale. An unavailable action or record should leave the previous confirmed screen state intact. Handle denied actions even when a button was visible before a permission change.
 
-## Integration still needed
+## Production routes
 
-Mount Topics, Assessments, Dashboard, Planner, Sessions, Settings, Undo, Account Management, Adviser Review, and Auditor navigation in the production shell. Keep the existing first-run, sign-in, and Courses screens. Integrate controls through the team-owned views and confirm live screen transitions and input at the required widths. The backend regression tests exercise the shared workspace and persistent data. Packaged desktop and visible end-to-end acceptance remain release tasks.
+The shell mounts Dashboard, Courses, Topics, Assessments, Study Planner, Study Sessions, Settings, Undo, Accounts, Academic Advising, Audit Records, and About. About is available to every signed-in account. The route list and action controls are derived from the current permission snapshot. The shell refreshes the snapshot during use and while idle. All operations still call the protected service layer.
+
+The sidebar switches to a Navigate menu in narrow windows. Changing the width keeps the current screen and its input. Sign-out or expiry closes open dialogs, clears the current view and its selections, and releases subscriptions. Settings applies the theme after saving or loading a confirmed preference.
+
+## Desktop acceptance
+
+Run from the repository root in PowerShell. Keep the same data directory when restarting during this walkthrough.
+
+```powershell
+$studyforgeDemo = Join-Path ([IO.Path]::GetTempPath()) ("studyforge-acceptance-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $studyforgeDemo | Out-Null
+$env:FLET_APP_STORAGE_DATA = $studyforgeDemo
+Remove-Item Env:STUDYFORGE_AUDIT_KEY,Env:STUDYFORGE_FIELD_KEY -ErrorAction SilentlyContinue
+.\.venv\Scripts\python.exe src/main.py
+```
+
+Run the following steps in the visible app with fictional accounts and records.
+
+1. Create the first administrator and sign in. Open **Accounts**, create a learner, and use **Roles** to assign **Student**. Repeat for an **Academic Adviser** and an **Auditor**. Use **Assign adviser** to connect the adviser to the learner.
+2. Sign in as the Student. In **Courses**, add a course, search by code and name, and open its **Topics** action. Add a topic with a difficulty and optional deadline. Open **Assessments** from the topic and record an attempt. Use **Retake** to verify separate attempts and **Correct** to verify an edit. A recorded zero displays as 0%, while an unassessed topic has no mastery.
+3. Open **Dashboard** and compare its assessment, mastery, and deadline values to what you entered. In **Study planner**, keep today's date, enter a one-time minute budget, and generate a preview. Inspect its explanation, allocated minutes, and remaining budget. Save it explicitly. If testing Adviser review, submit the saved plan before changing the session status.
+4. In **Study sessions**, filter for today. Start a planned session, then complete it with actual minutes. Check the dashboard total. Create another session manually and try **Reschedule** and **Mark missed** when eligible. A rescheduled missed session keeps its old history entry.
+5. Save a new daily budget and a dark theme in **Settings**. Delete an assessment through its confirmation dialog. Close StudyForge and rerun the launch command in the same terminal. Sign in again, verify the budget and theme, then open **Undo**, select the deleted assessment, and confirm **Restore**. Verify that it returns to assessment history and the dashboard reflects the change.
+6. Sign out. Sign in as another fictional Student and confirm they cannot find the first Student's course or reach Accounts, Advising, or Audit Records.
+7. Sign in as the assigned Adviser. In **Academic advising**, choose the learner, inspect progress and allocations, and record a review decision. Sign in as the Auditor. In **Audit records**, filter by outcome and run **Verify integrity**.
+8. As Administrator, confirm that confidential names are masked. Use **Reveal name** with password confirmation, close the dialog, and confirm the value is masked again. Verify activation, deactivation, and password-reset feedback using a disposable account.
+
+Repeat the visible navigation, form, calendar, confirmation-dialog, and dashboard-table checks at window widths of 360 and 1280 pixels. At 360 pixels use **Navigate**. At 1280 pixels use the sidebar. In both layouts check system, light, and dark appearances, keyboard focus, wrapping, and scrolling. Use the packaged Windows app for the final packaging and acceptance checks.
