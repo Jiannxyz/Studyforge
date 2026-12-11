@@ -17,12 +17,16 @@ from views.ui import (
     dropdown,
     feedback,
     heading,
+    mastery_meter,
     muted,
     panel,
     parse_optional_date,
     percent,
-    prediction_detail,
+    prediction_evidence,
     required_date,
+    risk_badge,
+    risk_panel,
+    section_title,
     show_form,
     text_field,
     whole_number,
@@ -166,11 +170,11 @@ def build_topics_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.Co
 
         details = []
         if record is not None:
-            details.append(
-                muted(f"Mastery {percent(record.mastery_percent)} · {record.risk_level.value}")
+            details.extend(
+                [actions(risk_badge(record.risk_level)), mastery_meter(record.mastery_percent)]
             )
             if record.prediction is not None:
-                details.append(muted(prediction_detail(record.prediction)))
+                details.append(prediction_evidence(record.prediction))
         show_form(
             ctx,
             "Topic details" if record else "Add topic",
@@ -232,17 +236,16 @@ def build_topics_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.Co
                     )
                 )
             body.controls.append(
-                panel(
-                    ft.Text(record.title, weight=ft.FontWeight.W_600),
+                risk_panel(
+                    record.risk_level,
+                    section_title(record.title),
+                    actions(risk_badge(record.risk_level)),
                     muted(
                         f"Difficulty {record.difficulty}/5 · "
-                        f"Mastery {percent(record.mastery_percent)}"
+                        f"Deadline {record.next_assessment_on or 'not set'}",
                     ),
-                    muted(
-                        f"{record.risk_level.value} · "
-                        f"Deadline {record.next_assessment_on or 'not set'}"
-                    ),
-                    *([muted(prediction_detail(record.prediction))] if record.prediction else []),
+                    mastery_meter(record.mastery_percent),
+                    *([prediction_evidence(record.prediction)] if record.prediction else []),
                     actions(*commands),
                 )
             )
@@ -264,6 +267,7 @@ def build_topics_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.Co
         [
             heading("Topics"),
             panel(
+                section_title("Find a study topic", ft.Icons.SEARCH),
                 *picker.controls,
                 search,
                 actions(
@@ -391,7 +395,7 @@ def build_assessments_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> 
                 ]
             body.controls.append(
                 panel(
-                    ft.Text(record.assessment_name, weight=ft.FontWeight.W_600),
+                    section_title(record.assessment_name),
                     ft.Text(f"{percent(record.score_percent)} · Attempt {record.attempt_no}"),
                     ft.ProgressBar(value=record.score_percent / 100),
                     muted(record.attempted_on.strftime("%d %b %Y")),
@@ -415,6 +419,7 @@ def build_assessments_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> 
         [
             heading("Assessments"),
             panel(
+                section_title("Assessment history", ft.Icons.ASSIGNMENT_OUTLINED),
                 *picker.controls,
                 search,
                 actions(

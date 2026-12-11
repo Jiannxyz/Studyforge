@@ -18,6 +18,7 @@ from views.ui import (
     panel,
     percent,
     secret_field,
+    section_title,
     show_form,
     text_field,
 )
@@ -280,7 +281,16 @@ def build_administration_view(ctx: ScreenContext, accounts: DesktopAccounts) -> 
             ]
         )
     return ft.Column(
-        [heading("Account administration"), panel(search, actions(*controls), error), body],
+        [
+            heading("Account administration"),
+            panel(
+                section_title("Account directory", ft.Icons.PEOPLE_OUTLINE),
+                search,
+                actions(*controls),
+                error,
+            ),
+            body,
+        ],
         spacing=GAP,
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
@@ -323,7 +333,7 @@ def build_advising_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.
             return
         body.controls = [
             panel(
-                ft.Text("Learning progress", weight=ft.FontWeight.W_600),
+                section_title("Learning progress", ft.Icons.INSIGHTS),
                 ft.Text(f"{summary.course_count} courses · {summary.topic_count} topics"),
                 ft.Text(
                     f"{summary.assessed_topic_count} assessed · "
@@ -387,7 +397,12 @@ def build_advising_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.
     return ft.Column(
         [
             heading("Academic advising"),
-            panel(learner, actions(button("Refresh", lambda: ctx.run(load))), error),
+            panel(
+                section_title("Assigned learners", ft.Icons.GROUP_OUTLINED),
+                learner,
+                actions(button("Refresh", lambda: ctx.run(load), icon=ft.Icons.REFRESH)),
+                error,
+            ),
             body,
         ],
         spacing=GAP,
@@ -502,6 +517,7 @@ def build_audit_view(ctx: ScreenContext, accounts: DesktopAccounts) -> ft.Column
         [
             heading("Audit records"),
             panel(
+                section_title("Filter and verify audit records", ft.Icons.FACT_CHECK_OUTLINED),
                 query,
                 outcome,
                 actions(
