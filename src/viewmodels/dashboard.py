@@ -1,5 +1,6 @@
 """Flet-free state for the academic overview and ranked study recommendations."""
 
+from dataclasses import dataclass
 from threading import Lock
 
 from services.academic_contracts import (
@@ -11,6 +12,15 @@ from services.academic_contracts import (
 from services.application_errors import ApplicationError
 from services.dashboard_port import DashboardService
 from viewmodels.app_state import AcademicChange, AcademicState
+
+
+@dataclass(frozen=True)
+class DashboardRiskRow:
+    """One risk category with its count and percentage of active topics."""
+
+    label: str
+    count: int
+    share_percent: float | None
 
 
 class DashboardViewModel:
@@ -43,6 +53,24 @@ class DashboardViewModel:
         """Return the last confirmed summary, if loaded."""
         dashboard = self.dashboard
         return dashboard.summary if dashboard is not None else None
+
+    @property
+    def risk_summary(self) -> tuple[DashboardRiskRow, ...]:
+        """Partition active topics by recorded risk, with unassessed topics shown separately."""
+        summary = self.summary
+        if summary is None:
+            return ()
+        counts = (
+            ("On Track", summary.on_track_topic_count),
+            ("Moderate Risk", summary.moderate_risk_topic_count),
+            ("High Risk", summary.high_risk_topic_count),
+            ("Unassessed", summary.unassessed_topic_count),
+        )
+        total = summary.topic_count
+        return tuple(
+            DashboardRiskRow(label, count, 100 * count / total if total else None)
+            for label, count in counts
+        )
 
     @property
     def ranked_topics(self) -> tuple[RankedTopic, ...]:

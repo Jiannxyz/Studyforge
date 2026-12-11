@@ -38,7 +38,7 @@ from services.undo_port import UndoService
 from viewmodels.app_state import AcademicChange, AcademicState
 from viewmodels.assessments import AssessmentsViewModel
 from viewmodels.courses import CoursesViewModel
-from viewmodels.dashboard import DashboardViewModel
+from viewmodels.dashboard import DashboardRiskRow, DashboardViewModel
 from viewmodels.planner import PlannerViewModel
 from viewmodels.settings import SettingsViewModel
 from viewmodels.undo import UndoViewModel
@@ -106,7 +106,33 @@ def test_dashboard_empty_states_and_course_with_no_topics(snapshot, course_count
     assert dashboard.dashboard.as_of_date == DAY
     assert dashboard.dashboard.reserved_minutes == 0
     assert dashboard.dashboard.available_minutes == 120
+    assert len(dashboard.risk_summary) == 4
+    assert all(row.count == 0 and row.share_percent is None for row in dashboard.risk_summary)
     assert not dashboard.is_loading
+
+
+def test_risk_distribution_counts_unassessed_topics_and_refreshes():
+    state = AcademicState()
+    topics = (TOPIC, *(replace(TOPIC, topic_id=key) for key in (2, 3, 4)))
+    snapshot = replace(BASE, topics=topics, results=(score(1, 1, 95), score(2, 2, 70)))
+    service = mock_dashboard(snapshot)
+    dashboard = DashboardViewModel(service, academic_state=state)
+    assert dashboard.refresh()
+    assert dashboard.risk_summary == (
+        DashboardRiskRow("On Track", 1, 25),
+        DashboardRiskRow("Moderate Risk", 1, 25),
+        DashboardRiskRow("High Risk", 0, 0),
+        DashboardRiskRow("Unassessed", 2, 50),
+    )
+
+    service.get_dashboard.return_value = dashboard_view(
+        replace(snapshot, results=(*snapshot.results, score(3, 3, 0))), PreferencesView()
+    )
+    state.notify(AcademicChange.ASSESSMENTS_CHANGED)
+    assert dashboard.risk_summary[-2:] == (
+        DashboardRiskRow("High Risk", 1, 25),
+        DashboardRiskRow("Unassessed", 1, 25),
+    )
 
 
 def test_dashboard_uses_existing_ranking_summary_and_reservation_rules():

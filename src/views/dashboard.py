@@ -7,7 +7,7 @@ import flet as ft
 from flet import canvas as cv
 
 from services.academic_contracts import DashboardSummary, RankedTopic
-from viewmodels.dashboard import DashboardViewModel
+from viewmodels.dashboard import DashboardRiskRow, DashboardViewModel
 from views.ui import (
     DISPLAY,
     EDITORIAL,
@@ -184,6 +184,80 @@ def _focus(
     )
 
 
+def _risk_summary(rows: tuple[DashboardRiskRow, ...]) -> ft.Container:
+    """Render the computed distribution in a compact, horizontally scrollable table."""
+    table = ft.DataTable(
+        columns=[
+            ft.DataColumn(ft.Text("Risk level")),
+            ft.DataColumn(ft.Text("Topics"), numeric=True),
+            ft.DataColumn(ft.Text("Share"), numeric=True),
+        ],
+        rows=[
+            ft.DataRow(
+                cells=[
+                    ft.DataCell(ft.Text(row.label)),
+                    ft.DataCell(ft.Text(str(row.count))),
+                    ft.DataCell(
+                        ft.Text("—" if row.share_percent is None else f"{row.share_percent:.1f}%")
+                    ),
+                ]
+            )
+            for row in rows
+        ],
+        column_spacing=12,
+        horizontal_margin=8,
+        heading_row_height=40,
+        data_row_min_height=40,
+    )
+    return panel(
+        section_title("Topic risk summary", ft.Icons.QUERY_STATS),
+        ft.Row([table], scroll=ft.ScrollMode.AUTO),
+        muted("Share of all active topics. Unassessed topics have no recorded score."),
+        col={"xs": 12, "md": 6},
+    )
+
+
+def _model_card(rankings: tuple[RankedTopic, ...]) -> ft.Container:
+    """Explain the trained model and fallback using the current estimate metadata."""
+    model = next(
+        (
+            row.prediction
+            for row in rankings
+            if row.prediction is not None and row.prediction.evaluation is not None
+        ),
+        None,
+    )
+    details = [
+        muted(
+            "A topic needs three recorded scores for a trained estimate. StudyForge uses "
+            "its study rules when history is too short or the model is unavailable."
+        )
+    ]
+    if model is not None and (benchmark := model.evaluation) is not None:
+        details = [
+            muted(
+                f"OULAD benchmark: {benchmark.accuracy:.2%} accuracy · "
+                f"macro F1 {benchmark.macro_f1:.3f} across {benchmark.windows:,} held-out windows."
+            ),
+            muted("The benchmark uses module-level scores. Local topic accuracy is unvalidated."),
+        ]
+    return panel(
+        section_title(
+            f"Learning risk model v{model.model_version}"
+            if model is not None
+            else "Learning risk model",
+            ft.Icons.ANALYTICS_OUTLINED,
+        ),
+        *details,
+        ft.TextButton(
+            "Read the model card",
+            icon=ft.Icons.OPEN_IN_NEW,
+            url="https://github.com/Jiannxyz/Studyforge/blob/main/docs/ml/model-card.md",
+        ),
+        col={"xs": 12, "md": 6},
+    )
+
+
 def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Column:
     """Show current statistics, ranked recommendations, deadlines and model evidence."""
     body = ft.Column(spacing=GAP, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
@@ -200,10 +274,6 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
             ("Courses", summary.course_count),
             ("Topics", summary.topic_count),
             ("Assessed topics", summary.assessed_topic_count),
-            ("Unassessed topics", summary.unassessed_topic_count),
-            ("On Track", summary.on_track_topic_count),
-            ("Moderate Risk", summary.moderate_risk_topic_count),
-            ("High Risk", summary.high_risk_topic_count),
             ("Planned sessions", summary.planned_session_count),
             ("In progress", summary.in_progress_session_count),
             ("Completed sessions", summary.completed_session_count),
@@ -242,32 +312,6 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
             )
             for row in vm.ranked_topics
         ]
-        model = next(
-            (
-                row.prediction
-                for row in vm.ranked_topics
-                if row.prediction and row.prediction.evaluation
-            ),
-            None,
-        )
-        model_notes = []
-        if model is not None and model.evaluation is not None:
-            benchmark = model.evaluation
-            model_notes.append(
-                panel(
-                    section_title(
-                        f"Risk model v{model.model_version}", ft.Icons.ANALYTICS_OUTLINED
-                    ),
-                    muted(
-                        f"OULAD held-out accuracy {benchmark.accuracy:.1%} · "
-                        f"macro F1 {benchmark.macro_f1:.3f} · {benchmark.windows:,} windows."
-                    ),
-                    muted(
-                        "Trained on module-level scores. StudyForge topic predictions remain "
-                        "unvalidated on local learners."
-                    ),
-                )
-            )
         deadlines = [
             ft.Text(
                 f"{row.topic_title} · "
@@ -284,6 +328,11 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
                 next(iter(upcoming), None),
             ),
             cards,
+            ft.ResponsiveRow(
+                [_risk_summary(vm.risk_summary), _model_card(vm.ranked_topics)],
+                spacing=GAP,
+                run_spacing=GAP,
+            ),
             ft.ResponsiveRow(
                 [
                     ft.Column(
@@ -314,7 +363,6 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
                                     for label, value in metrics
                                 ],
                             ),
-                            *model_notes,
                         ],
                         col={"xs": 12, "md": 5},
                         spacing=GAP,
