@@ -122,6 +122,7 @@ def test_request_sends_only_scoped_fields_and_practice_refreshes_state(installat
         )
     )
     assert len(seen) == 1 and vm.result and not vm.result.cached
+    generated_at = vm.result.generated_at
     vm.grade(())
     assert vm.error and vm.score is None
     vm.grade((2,))
@@ -151,6 +152,7 @@ def test_request_sends_only_scoped_fields_and_practice_refreshes_state(installat
     reader = sign_in(database, "ai-student", password)
     cached = reader.workspace.services.ai.last_result(topic.topic_id, AITask.QUIZ)
     assert cached.cached and cached.questions[0].correct_index == 2
+    assert cached.generated_at == generated_at
     _, peer_password = add_account(installation, "ai-other", "Student")
     peer = sign_in(database, "ai-other", peer_password)
     with pytest.raises(AuthorizationDenied):

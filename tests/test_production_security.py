@@ -548,6 +548,25 @@ def test_production_desktop_adviser_and_auditor_routes(installation, administrat
     _click(root, "Sign out")
 
 
+def test_desktop_resize_preserves_active_course_form(installation, administrator, monkeypatch):
+    admin, password = administrator
+    _, student_password = add_account(admin.accounts, password, "sample-resize", {"Student"})
+    page, root, _ = _desktop(installation, monkeypatch)
+    _sign_in_view(root, "sample-resize", student_password)
+    _click(root, "Courses")
+    _field(root, "Course code", "DRAFT-101")
+
+    page.width = 360
+    page.on_resize(None)
+    assert _find(root, ft.Dropdown, "Navigate").value == "courses"
+    assert _find(root, ft.TextField, "Course code").value == "DRAFT-101"
+
+    page.width = 1280
+    page.on_resize(None)
+    assert _find(root, ft.TextField, "Course code").value == "DRAFT-101"
+    _click(root, "Sign out")
+
+
 def test_production_desktop_admin_confidential_profile_and_account_state(
     installation, administrator, monkeypatch
 ):

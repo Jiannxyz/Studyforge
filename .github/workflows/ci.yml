@@ -20,4 +20,37 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m pip check
       - run: python -m ruff check .
-      - run: python -m pytest
+      - run: python -m ruff format --check .
+      - run: python -m pytest --cov-report=xml:coverage.xml --junitxml=pytest.xml
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: quality-reports-python-${{ matrix.python-version }}
+          path: |
+            coverage.xml
+            pytest.xml
+
+  security:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install bandit==1.9.4 pip-audit==2.10.1
+      - name: Scan production Python
+        run: python -m bandit -r src -q -f json -o bandit.json
+      - name: Audit application and test dependencies
+        if: ${{ !cancelled() }}
+        run: python -m pip_audit --disable-pip --no-deps -r requirements.txt -f json -o pip-audit-app.json
+      - name: Audit isolated ML training dependencies
+        if: ${{ !cancelled() }}
+        run: python -m pip_audit --disable-pip --no-deps -r scripts/requirements-ml.txt -f json -o pip-audit-ml.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: security-scan-reports
+          path: |
+            bandit.json
+            pip-audit-app.json
+            pip-audit-ml.json
