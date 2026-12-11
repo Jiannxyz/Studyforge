@@ -1,10 +1,13 @@
-"""Concrete desktop accounts, initial administrator setup, and protected administration."""
+"""Concrete desktop accounts, first-run setup, registration, and protected administration."""
 
 import hmac
 import re
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from threading import RLock
+from time import time
 
 from data.account_repository import AccountRepository, StoredAccount
 from data.audit_repository import AuditRepository
@@ -22,10 +25,14 @@ from services.account_port import (
     AccountView,
     AuditEventView,
     DesktopAccounts,
+    RegistrationRateLimitedError,
+    RegistrationUnavailableError,
+    StudentRegistration,
     WorkspaceServices,
 )
 from services.ai_learning import ProductionAIStudy
 from services.application_errors import (
+    ApplicationError,
     ConflictError,
     NotFoundError,
     PersistenceError,
@@ -34,6 +41,10 @@ from services.application_errors import (
 from services.production_academic import AcademicServices
 
 _USERNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{2,63}")
+_REGISTRATION_LIMIT = 5
+_REGISTRATION_WINDOW = 60
+_REGISTRATION_ACTION = "account.register_student"
+_REGISTRATION_UNAVAILABLE = "Student registration is unavailable. Contact your administrator."
 
 
 class ProductionAccounts:
@@ -118,6 +129,112 @@ class ProductionAccounts:
                 raise PersistenceError(
                     "StudyForge could not create the first administrator."
                 ) from error
+
+    def student_registration_available(self) -> bool:
+        """Read the installation policy for account screens."""
+        if not self._initialized:
+            return False
+        try:
+            with sqlite_transaction(self._database) as connection:
+                return AccountRepository(connection).student_registration_enabled()
+        except sqlite3.Error:
+            raise PersistenceError("StudyForge could not read the registration setting.") from None
+
+    def set_student_registration(self, enabled: bool, *, confirmation: str) -> None:
+        """Require fresh credentials and the existing account administration permission."""
+        access = self._access()
+        access.reauthenticate(confirmation)
+
+        def update(connection: sqlite3.Connection, actor: int) -> None:
+            if not isinstance(enabled, bool):
+                raise ValidationError("Choose whether to allow Student registration.")
+            AccountRepository(connection).set_student_registration(enabled)
+
+        action = "account.registration.policy"
+        if isinstance(enabled, bool):
+            action += ".enable" if enabled else ".disable"
+        access.run("account:manage", update, write=True, action=action)
+
+    def register_student(self, request: StudentRegistration) -> None:
+        """Provision a Student account and audit the outcome without issuing a session."""
+        with self._lock:
+            if not self._initialized:
+                raise RegistrationUnavailableError(_REGISTRATION_UNAVAILABLE)
+            valid_request = type(request) is StudentRegistration
+            action = _REGISTRATION_ACTION if valid_request else f"{_REGISTRATION_ACTION}.invalid"
+            try:
+                with self._registration_write() as connection:
+                    repo = self._require_student_registration(connection)
+                    if not repo.consume_student_registration_attempt(
+                        int(time()), _REGISTRATION_LIMIT, _REGISTRATION_WINDOW
+                    ):
+                        raise RegistrationRateLimitedError(
+                            "Too many registration attempts. Wait a minute and try again."
+                        )
+                if not valid_request:
+                    raise ValidationError("Enter only a username, display name and password.")
+                values = self._prepare_account(
+                    request.username, request.display_name, request.password
+                )
+                with self._registration_write() as connection:
+                    repo = self._require_student_registration(connection)
+                    try:
+                        user_id = repo.create(*values)
+                    except sqlite3.IntegrityError as error:
+                        if (
+                            getattr(error, "sqlite_errorcode", None)
+                            != sqlite3.SQLITE_CONSTRAINT_UNIQUE
+                        ):
+                            raise
+                        raise ConflictError(
+                            "Choose a different username or contact your administrator."
+                        ) from None
+                    AuthorizationRepository(connection).assign_roles(
+                        user_id, frozenset({"Student"})
+                    )
+                    self._audit.append(
+                        connection,
+                        action=action,
+                        outcome="success",
+                        actor_id=None,
+                        resource_type="account",
+                        resource_id=user_id,
+                    )
+            except ApplicationError as error:
+                denied = not valid_request or isinstance(
+                    error, (RegistrationUnavailableError, RegistrationRateLimitedError)
+                )
+                with self._registration_write() as connection:
+                    self._audit.append(
+                        connection,
+                        action=action,
+                        outcome="denied" if denied else "failure",
+                        actor_id=None,
+                    )
+                raise
+
+    def _require_student_registration(self, connection: sqlite3.Connection) -> AccountRepository:
+        repo = AccountRepository(connection)
+        if not repo.student_registration_enabled():
+            raise RegistrationUnavailableError(_REGISTRATION_UNAVAILABLE)
+        if self._token is not None:
+            try:
+                self._auth.account_in_transaction(connection, self._token)
+            except SessionUnavailableError:
+                self._token = None
+            else:
+                raise RegistrationUnavailableError("Sign out before creating a Student account.")
+        return repo
+
+    @contextmanager
+    def _registration_write(self) -> Iterator[sqlite3.Connection]:
+        try:
+            with sqlite_transaction(self._database) as connection:
+                AuthorizationRepository(connection).reserve_write()
+                self._checkpoint.verify(connection, required=True)
+                yield connection
+        except sqlite3.Error:
+            raise PersistenceError("StudyForge could not complete Student registration.") from None
 
     def sign_in(self, *, username: str, password: str) -> None:
         """Verify credentials and retain the opaque session inside the desktop account service."""

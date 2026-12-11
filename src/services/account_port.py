@@ -1,6 +1,6 @@
 """Application-facing interfaces for the production desktop account service."""
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
@@ -21,6 +21,23 @@ class AccountEntry(StrEnum):
 
     FIRST_RUN_SETUP = "first_run_setup"
     SIGN_IN = "sign_in"
+
+
+class RegistrationUnavailableError(ApplicationError):
+    """Student registration is unavailable for the current installation or screen."""
+
+
+class RegistrationRateLimitedError(ApplicationError):
+    """The installation has reached its current registration attempt limit."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StudentRegistration:
+    """Credentials for a Student account created through the signed-out flow."""
+
+    username: str
+    display_name: str = field(repr=False)
+    password: str = field(repr=False)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -78,6 +95,18 @@ class DesktopAccounts(Protocol):
         self, *, username: str, display_name: str, password: str
     ) -> None:
         """Complete first-run setup or raise a user-safe application error."""
+        ...
+
+    def student_registration_available(self) -> bool:
+        """Report whether the installation currently allows Student registration."""
+        ...
+
+    def register_student(self, request: StudentRegistration) -> None:
+        """Create an active Student account without starting a session."""
+        ...
+
+    def set_student_registration(self, enabled: bool, *, confirmation: str) -> None:
+        """Change installation policy after confirming the administrator's password."""
         ...
 
     def sign_in(self, *, username: str, password: str) -> None:

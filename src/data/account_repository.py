@@ -44,6 +44,41 @@ class AccountRepository:
             "INSERT OR IGNORE INTO security_state (name, value) VALUES (?, ?)", (name, value)
         )
 
+    def student_registration_enabled(self) -> bool:
+        """Read the public registration policy after checking the first-run marker."""
+        return (
+            self.state("first_administrator_created") == "1"
+            and self.state("student_registration_enabled") == "1"
+        )
+
+    def set_student_registration(self, enabled: bool) -> None:
+        """Persist the installation's Student registration setting."""
+        self._connection.execute(
+            """
+            INSERT INTO security_state (name, value) VALUES ('student_registration_enabled', ?)
+            ON CONFLICT (name) DO UPDATE SET value = excluded.value
+            """,
+            ("1" if enabled else "0",),
+        )
+
+    def consume_student_registration_attempt(self, now: int, limit: int, window: int) -> bool:
+        """Reserve an attempt while the caller holds the installation's write transaction."""
+        row = self._connection.execute(
+            "SELECT attempts, reset_at FROM student_registration_attempts WHERE id = 1"
+        ).fetchone()
+        attempts, reset_at = row if row and row[1] > now else (0, now + window)
+        if attempts >= limit:
+            return False
+        self._connection.execute(
+            """
+            INSERT INTO student_registration_attempts (id, attempts, reset_at) VALUES (1, ?, ?)
+            ON CONFLICT (id) DO UPDATE
+            SET attempts = excluded.attempts, reset_at = excluded.reset_at
+            """,
+            (attempts + 1, reset_at),
+        )
+        return True
+
     def has_accounts(self) -> bool:
         """Check whether any active or inactive accounts exist."""
         return self._connection.execute("SELECT id FROM users LIMIT 1").fetchone() is not None
