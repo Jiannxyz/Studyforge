@@ -18,3 +18,4 @@ AUTH-04,Review submitted plans within the adviser assignment,docs/architecture/p
 REC-01,Back up and restore a verified local installation,docs/release/release-candidate.md,src/security/recovery.py
 APP-03,Seed a fresh fictional demo installation through production services,docs/architecture/production-frontend-handoff.md,scripts/seed_demo.py
 OPS-01,Record bounded and sanitized operational failure diagnostics,docs/architecture/ai-integration.md,src/app_logging.py
+UI-07,Display the CCCS 106 R7 risk distribution in a Flet DataTable,docs/testing/requirements-closure.md,src/views/dashboard.py

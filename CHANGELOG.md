@@ -17,17 +17,21 @@ The first planned release is 1.0.0.
 - Administrator-controlled Student self-registration, a public About view, and password-confirmed policy changes.
 - Source-run fictional demo seeding for all four roles, including an adviser assignment and reviewable plan.
 - CS 3110 layer and traceability checks with project-specific engineering reference data.
+- Dashboard DataTable for the computed risk distribution of active topics, including unassessed topics.
 
 ### Changed
 
 - Apply the HTML-derived Flet design to entry and workspace screens.
 - Document the combined setup, integration options, local data, release workflow, and project license.
+- Use a persistent desktop sidebar and compact navigation on narrow windows.
+- Surface trained-model and fallback details, assessment retakes, and account recovery guidance.
 
 ### Fixed
 
 - Clear the recent undo notice when the corresponding action has been restored or is no longer available.
 - Limit Gemini prompts to fields relevant to the selected task and handle malformed provider responses.
 - Record sanitized network, provider and SQLite failures in the bounded local operational log.
+- Keep all four AI learning tasks reachable on narrow windows with a task selector.
 
 ### Security
 
