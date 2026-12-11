@@ -147,7 +147,7 @@ def _theme(colors: ft.ColorScheme, *, focus: str) -> ft.Theme:
             border_radius=ft.BorderRadius.all(8),
         ),
         data_table_theme=ft.DataTableTheme(
-            heading_row_color=ft.Colors.SURFACE_CONTAINER,
+            heading_row_color=colors.surface_container_high,
             heading_text_style=ft.TextStyle(
                 color=ink, font_family=DISPLAY, weight=ft.FontWeight.W_700
             ),
