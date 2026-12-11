@@ -10,7 +10,19 @@ import flet as ft
 
 from services.academic_contracts import PreferencesView
 from services.application_errors import ApplicationError
-from views.ui import COMPACT_WIDTH, GAP, PADDING, ScreenContext, actions, button, dropdown, heading
+from views.ui import (
+    COMPACT_WIDTH,
+    EMBER,
+    GAP,
+    NAVY,
+    PADDING,
+    ScreenContext,
+    brand,
+    button,
+    button_style,
+    dropdown,
+    section_title,
+)
 from workspace import AcademicWorkspace
 
 
@@ -62,22 +74,50 @@ class WorkspaceShell:
             visible=False,
             on_click=lambda _: self.run(lambda: self.go("undo")),
         )
-        self._wide_menu = ft.Column(spacing=4, expand=True, scroll=ft.ScrollMode.AUTO)
-        self._sidebar = ft.Container(
-            content=ft.Column(
-                [heading("Workspace"), self._wide_menu],
-                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-            ),
-            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            padding=PADDING,
-            width=204,
-        )
+        self._wide_menu = ft.Row(spacing=2, scroll=ft.ScrollMode.AUTO)
         self._compact_menu = dropdown("Navigate", ())
         self._compact_menu.on_select = self._select
-        self._sign_out_control = button(
-            "Sign out",
-            self.close_session,
-            icon=ft.Icons.LOGOUT,
+        self._username = username
+        self._drawer_header = ft.Container(
+            ft.Column(
+                [
+                    section_title("Workspace"),
+                    ft.Text(username, selectable=True),
+                    ft.TextButton("Sign out", icon=ft.Icons.LOGOUT, on_click=self._drawer_sign_out),
+                ],
+                spacing=8,
+            ),
+            padding=PADDING,
+        )
+        self._drawer = ft.NavigationDrawer(
+            on_change=self._drawer_select,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            indicator_color=ft.Colors.SECONDARY_CONTAINER,
+        )
+        self.page.end_drawer = self._drawer
+        self._desktop_navigation = ft.Column(
+            [
+                self._header(compact=False),
+                ft.Container(
+                    self._wide_menu,
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+                    border=ft.Border(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+                    padding=ft.Padding.symmetric(horizontal=PADDING),
+                ),
+            ],
+            spacing=0,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+        self._compact_navigation = ft.Column(
+            [
+                self._header(compact=True),
+                ft.Container(
+                    self._compact_menu,
+                    padding=ft.Padding.symmetric(horizontal=PADDING, vertical=10),
+                ),
+            ],
+            spacing=0,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
         self._viewport = ft.Column(
             expand=True,
@@ -85,32 +125,19 @@ class WorkspaceShell:
             scroll=ft.ScrollMode.AUTO,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
-        self.control = ft.Row(
+        self.control = ft.Column(
             [
-                self._sidebar,
+                self._desktop_navigation,
+                self._compact_navigation,
                 ft.Container(
-                    ft.Column(
-                        [
-                            actions(
-                                ft.Text(username, selectable=True),
-                                self._sign_out_control,
-                                self._undo,
-                            ),
-                            self._compact_menu,
-                            self._notice,
-                            self._busy,
-                            self._viewport,
-                        ],
-                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-                        spacing=GAP,
-                    ),
-                    padding=PADDING,
-                    expand=True,
+                    ft.Column([self._notice, self._busy, self._undo], spacing=4),
+                    padding=ft.Padding.symmetric(horizontal=PADDING),
                 ),
+                self._viewport,
             ],
             expand=True,
             spacing=0,
-            vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
         self._unsubscribe = (
             workspace.state.subscribe(lambda _: self._refresh_view()),
@@ -120,6 +147,72 @@ class WorkspaceShell:
         self._preferences_changed(workspace.settings.confirmed_preferences)
         self.resize()
         self.go(self._available()[0].key)
+
+    def _header(self, *, compact: bool) -> ft.Container:
+        return ft.Container(
+            ft.Row(
+                [
+                    ft.Container(
+                        ft.Row(
+                            [
+                                brand("crest", light_ink=True, size=31),
+                                brand("wordmark", light_ink=True, size=12),
+                            ],
+                            spacing=7,
+                            tight=True,
+                        ),
+                        padding=ft.Padding.symmetric(horizontal=9, vertical=6),
+                        bgcolor=NAVY,
+                        border_radius=10,
+                    ),
+                    ft.Container(expand=True),
+                    *(
+                        [
+                            ft.Container(
+                                ft.Text(
+                                    self._username,
+                                    max_lines=1,
+                                    overflow=ft.TextOverflow.ELLIPSIS,
+                                ),
+                                padding=ft.Padding.symmetric(horizontal=14, vertical=7),
+                                bgcolor=ft.Colors.SURFACE_CONTAINER,
+                                border_radius=30,
+                                width=154,
+                                tooltip=self._username,
+                            ),
+                            button("Sign out", self.close_session, icon=ft.Icons.LOGOUT),
+                        ]
+                        if not compact
+                        else []
+                    ),
+                    ft.IconButton(
+                        ft.Icons.MENU_ROUNDED,
+                        tooltip="Open workspace navigation",
+                        on_click=self._open_menu,
+                    ),
+                ],
+                spacing=6,
+            ),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            border=ft.Border(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+            padding=ft.Padding.symmetric(horizontal=PADDING, vertical=10),
+        )
+
+    async def _open_menu(self, _: ft.ControlEvent) -> None:
+        if not self._closed:
+            await self.page.show_end_drawer()
+
+    async def _drawer_select(self, event: ft.ControlEvent) -> None:
+        routes = self._available()
+        index = event.control.selected_index
+        if self._closed or not 0 <= index < len(routes):
+            return
+        await self.page.close_end_drawer()
+        self.run(lambda: self.go(routes[index].key))
+
+    async def _drawer_sign_out(self, _: ft.ControlEvent) -> None:
+        await self.page.close_end_drawer()
+        self.close_session()
 
     def permits(self, permission: str) -> bool:
         """Indicate whether the account should see an action."""
@@ -152,29 +245,45 @@ class WorkspaceShell:
         self._active = destination
         self._redraw = None
         self._notice.visible = False
-        self._viewport.controls = [destination.build(self)]
+        self._viewport.controls = [ft.Container(destination.build(self), padding=PADDING)]
         self._render_navigation()
         self._refresh_undo_notice()
 
     def _render_navigation(self) -> None:
         available = self._available()
+        self._drawer.selected_index = available.index(self._active) if self._active else 0
+        self._drawer.controls = [
+            self._drawer_header,
+            *[
+                ft.NavigationDrawerDestination(label=route.label, icon=route.icon)
+                for route in available
+            ],
+        ]
         self._compact_menu.options = [
             ft.DropdownOption(route.key, route.label) for route in available
         ]
         self._compact_menu.value = self._active.key if self._active else None
+        wide_routes = sorted(available, key=lambda route: route.key != "ai")
         self._wide_menu.controls = [
-            ft.TextButton(
-                route.label,
-                icon=route.icon,
-                tooltip=route.label,
-                style=ft.ButtonStyle(
-                    alignment=ft.Alignment.CENTER_LEFT,
-                    bgcolor=ft.Colors.SECONDARY_CONTAINER if route is self._active else None,
-                    color=ft.Colors.ON_SECONDARY_CONTAINER if route is self._active else None,
+            ft.Container(
+                ft.TextButton(
+                    route.label,
+                    icon=route.icon,
+                    tooltip=route.label,
+                    style=button_style(
+                        color=ft.Colors.ON_SURFACE
+                        if route is self._active
+                        else ft.Colors.ON_SURFACE_VARIANT,
+                    ),
+                    on_click=lambda _, key=route.key: self.run(lambda: self.go(key)),
                 ),
-                on_click=lambda _, key=route.key: self.run(lambda: self.go(key)),
+                border=ft.Border(
+                    bottom=ft.BorderSide(
+                        3, EMBER if route is self._active else ft.Colors.TRANSPARENT
+                    )
+                ),
             )
-            for route in available
+            for route in wide_routes
         ]
 
     def _select(self, _: ft.ControlEvent) -> None:
@@ -186,8 +295,8 @@ class WorkspaceShell:
         """Switch navigation layout without rebuilding the active screen."""
         width = self.page.width
         narrow = isinstance(width, (int, float)) and width < COMPACT_WIDTH
-        self._sidebar.visible = not narrow
-        self._compact_menu.visible = narrow
+        self._desktop_navigation.visible = not narrow
+        self._compact_navigation.visible = narrow
         self._compact_menu.width = max(0, width - 2 * PADDING) if narrow else None
 
     def watch(self, render: Callable[[], None]) -> None:
@@ -272,7 +381,7 @@ class WorkspaceShell:
 
     def close_session(self) -> None:
         """Process an explicit sign-out without overlapping a mutation."""
-        if self._command_lock.acquire(blocking=False):
+        if not self._closed and self._command_lock.acquire(blocking=False):
             try:
                 self._sign_out()
             finally:
@@ -292,6 +401,7 @@ class WorkspaceShell:
         self._viewport.controls.clear()
         self._wide_menu.controls.clear()
         self._compact_menu.options = []
+        self.page.end_drawer = None
         for unsubscribe in self._unsubscribe:
             unsubscribe()
         self._close_dialogs()

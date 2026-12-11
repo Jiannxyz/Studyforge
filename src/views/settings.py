@@ -14,6 +14,7 @@ from views.ui import (
     heading,
     muted,
     panel,
+    section_title,
     show_form,
     text_field,
     whole_number,
@@ -65,6 +66,7 @@ def build_settings_view(ctx: ScreenContext, vm: SettingsViewModel) -> ft.Column:
         [
             heading("Settings"),
             panel(
+                section_title("Study preferences", ft.Icons.TUNE),
                 budget,
                 appearance,
                 muted("Set a budget from 0 to 1,440 minutes. Save to apply your changes."),
@@ -98,9 +100,7 @@ def build_undo_view(ctx: ScreenContext, vm: UndoViewModel) -> ft.Column:
             feedback(vm.undo_error),
             *[
                 panel(
-                    ft.Text(
-                        f"{item.action_label} · {item.record_label}", weight=ft.FontWeight.W_600
-                    ),
+                    section_title(f"{item.action_label} · {item.record_label}"),
                     muted(item.performed_at.astimezone().strftime("%d %b %Y, %H:%M")),
                     *(
                         [
@@ -130,7 +130,12 @@ def build_undo_view(ctx: ScreenContext, vm: UndoViewModel) -> ft.Column:
     refresh()
     ctx.watch(render)
     return ft.Column(
-        [heading("Undo"), actions(button("Refresh", lambda: ctx.run(refresh))), body],
+        [
+            heading("Undo"),
+            muted("Review reversible changes and restore a previous state."),
+            actions(button("Refresh", lambda: ctx.run(refresh), icon=ft.Icons.REFRESH)),
+            body,
+        ],
         spacing=GAP,
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )

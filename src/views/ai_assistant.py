@@ -6,16 +6,22 @@ from services.ai_port import AIRequest, AITask
 from services.application_errors import ValidationError
 from viewmodels.ai_assistant import AIAssistantViewModel
 from views.ui import (
+    DISPLAY,
+    EMBER,
     GAP,
     ScreenContext,
     actions,
     button,
+    button_style,
     dropdown,
     feedback,
     heading,
+    mastery_meter,
     muted,
     panel,
-    prediction_detail,
+    prediction_evidence,
+    risk_badge,
+    section_title,
     text_field,
     whole_number,
 )
@@ -32,7 +38,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
         ((str(key), f"{row.title} · {course}") for key, (course, row) in vm.topics.items()),
         value=str(selected) if selected is not None else None,
     )
-    risk = muted("")
+    learning_context = ft.Column(spacing=8)
     material = text_field(label="Learning notes or context", multiline=True, max_length=6000)
     question = text_field(label="Your question", max_length=1000)
     answer = text_field(label="Your response", multiline=True, max_length=2000)
@@ -53,7 +59,15 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
     shown_result = None
     tabs = ft.Tabs(
         length=len(task_values),
-        content=ft.TabBar([ft.Tab(label=task.value) for task in task_values]),
+        content=ft.TabBar(
+            [ft.Tab(label=task.value) for task in task_values],
+            indicator_color=EMBER,
+            indicator_thickness=3,
+            label_color=ft.Colors.ON_SURFACE,
+            unselected_label_color=ft.Colors.ON_SURFACE_VARIANT,
+            label_text_style=ft.TextStyle(font_family=DISPLAY, weight=ft.FontWeight.W_700),
+            divider_color=ft.Colors.OUTLINE_VARIANT,
+        ),
     )
 
     def render() -> None:
@@ -62,13 +76,15 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
             return
         task = vm.task
         result = vm.result
-        risk.value = ""
+        learning_context.controls = []
         if vm.topic_id in vm.topics:
             _, record = vm.topics[vm.topic_id]
-            risk.value = record.risk_level.value
+            learning_context.controls.extend(
+                [actions(risk_badge(record.risk_level)), mastery_meter(record.mastery_percent)]
+            )
             if record.prediction is not None:
-                risk.value += f" · {prediction_detail(record.prediction)}"
-        risk.visible = bool(risk.value)
+                learning_context.controls.append(prediction_evidence(record.prediction))
+        learning_context.visible = bool(learning_context.controls)
         material.visible = task in (AITask.QUIZ, AITask.EXPLAIN, AITask.SUMMARIZE)
         question.visible = task == AITask.EXPLAIN
         practice.visible = answer.visible = task == AITask.FEEDBACK
@@ -100,7 +116,9 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
                         )
                     )
                     answer_groups.append(choices)
-                    questions.controls.append(panel(ft.Text(f"{number}. {item.question}"), choices))
+                    questions.controls.append(
+                        panel(section_title(f"{number}. {item.question}"), choices)
+                    )
         status.visible = result is not None
         summary.controls = []
         if result is None:
@@ -111,7 +129,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
         for title, entries in result.sections:
             summary.controls.append(
                 panel(
-                    ft.Text(title, weight=ft.FontWeight.W_600),
+                    section_title(title),
                     *(ft.Text(entry, selectable=True) for entry in entries),
                 )
             )
@@ -122,7 +140,12 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
                 group.disabled = True
             summary.controls.extend(
                 [
-                    heading(f"Practice score {vm.score:.2f}%"),
+                    panel(
+                        section_title(
+                            f"Practice score {vm.score:.2f}%", ft.Icons.FACT_CHECK_OUTLINED
+                        ),
+                        ft.ProgressBar(value=vm.score / 100),
+                    ),
                     *[
                         panel(
                             ft.Text(item.question, weight=ft.FontWeight.W_600),
@@ -211,7 +234,14 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
         if not vm.closed:
             ctx.page.update()
 
-    generate_button = ft.Button("Generate", on_click=generate)
+    generate_button = ft.Button(
+        "Generate",
+        icon=ft.Icons.AUTO_AWESOME,
+        on_click=generate,
+        bgcolor=ft.Colors.PRIMARY,
+        color=ft.Colors.ON_PRIMARY,
+        style=button_style(),
+    )
     saved_button = button("Open saved response", lambda: ctx.run(load_saved))
     topic.on_select = lambda _: ctx.run(change)
     tabs.on_change = lambda _: ctx.run(change)
@@ -221,13 +251,25 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
         [
             heading("AI Study Assistant"),
             muted(
+                "Practice retrieval, explain a topic, summarize material, or get answer feedback."
+            ),
+            panel(
+                section_title("Target study topic", ft.Icons.SEARCH),
+                topic,
+                learning_context,
+                *(
+                    [muted("Add a study topic before using the assistant.")]
+                    if not vm.topics
+                    else []
+                ),
+            ),
+            muted(
                 "Gemini receives the selected topic title and your input when you give permission. "
                 "Use fictional or non-sensitive material and verify generated answers. "
                 "Practice scores are self-study results."
             ),
             panel(
-                topic,
-                risk,
+                section_title("AI learning tasks", ft.Icons.AUTO_AWESOME_OUTLINED),
                 tabs,
                 material,
                 question,

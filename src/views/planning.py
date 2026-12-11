@@ -23,11 +23,15 @@ from views.ui import (
     dropdown,
     feedback,
     heading,
+    mastery_meter,
     muted,
     panel,
     parse_optional_date,
-    prediction_detail,
+    prediction_evidence,
     required_date,
+    risk_badge,
+    risk_panel,
+    section_title,
     show_form,
     text_field,
     whole_number,
@@ -54,16 +58,16 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
     submitted: list[PlanSubmissionView] = []
     submission_error: str | None = None
 
-    def recommendation(row: RankedTopic) -> ft.Column:
+    def recommendation(row: RankedTopic) -> ft.Container:
         details = [
-            ft.Text(f"{row.rank}. {row.topic_title}", weight=ft.FontWeight.W_600),
-            muted(
-                f"{row.course_name} · {row.risk_level.value} · {row.priority_percent:.1f}% priority"
-            ),
-            muted(row.explanation),
+            section_title(f"{row.rank}. {row.topic_title}"),
+            actions(risk_badge(row.risk_level)),
+            muted(f"{row.course_name} · {row.priority_percent:.1f}% priority"),
+            mastery_meter(row.mastery_percent),
+            ft.Text(row.explanation),
         ]
         if row.prediction is not None:
-            details.append(muted(prediction_detail(row.prediction)))
+            details.append(prediction_evidence(row.prediction))
         if (
             workspace.ai is not None
             and ctx.permits("topic:read")
@@ -79,7 +83,7 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
                     )
                 )
             )
-        return ft.Column(details, spacing=4)
+        return risk_panel(row.risk_level, *details)
 
     def load_submissions() -> None:
         nonlocal submission_error
@@ -138,7 +142,7 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
         if data is not None:
             controls.append(
                 panel(
-                    ft.Text(f"Preview for {data.plan_date:%d %b %Y}", weight=ft.FontWeight.W_600),
+                    section_title(f"Preview for {data.plan_date:%d %b %Y}", ft.Icons.ASSIGNMENT),
                     muted(
                         f"{data.budget_minutes} min budget · {data.reserved_minutes} reserved · "
                         f"{data.available_minutes} available"
@@ -149,10 +153,13 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
                     ),
                     *(
                         [
-                            ft.ListTile(
-                                title=ft.Text(row.topic_title),
-                                subtitle=muted(row.explanation),
-                                leading=ft.Text(f"{row.allocated_minutes} min"),
+                            panel(
+                                section_title(row.topic_title),
+                                muted(
+                                    f"{row.allocated_minutes} min · "
+                                    f"{row.priority_percent:.1f}% priority"
+                                ),
+                                ft.Text(row.explanation),
                             )
                             for row in data.allocations
                         ]
@@ -162,20 +169,20 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
             )
         save_button.disabled = not vm.can_save
         submit_button.visible = editable and vm.last_saved_preview_ref is not None
-        controls.append(
-            panel(
-                ft.Text("Priorities", theme_style=ft.TextThemeStyle.TITLE_MEDIUM),
+        controls.extend(
+            [
+                section_title("Adaptive priority queue", ft.Icons.LOW_PRIORITY),
                 *(
                     [recommendation(row) for row in vm.ranked_topics]
-                    or [muted("Add a topic to see adaptive recommendations.")]
+                    or [panel(muted("Add a topic to see adaptive recommendations."))]
                 ),
-            )
+            ]
         )
         controls.append(feedback(submission_error))
         if submitted:
             controls.append(
                 panel(
-                    ft.Text("Submitted plans", theme_style=ft.TextThemeStyle.TITLE_MEDIUM),
+                    section_title("Submitted plans", ft.Icons.SEND_OUTLINED),
                     *[
                         ft.Text(
                             f"#{row.submission_id} · {row.plan_date:%d %b %Y} · "
@@ -202,6 +209,7 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
         [
             heading("Study planner"),
             panel(
+                section_title("Daily study plan", ft.Icons.CALENDAR_MONTH_OUTLINED),
                 day_row,
                 saved_budget,
                 budget,
@@ -422,7 +430,16 @@ def build_sessions_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.
     if editable:
         controls.append(button("Schedule session", lambda: ctx.run(schedule), primary=True))
     return ft.Column(
-        [heading("Study sessions"), panel(day_row, status, actions(*controls)), body],
+        [
+            heading("Study sessions"),
+            panel(
+                section_title("Session schedule", ft.Icons.SCHEDULE_OUTLINED),
+                day_row,
+                status,
+                actions(*controls),
+            ),
+            body,
+        ],
         spacing=GAP,
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )

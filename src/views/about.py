@@ -3,7 +3,7 @@
 import flet as ft
 
 from app_info import APP_NAME, VERSION
-from views.ui import GAP, heading, muted, panel
+from views.ui import GAP, NAVY, brand, heading, muted, panel, section_title
 
 TEAM = ("Jian Alvarez", "Christian Enzo Sta. Cruz", "Arvin Opiana", "Victoria Casey Alano")
 
@@ -14,13 +14,24 @@ def build_about_view() -> ft.Column:
         [
             heading("About"),
             panel(
-                ft.Text(APP_NAME, theme_style=ft.TextThemeStyle.TITLE_LARGE),
+                ft.Container(
+                    ft.Row(
+                        [
+                            brand("crest", light_ink=True, size=42),
+                            brand("wordmark", light_ink=True, size=16),
+                        ],
+                    ),
+                    bgcolor=NAVY,
+                    border_radius=12,
+                    padding=12,
+                    tooltip=APP_NAME,
+                ),
                 muted(f"Version {VERSION}"),
                 ft.Text(
                     "A higher-education study planner for managing courses, recording progress, "
                     "and building explainable study plans from assessment results and deadlines."
                 ),
-                ft.Text("Project team", theme_style=ft.TextThemeStyle.TITLE_MEDIUM),
+                section_title("Project team", ft.Icons.GROUP_OUTLINED),
                 ft.Text("\n".join(TEAM)),
                 muted("CCCS 106 • CS 3110 • CS 319"),
             ),

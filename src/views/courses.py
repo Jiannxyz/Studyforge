@@ -7,7 +7,19 @@ import flet as ft
 
 from services.academic_contracts import CourseView
 from viewmodels.courses import CoursesViewModel
-from views.ui import ScreenContext, actions, button, confirm_delete, show_form, text_field
+from views.ui import (
+    GAP,
+    ScreenContext,
+    actions,
+    button,
+    confirm_delete,
+    heading,
+    muted,
+    panel,
+    section_title,
+    show_form,
+    text_field,
+)
 
 
 def _course_card(course: CourseView, commands: ft.Row | None = None) -> ft.Container:
@@ -19,19 +31,14 @@ def _course_card(course: CourseView, commands: ft.Row | None = None) -> ft.Conta
         details.append(ft.Text(course.description, color=ft.Colors.ON_SURFACE_VARIANT))
     if commands is not None:
         details.append(commands)
-    return ft.Container(
-        content=ft.Column(details, spacing=4),
-        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-        border_radius=12,
-        padding=16,
-    )
+    return panel(*details)
 
 
 def build_courses_view(
     viewmodel: CoursesViewModel, *, ctx: ScreenContext | None = None
 ) -> ft.Column:
     """Build a responsive Courses screen using the supplied ViewModel."""
-    search = text_field(label="Search by code or name", expand=True)
+    search = text_field(label="Search by code or name", prefix_icon=ft.Icons.SEARCH, expand=True)
     search_button = ft.Button("Search")
     course_code = text_field(label="Course code", max_length=20)
     course_name = text_field(label="Course name", max_length=100)
@@ -183,39 +190,39 @@ def build_courses_view(
     save_button.on_click = add_course
     view = ft.Column(
         [
-            ft.Text("Courses", theme_style=ft.TextThemeStyle.HEADLINE_MEDIUM),
+            heading("Courses"),
             progress,
+            muted("Manage your courses and open their study topics."),
             ft.ResponsiveRow(
                 controls=[
                     ft.Column(
                         [ft.Row([search, search_button]), list_feedback, results],
                         col={"xs": 12, "md": 7},
-                        spacing=12,
+                        spacing=GAP,
+                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                     ),
-                    ft.Container(
-                        content=ft.Column(
-                            [
-                                ft.Text("Add a course", theme_style=ft.TextThemeStyle.TITLE_LARGE),
+                    *(
+                        [
+                            panel(
+                                section_title("Add a course", ft.Icons.ADD),
                                 course_code,
                                 course_name,
                                 description,
                                 save_button,
                                 save_feedback,
-                            ],
-                            spacing=12,
-                        ),
-                        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-                        visible=editable,
-                        border_radius=12,
-                        padding=16,
-                        col={"xs": 12, "md": 5},
+                                col={"xs": 12, "md": 5},
+                            )
+                        ]
+                        if editable
+                        else []
                     ),
                 ],
                 spacing=16,
                 run_spacing=20,
             ),
         ],
-        spacing=16,
+        spacing=GAP,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         expand=ctx is None,
         scroll=ft.ScrollMode.AUTO if ctx is None else None,
     )
