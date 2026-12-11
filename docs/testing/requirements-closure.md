@@ -2,11 +2,27 @@
 
 This register tracks the combined CCCS 106 and CS 319 requirements and the separate CS 3110 evidence. It is an engineering index. The tested baseline was `main` at `0ebfe13`. The closure branch adds logging, demo seeding, docstrings, project documentation, and the local checkers. A passing software check identifies observed behavior. Classroom acceptance, instructor decisions, and official IAS evidence remain separate.
 
+## Final work and temporary ownership
+
+Jian reports an extended submission deadline of December 12, 2026 at 11:59 PM Philippine time. Jian temporarily owns frontend, ordinary QA, DevOps, packaging, and release preparation alongside backend work. The owner columns below record the original workstreams. Use this checklist for current responsibility.
+
+| Remaining work | Current owner | Status or prerequisite |
+| --- | --- | --- |
+| Review compliance changes | Jian prepares the PR. An available teammate reviews it. | Use `feat/final-compliance` as the review branch. Merge requires genuine teammate review. |
+| R7 Dashboard summary and R3 responsive acceptance | Jian | Continue on `feat/final-ui-qa`. Render computed data in a Flet `DataTable` or supported chart, then verify 360 and 1280 px. |
+| QA, CI and Windows tooling | Jian | Review existing QA tests, workflow and `scripts/package-windows.ps1` on the manuscript branch before adapting them. Reconcile both versions of `docs/evidence/coverage.txt`, `docs/evidence/pytest.txt`, `docs/testing/requirements.csv`, and `docs/testing/test_cases.csv` using the current candidate and approved requirements. |
+| Current Windows package and release preparation | Jian | Build from the reviewed candidate, verify on a separate Windows machine without Python, reproduce checksums, refresh screenshots and review the scan reports. The earlier QA evidence applies to its recorded baseline. |
+| CS 3110 manuscript and diagrams | Team. Jian coordinates integration. | Review the manuscript draft and evidence on `docs/cs3110-manuscript`. Reconcile with the approved SRS and final build. |
+| IAS verification, documents and recordings | Human team | Complete genuine gate, peer, authorship and submission evidence under the classroom rules. |
+| Classroom confirmation and release | Jian and team | Confirm roster and declarations. After review and acceptance, prepare both tags on the same commit, the required source ZIP, unlisted recordings and classroom submissions. |
+
+Preserve the separate QA and manuscript work while the compliance PR is reviewed. [Existing QA and manuscript branch](https://github.com/Jiannxyz/Studyforge/tree/docs/cs3110-manuscript)
+
 ## Closure branch verification
 
 - [Pytest](../evidence/pytest.txt) records 348 passing tests on Python 3.14. A separate Python 3.12 run also passed 348 tests. Production source has 81.62% combined statement-and-branch coverage on 3.14. ViewModel and service branch coverage is 81.17%. The [course coverage report](../evidence/coverage.txt) includes the files in those two layers.
 - The [layer result](../evidence/check_layers.txt) covers 67 files with zero violations. The [traceability result](../evidence/trace_check.txt) validates 19 engineering requirements and 27 links to pytest cases with zero problems.
-- Ruff, formatting, `pip check`, and Git whitespace checks passed. Local pip-audit found no known vulnerabilities in the application and training pins. The local Bandit run reported one low-severity flag for the password guidance text in the form. Victoria still owns the reviewed submission reports.
+- Ruff, formatting, `pip check`, and Git whitespace checks passed. Local pip-audit found no known vulnerabilities in the application and training pins. The local Bandit run reported one low-severity flag for the password guidance text in the form. Reviewed submission reports remain pending.
 
 ## CCCS 106
 
