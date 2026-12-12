@@ -1,5 +1,6 @@
 """Exercise concrete production account and academic services against disposable SQLite."""
 
+import asyncio
 import base64
 import os
 import secrets
@@ -7,6 +8,7 @@ import subprocess
 import sys
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import flet as ft
@@ -376,7 +378,14 @@ def _find(root, kind, label):
 
 
 def _click(root, label):
-    action = _find(root, (ft.Button, ft.TextButton), label)
+    if label == "Sign out":
+        action = next(
+            node
+            for node in _walk(root)
+            if isinstance(node, ft.IconButton) and node.tooltip == label
+        )
+    else:
+        action = _find(root, (ft.Button, ft.TextButton), label)
     assert action.visible and not action.disabled
     action.on_click(None)
 
@@ -402,7 +411,16 @@ def _card(root, label):
 
 def _risk_rows(root):
     table = next(node for node in _walk(root) if isinstance(node, ft.DataTable))
-    return [tuple(cell.content.value for cell in row.cells) for row in table.rows]
+    return [_texts(row) for row in table.rows]
+
+
+def _drawer_go(page, label):
+    drawer = page.drawer
+    choices = [
+        node.label for node in drawer.controls if isinstance(node, ft.NavigationDrawerDestination)
+    ]
+    drawer.selected_index = choices.index(label)
+    asyncio.run(drawer.on_change(SimpleNamespace(control=drawer)))
 
 
 def _desktop(installation, monkeypatch):
@@ -465,10 +483,15 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     assert "Settings" in _texts(root)
     page.width = 360
     page.on_resize(None)
-    assert not sidebar.visible and _find(root, ft.Dropdown, "Navigate").visible
+    assert not sidebar.visible and isinstance(page.drawer, ft.NavigationDrawer)
     compact_profile = next(node for node in _walk(root) if node.key == "account-profile-compact")
-    assert [item.content for item in compact_profile.items] == ["Settings", "About", "Sign out"]
-    _select(root, "Navigate", "courses", notify=True)
+    assert [item.content for item in compact_profile.items] == [
+        "Settings",
+        "About",
+        "Toggle theme",
+        "Sign out",
+    ]
+    _drawer_go(page, "Courses")
     _field(root, "Course code", "GUI-101")
     _field(root, "Course name", "Fictional study course")
     page.width = 1280
@@ -486,49 +509,48 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     _field(dialogs[-1], "Topic title", "Fictional practice")
     _select(dialogs[-1], "Difficulty", "4")
     _click(dialogs[-1], "Save")
-    _select(root, "Navigate", "dashboard", notify=True)
-    assert ("Unassessed", "1", "100.0%") in _risk_rows(root)
-    _select(root, "Navigate", "topics", notify=True)
+    _drawer_go(page, "Dashboard")
+    assert _risk_rows(root) == [{"Fictional practice", "Unassessed", "Rule Fallback"}]
+    _drawer_go(page, "Topics")
     _click(_card(root, "Fictional practice"), "Assessments")
     _click(root, "Record assessment")
     _field(dialogs[-1], "Assessment name", "Fictional quiz")
     _field(dialogs[-1], "Score (%)", "0")
     _click(dialogs[-1], "Save")
     assert "0.0% · Attempt 1" in _texts(root)
-    _select(root, "Navigate", "dashboard", notify=True)
+    _drawer_go(page, "Dashboard")
     assert "0.0%" in _texts(root)
-    assert _risk_rows(root) == [
-        ("On Track", "0", "0.0%"),
-        ("Moderate Risk", "0", "0.0%"),
-        ("High Risk", "1", "100.0%"),
-        ("Unassessed", "0", "0.0%"),
-    ]
-    filters = {node.label.value: node for node in _walk(root) if isinstance(node, ft.Chip)}
-    filters["Unassessed"].on_select(None)
+    assert _risk_rows(root) == [{"Fictional practice", "0.0%", "High Risk", "Rule Fallback"}]
+    filters = next(node for node in _walk(root) if node.key == "risk-filter")
+    next(item for item in filters.items if item.content == "Unassessed").on_click(None)
     assert "No recommendations match this filter." in _texts(root)
-    filters = {node.label.value: node for node in _walk(root) if isinstance(node, ft.Chip)}
-    filters["High Risk"].on_select(None)
-    assert "1. Fictional practice" in _texts(root)
-    _select(root, "Navigate", "planner", notify=True)
+    assert _risk_rows(root) == []
+    filters = next(node for node in _walk(root) if node.key == "risk-filter")
+    next(item for item in filters.items if item.content == "High Risk").on_click(None)
+    assert "#1" in _texts(root)
+    _click(root, "Explain topic")
+    assert _find(root, ft.Dropdown, "Learning task").value == "Explain topic"
+    assert _find(root, ft.TextField, "Your question").visible
+    _drawer_go(page, "Study planner")
     _field(root, "Minute budget override (optional)", "30")
     _click(root, "Generate preview")
     assert "30 min allocated · 0 min unallocated" in _texts(root)
     _click(root, "Save plan")
-    _select(root, "Navigate", "sessions", notify=True)
+    _drawer_go(page, "Study sessions")
     _click(root, "Start")
     _click(dialogs[-1], "Start")
     _click(root, "Complete")
     _field(dialogs[-1], "Actual study minutes", "24")
     _click(dialogs[-1], "Complete")
     assert "30 min planned · 24 min actual" in _texts(root)
-    _select(root, "Navigate", "dashboard", notify=True)
+    _drawer_go(page, "Dashboard")
     assert "24 min" in _texts(root)
-    _select(root, "Navigate", "settings", notify=True)
+    _drawer_go(page, "Settings")
     _field(root, "Daily study budget (minutes)", "75")
     _select(root, "Appearance", "dark")
     _click(root, "Save preferences")
     assert page.theme_mode is ft.ThemeMode.DARK
-    _select(root, "Navigate", "assessments", notify=True)
+    _drawer_go(page, "Assessments")
     _click(_card(root, "Fictional quiz"), "Delete")
     _click(dialogs[-1], "Delete")
     assert "Fictional quiz" not in _texts(root)

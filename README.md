@@ -91,14 +91,14 @@ The R7 Dashboard table shows the risk distribution and percentage of all active 
 
 | Width | Light theme | Dark theme |
 | --- | --- | --- |
-| 360 px | [Dashboard table](docs/screenshots/modern-dashboard-360-light.png) | [Dashboard table](docs/screenshots/modern-dashboard-360-dark.png) |
-| 1280 px | [Dashboard and study priorities](docs/screenshots/modern-dashboard-1280-light.png) | [Dashboard and study priorities](docs/screenshots/modern-dashboard-1280-dark.png) |
+| 360 px | [Dashboard table](docs/screenshots/stitch-dashboard-360-light.png) | [Dashboard table](docs/screenshots/stitch-dashboard-360-dark.png) |
+| 1280 px | [Dashboard and study priorities](docs/screenshots/stitch-dashboard-1280-light.png) | [Dashboard and study priorities](docs/screenshots/stitch-dashboard-1280-dark.png) |
 
-The account avatar opens shortcuts to Settings and About. The risk chips filter the priority queue, and the DataTable continues to show totals for all active topics. [Open profile menu](docs/screenshots/modern-profile-1280-dark.png)
+The shell uses the exported Stitch tokens and shield asset. The Dashboard's native Flet DataTable shows current topic mastery, risk, and prediction source. The distribution bar remains an overview of all active topics while risk filters narrow the table and study priorities.
 
-The desktop layout puts plan allocations beside the plan settings and assistant responses beside task inputs. [Planner preview](docs/screenshots/premium-planner-1280-dark.png) · [AI Study Assistant](docs/screenshots/premium-ai-1280-light.png)
+The existing Planner and AI Assistant arrange outputs beside inputs at desktop widths. [Earlier Planner preview](docs/screenshots/premium-planner-1280-dark.png) · [Earlier AI Study Assistant preview](docs/screenshots/premium-ai-1280-light.png)
 
-Earlier Flet browser interface for comparison. [360 px, dark theme](docs/screenshots/premium-dashboard-360-dark.png) · [1280 px, light theme](docs/screenshots/premium-dashboard-1280-light.png)
+Earlier Flet browser interface for comparison. [360 px, dark theme](docs/screenshots/modern-dashboard-360-dark.png) · [1280 px, light theme](docs/screenshots/modern-dashboard-1280-light.png)
 
 Native Windows evidence for the earlier candidate remains available. [360 px, light theme](docs/screenshots/dashboard-360-light.png) · [1280 px, dark theme](docs/screenshots/dashboard-1280-dark.png)
 

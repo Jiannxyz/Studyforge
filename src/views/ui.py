@@ -7,16 +7,18 @@ from typing import Any, Protocol
 import flet as ft
 
 from ml.contracts import LearningRisk, RiskPrediction
+from services.ai_port import AITask
 from services.application_errors import ApplicationError
 
 GAP = 16
 PADDING = 20
 RADIUS = 18
 COMPACT_WIDTH = 760
-BRAND_SURFACE = "#10342A"
+BRAND_SURFACE = "#132B42"
 QUICK_MOTION_MS = 180
-DISPLAY = "Montserrat"
+DISPLAY = "Inter"
 BODY = "Inter"
+MONO = "Spline Sans Mono"
 EDITORIAL = "Merriweather"
 INK = "#FFFFFF"
 RISK_COLORS = {
@@ -32,12 +34,24 @@ class ScreenContext(Protocol):
     page: ft.Page
     course_id: int | None
     topic_id: int | None
+    ai_task: AITask | None
 
     def permits(self, permission: str) -> bool:
         """Report whether the current permission snapshot includes the requested action."""
         ...
 
-    def go(self, route: str, *, course_id: int | None = None, topic_id: int | None = None) -> None:
+    def can_open(self, route: str) -> bool:
+        """Indicate whether an action should link to an available destination."""
+        ...
+
+    def go(
+        self,
+        route: str,
+        *,
+        course_id: int | None = None,
+        topic_id: int | None = None,
+        ai_task: AITask | None = None,
+    ) -> None:
         """Navigate to a workspace route with optional course and topic selections."""
         ...
 
@@ -53,64 +67,77 @@ class ScreenContext(Protocol):
         """Show brief feedback in the active workspace."""
         ...
 
+    def set_toolbar(
+        self, detail: str, *commands: ft.Control, compact: ft.Control | None = None
+    ) -> None:
+        """Set supporting text and actions for the active desktop toolbar."""
+        ...
+
+
+def is_dark(page: ft.Page) -> bool:
+    """Resolve the current theme choice against the platform brightness."""
+    return page.theme_mode == ft.ThemeMode.DARK or (
+        page.theme_mode == ft.ThemeMode.SYSTEM and page.platform_brightness == ft.Brightness.DARK
+    )
+
 
 def apply_theme(page: ft.Page, choice: str = "system") -> None:
     """Apply the selected theme using a shared semantic color palette."""
     page.theme_mode = ft.ThemeMode(choice)
     page.fonts = {
-        DISPLAY: "fonts/montserrat.ttf",
+        MONO: "fonts/spline-sans-mono.ttf",
         BODY: "fonts/inter.ttf",
         EDITORIAL: "fonts/merriweather.ttf",
     }
     page.theme = _theme(
         ft.ColorScheme(
-            primary="#086548",
-            on_primary=INK,
-            primary_container="#D7F4E5",
-            on_primary_container="#10382A",
-            secondary="#17655B",
-            on_secondary=INK,
-            secondary_container="#DCEFE8",
-            on_secondary_container="#16493C",
-            surface="#EFF4F1",
-            surface_container_low=INK,
-            surface_container_lowest="#F8FBF9",
-            surface_container="#E9F1EC",
-            surface_container_high="#DFEBE4",
-            surface_container_highest="#D3E2DA",
-            on_surface="#142821",
-            on_surface_variant="#465C52",
-            outline="#70877B",
-            outline_variant="#CBDBD2",
-            error="#A7313D",
-            on_error=INK,
+            primary="#006194",
+            on_primary="#FFFFFF",
+            primary_container="#DCEEFF",
+            on_primary_container="#003351",
+            secondary="#43617C",
+            on_secondary="#FFFFFF",
+            secondary_container="#C1E0FF",
+            on_secondary_container="#11334B",
+            surface="#F7F9FF",
+            surface_container_low="#F1F4FA",
+            surface_container_lowest="#FFFFFF",
+            surface_container="#EBEEF4",
+            surface_container_high="#E5E8EE",
+            surface_container_highest="#DFE3E8",
+            on_surface="#181C20",
+            on_surface_variant="#3F4850",
+            outline="#707881",
+            outline_variant="#D0D7E2",
+            error="#BA1A1A",
+            on_error="#FFFFFF",
         ),
-        focus="#086548",
+        focus="#006194",
     )
     page.dark_theme = _theme(
         ft.ColorScheme(
-            primary="#83E6B7",
-            on_primary="#0B3021",
-            primary_container="#1E4838",
-            on_primary_container="#DAF8E9",
-            secondary="#8BDAC9",
-            on_secondary="#14372F",
-            secondary_container="#23463A",
-            on_secondary_container="#D3F2E4",
-            surface="#111C19",
-            surface_container_low="#182723",
-            surface_container_lowest="#14201C",
-            surface_container="#1D3029",
-            surface_container_high="#263D34",
-            surface_container_highest="#344D42",
-            on_surface="#E8F5EE",
-            on_surface_variant="#BACFC4",
-            outline="#91AA9F",
-            outline_variant="#3D594E",
-            error="#FFB4BA",
-            on_error="#5F101B",
+            primary="#54B3F8",
+            on_primary="#00263E",
+            primary_container="#132B42",
+            on_primary_container="#BAE0FF",
+            secondary="#ABCAE9",
+            on_secondary="#11334B",
+            secondary_container="#213A52",
+            on_secondary_container="#CCE5FF",
+            surface="#0F1318",
+            surface_container_low="#151A22",
+            surface_container_lowest="#0B0E13",
+            surface_container="#1A202A",
+            surface_container_high="#222A36",
+            surface_container_highest="#2B3442",
+            on_surface="#E2E8F0",
+            on_surface_variant="#94A3B8",
+            outline="#64748B",
+            outline_variant="#252E3D",
+            error="#F87171",
+            on_error="#450A0A",
         ),
-        focus="#83E6B7",
+        focus="#54B3F8",
     )
     page.bgcolor = ft.Colors.SURFACE
 
@@ -125,16 +152,16 @@ def _theme(colors: ft.ColorScheme, *, focus: str) -> ft.Theme:
         focus_color=focus,
         text_theme=ft.TextTheme(
             headline_small=ft.TextStyle(
-                color=ink, font_family=DISPLAY, size=28, weight=ft.FontWeight.W_700
+                color=ink, font_family=DISPLAY, size=20, weight=ft.FontWeight.W_600
             ),
             title_medium=ft.TextStyle(
-                color=ink, font_family=DISPLAY, size=16, weight=ft.FontWeight.W_700
+                color=ink, font_family=DISPLAY, size=14, weight=ft.FontWeight.W_600
             ),
             title_large=ft.TextStyle(
-                color=ink, font_family=DISPLAY, size=20, weight=ft.FontWeight.W_800
+                color=ink, font_family=DISPLAY, size=16, weight=ft.FontWeight.W_600
             ),
             body_small=ft.TextStyle(color=ink, size=12),
-            body_medium=ft.TextStyle(color=ink, size=14),
+            body_medium=ft.TextStyle(color=ink, size=13),
             body_large=ft.TextStyle(color=ink, size=16),
         ),
         filled_button_theme=ft.FilledButtonTheme(style=button_style()),
@@ -149,7 +176,7 @@ def _theme(colors: ft.ColorScheme, *, focus: str) -> ft.Theme:
             border_radius=ft.BorderRadius.all(8),
         ),
         data_table_theme=ft.DataTableTheme(
-            heading_row_color=colors.surface_container_high,
+            heading_row_color=colors.surface_container,
             heading_text_style=ft.TextStyle(
                 color=ink, font_family=DISPLAY, weight=ft.FontWeight.W_700
             ),

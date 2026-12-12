@@ -29,7 +29,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
     """Open one account's assistant using its existing live workspace."""
     vm.load_topics()
     selected = ctx.topic_id if ctx.topic_id in vm.topics else next(iter(vm.topics), None)
-    vm.select(selected, AITask.QUIZ)
+    initial_task = ctx.ai_task or AITask.QUIZ
     topic = dropdown(
         "Topic",
         ((str(key), f"{row.title} · {course}") for key, (course, row) in vm.topics.items()),
@@ -61,7 +61,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
     answer_groups: list[ft.RadioGroup] = []
     shown_result = None
     task_picker = dropdown(
-        "Learning task", ((task.value, task.value) for task in AITask), value=AITask.QUIZ.value
+        "Learning task", ((task.value, task.value) for task in AITask), value=initial_task.value
     )
 
     def render() -> None:
@@ -243,7 +243,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
     topic.on_select = lambda _: ctx.run(change)
     task_picker.on_select = lambda _: ctx.run(change)
     vm.watch(render)
-    render()
+    change()
     return ft.Column(
         [
             page_header(
