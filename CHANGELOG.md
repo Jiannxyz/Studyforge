@@ -26,7 +26,6 @@ The first planned release is 1.0.0.
 - Use a persistent desktop sidebar and compact navigation on narrow windows.
 - Refine the desktop palette and sign-in layout. Place Planner previews and AI responses beside their inputs at wider widths.
 - Use a green light and dark palette, an account avatar menu, grouped workspace navigation and a filterable Dashboard priority queue.
-- Translate the approved Stitch shell and Dashboard to Flet, with desktop and mobile layouts, a computed topic risk table, and direct shortcuts into the Planner and AI Assistant.
 - Surface trained-model and fallback details, assessment retakes, and account recovery guidance.
 
 ### Fixed
