@@ -11,10 +11,10 @@ from services.application_errors import ApplicationError
 
 GAP = 16
 PADDING = 20
-RADIUS = 12
+RADIUS = 18
 COMPACT_WIDTH = 760
-NAVY = "#040038"
-EMBER = "#FF6B00"
+BRAND_SURFACE = "#10342A"
+QUICK_MOTION_MS = 180
 DISPLAY = "Montserrat"
 BODY = "Inter"
 EDITORIAL = "Merriweather"
@@ -64,49 +64,53 @@ def apply_theme(page: ft.Page, choice: str = "system") -> None:
     }
     page.theme = _theme(
         ft.ColorScheme(
-            primary=NAVY,
+            primary="#086548",
             on_primary=INK,
-            secondary="#A84200",
+            primary_container="#D7F4E5",
+            on_primary_container="#10382A",
+            secondary="#17655B",
             on_secondary=INK,
-            secondary_container="#FFE2CC",
-            on_secondary_container="#662600",
-            surface="#F3F4F6",
+            secondary_container="#DCEFE8",
+            on_secondary_container="#16493C",
+            surface="#EFF4F1",
             surface_container_low=INK,
-            surface_container_lowest="#FAFAFC",
-            surface_container="#F1F2F5",
-            surface_container_high="#E6E8EF",
-            surface_container_highest="#D9DDE7",
-            on_surface="#1A1D33",
-            on_surface_variant="#51576C",
-            outline="#777D90",
-            outline_variant="#D6DAE4",
-            error="#A12C37",
+            surface_container_lowest="#F8FBF9",
+            surface_container="#E9F1EC",
+            surface_container_high="#DFEBE4",
+            surface_container_highest="#D3E2DA",
+            on_surface="#142821",
+            on_surface_variant="#465C52",
+            outline="#70877B",
+            outline_variant="#CBDBD2",
+            error="#A7313D",
             on_error=INK,
         ),
-        focus="#B64800",
+        focus="#086548",
     )
     page.dark_theme = _theme(
         ft.ColorScheme(
-            primary="#CBC9FF",
-            on_primary=NAVY,
-            secondary="#FFAB73",
-            on_secondary="#341200",
-            secondary_container="#51290F",
-            on_secondary_container="#FFDCC5",
-            surface="#14151C",
-            surface_container_low="#1B1D26",
-            surface_container_lowest="#181922",
-            surface_container="#22242F",
-            surface_container_high="#292C38",
-            surface_container_highest="#353847",
-            on_surface="#F0F1F7",
-            on_surface_variant="#BCBFD0",
-            outline="#888EA3",
-            outline_variant="#3B3F50",
+            primary="#83E6B7",
+            on_primary="#0B3021",
+            primary_container="#1E4838",
+            on_primary_container="#DAF8E9",
+            secondary="#8BDAC9",
+            on_secondary="#14372F",
+            secondary_container="#23463A",
+            on_secondary_container="#D3F2E4",
+            surface="#111C19",
+            surface_container_low="#182723",
+            surface_container_lowest="#14201C",
+            surface_container="#1D3029",
+            surface_container_high="#263D34",
+            surface_container_highest="#344D42",
+            on_surface="#E8F5EE",
+            on_surface_variant="#BACFC4",
+            outline="#91AA9F",
+            outline_variant="#3D594E",
             error="#FFB4BA",
             on_error="#5F101B",
         ),
-        focus="#FFAB73",
+        focus="#83E6B7",
     )
     page.bgcolor = ft.Colors.SURFACE
 
@@ -114,14 +118,14 @@ def apply_theme(page: ft.Page, choice: str = "system") -> None:
 def _theme(colors: ft.ColorScheme, *, focus: str) -> ft.Theme:
     ink = colors.on_surface
     return ft.Theme(
-        color_scheme_seed=NAVY,
+        color_scheme_seed=BRAND_SURFACE,
         color_scheme=colors,
         font_family=BODY,
         use_material3=True,
         focus_color=focus,
         text_theme=ft.TextTheme(
             headline_small=ft.TextStyle(
-                color=ink, font_family=DISPLAY, size=26, weight=ft.FontWeight.W_700
+                color=ink, font_family=DISPLAY, size=28, weight=ft.FontWeight.W_700
             ),
             title_medium=ft.TextStyle(
                 color=ink, font_family=DISPLAY, size=16, weight=ft.FontWeight.W_700
@@ -139,7 +143,7 @@ def _theme(colors: ft.ColorScheme, *, focus: str) -> ft.Theme:
             style=button_style(bgcolor=ft.Colors.PRIMARY, color=ft.Colors.ON_PRIMARY)
         ),
         progress_indicator_theme=ft.ProgressIndicatorTheme(
-            color=EMBER,
+            color=ft.Colors.PRIMARY,
             linear_track_color=ft.Colors.SURFACE_CONTAINER_HIGHEST,
             linear_min_height=7,
             border_radius=ft.BorderRadius.all(8),
@@ -161,8 +165,9 @@ def _theme(colors: ft.ColorScheme, *, focus: str) -> ft.Theme:
 def button_style(**options: Any) -> ft.ButtonStyle:
     """Use the reference's rounded shape and a visible native keyboard focus ring."""
     return ft.ButtonStyle(
-        shape=ft.RoundedRectangleBorder(radius=8),
+        shape=ft.RoundedRectangleBorder(radius=12),
         padding=ft.Padding.symmetric(horizontal=16, vertical=14),
+        animation_duration=QUICK_MOTION_MS,
         text_style=ft.TextStyle(font_family=DISPLAY, weight=ft.FontWeight.W_700, size=13),
         side={ft.ControlState.FOCUSED: ft.BorderSide(2, ft.Colors.SECONDARY)},
         **options,
@@ -259,13 +264,15 @@ def feedback(message: str | None = None) -> ft.Text:
     return ft.Text(message or "", color=ft.Colors.ERROR, visible=bool(message), selectable=True)
 
 
-def panel(*controls: ft.Control, col: int | dict | None = None) -> ft.Container:
+def panel(
+    *controls: ft.Control, col: int | dict | None = None, highlight: bool = False
+) -> ft.Container:
     """Place related controls on a restrained surface."""
     return ft.Container(
         content=ft.Column(
             list(controls), spacing=GAP, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
         ),
-        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        bgcolor=ft.Colors.PRIMARY_CONTAINER if highlight else ft.Colors.SURFACE_CONTAINER_LOW,
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
         border_radius=RADIUS,
         padding=PADDING,

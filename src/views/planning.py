@@ -160,7 +160,8 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
                     ),
                     ft.Text(
                         f"{data.allocated_minutes} min allocated · "
-                        f"{data.unallocated_minutes} min unallocated"
+                        f"{data.unallocated_minutes} min unallocated",
+                        theme_style=ft.TextThemeStyle.TITLE_MEDIUM,
                     ),
                     *(
                         [
@@ -176,6 +177,7 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
                         ]
                         or [muted("No study time can be allocated for this plan.")]
                     ),
+                    highlight=True,
                 )
             )
         save_button.disabled = not vm.can_save

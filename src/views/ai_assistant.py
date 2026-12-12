@@ -283,6 +283,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
                                 section_title("Response", ft.Icons.AUTO_AWESOME_OUTLINED),
                                 response_hint,
                                 status,
+                                highlight=True,
                             ),
                             questions,
                             summary,

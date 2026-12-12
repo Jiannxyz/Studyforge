@@ -10,8 +10,8 @@ from services.account_port import RegistrationUnavailableError, StudentRegistrat
 from services.application_errors import ApplicationError
 from views.about import build_about_view
 from views.ui import (
+    BRAND_SURFACE,
     GAP,
-    NAVY,
     RADIUS,
     brand,
     button,
@@ -342,7 +342,7 @@ def _entry_layout(content: ft.Control) -> ft.Container:
             spacing=12,
             alignment=ft.MainAxisAlignment.CENTER,
         ),
-        bgcolor=NAVY,
+        bgcolor=BRAND_SURFACE,
         border_radius=RADIUS,
         padding=16,
     )
