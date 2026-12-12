@@ -91,8 +91,12 @@ The R7 Dashboard table shows the risk distribution and percentage of all active 
 
 | Width | Light theme | Dark theme |
 | --- | --- | --- |
-| 360 px | [Dashboard table](docs/screenshots/r7-dashboard-360-light.png) | [Dashboard table](docs/screenshots/r7-dashboard-360-dark.png) |
-| 1280 px | [Dashboard table](docs/screenshots/r7-dashboard-1280-light.png) | [Dashboard table](docs/screenshots/r7-dashboard-1280-dark.png) |
+| 360 px | [Dashboard table](docs/screenshots/premium-dashboard-360-light.png) | [Dashboard table](docs/screenshots/premium-dashboard-360-dark.png) |
+| 1280 px | [Dashboard table](docs/screenshots/premium-dashboard-1280-light.png) | [Dashboard table](docs/screenshots/premium-dashboard-1280-dark.png) |
+
+The desktop layout puts plan allocations beside the plan settings and assistant responses beside task inputs. [Planner preview](docs/screenshots/premium-planner-1280-dark.png) · [AI Study Assistant](docs/screenshots/premium-ai-1280-light.png)
+
+Earlier Flet browser interface for comparison. [360 px, dark theme](docs/screenshots/r7-dashboard-360-dark.png) · [1280 px, light theme](docs/screenshots/r7-dashboard-1280-light.png)
 
 Native Windows evidence for the earlier candidate remains available. [360 px, light theme](docs/screenshots/dashboard-360-light.png) · [1280 px, dark theme](docs/screenshots/dashboard-1280-dark.png)
 
