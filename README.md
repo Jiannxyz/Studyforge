@@ -87,9 +87,14 @@ The supplied student has past scores for model inference, a completed session, s
 
 ## Dashboard screenshots
 
-These earlier Windows candidate captures use fictional records. The current redesign uses compact navigation at narrow widths. Refresh the screenshots from the final candidate.
+The R7 Dashboard table shows the risk distribution and percentage of all active topics from stored assessment history. The Flet browser previews use fictional records and show compact navigation at 360 px and a persistent sidebar at 1280 px.
 
-[360 px, light theme](docs/screenshots/dashboard-360-light.png) · [1280 px, dark theme](docs/screenshots/dashboard-1280-dark.png)
+| Width | Light theme | Dark theme |
+| --- | --- | --- |
+| 360 px | [Dashboard table](docs/screenshots/r7-dashboard-360-light.png) | [Dashboard table](docs/screenshots/r7-dashboard-360-dark.png) |
+| 1280 px | [Dashboard table](docs/screenshots/r7-dashboard-1280-light.png) | [Dashboard table](docs/screenshots/r7-dashboard-1280-dark.png) |
+
+Native Windows evidence for the earlier candidate remains available. [360 px, light theme](docs/screenshots/dashboard-360-light.png) · [1280 px, dark theme](docs/screenshots/dashboard-1280-dark.png)
 
 ## Local production data
 

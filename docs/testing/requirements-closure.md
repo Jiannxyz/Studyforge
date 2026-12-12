@@ -9,7 +9,7 @@ Jian reports an extended submission deadline of December 12, 2026 at 11:59 PM Ph
 | Remaining work | Current owner | Status or prerequisite |
 | --- | --- | --- |
 | Review compliance changes | Jian prepares the PR. An available teammate reviews it. | Use `feat/final-compliance` as the review branch. Merge requires genuine teammate review. |
-| R7 Dashboard summary and R3 responsive acceptance | Jian | Continue on `feat/final-ui-qa`. Render computed data in a Flet `DataTable` or supported chart, then verify 360 and 1280 px. |
+| Final Dashboard summary and responsive acceptance | Jian | The R7 DataTable and Flet browser previews are ready for review on `feat/final-ui-qa`. Repeat at 360 and 1280 px from the reviewed Windows build. |
 | QA, CI and Windows tooling | Jian | Review existing QA tests, workflow and `scripts/package-windows.ps1` on the manuscript branch before adapting them. Reconcile both versions of `docs/evidence/coverage.txt`, `docs/evidence/pytest.txt`, `docs/testing/requirements.csv`, and `docs/testing/test_cases.csv` using the current candidate and approved requirements. |
 | Current Windows package and release preparation | Jian | Build from the reviewed candidate, verify on a separate Windows machine without Python, reproduce checksums, refresh screenshots and review the scan reports. The earlier QA evidence applies to its recorded baseline. |
 | CS 3110 manuscript and diagrams | Team. Jian coordinates integration. | Review the manuscript draft and evidence on `docs/cs3110-manuscript`. Reconcile with the approved SRS and final build. |
@@ -24,17 +24,24 @@ Preserve the separate QA and manuscript work while the compliance PR is reviewed
 - The [layer result](../evidence/check_layers.txt) covers 67 files with zero violations. The [traceability result](../evidence/trace_check.txt) validates 19 engineering requirements and 27 links to pytest cases with zero problems.
 - Ruff, formatting, `pip check`, and Git whitespace checks passed. Local pip-audit found no known vulnerabilities in the application and training pins. The local Bandit run reported one low-severity flag for the password guidance text in the form. Reviewed submission reports remain pending.
 
+## Final UI branch verification
+
+- The production-backed Flet browser preview rendered 17 screens at 360 and 1280 px in both themes with a disposable fictional database. The [Dashboard captures](../../README.md#dashboard-screenshots) show the computed table and responsive navigation.
+- The Dashboard regression covers the empty denominator, unassessed topics and refresh after a score of zero. The production workflow covers the rendered table, form state during resize, persistent preferences and undo after restart. The AI screen regression covers task selection, in-flight rendering and quiz output.
+- Pytest passed all 349 tests on Python 3.12.10 and 3.14.7. The Python 3.14 run recorded 81.77% combined production coverage and 81.25% ViewModel and service branch coverage.
+- Ruff lint and formatting, `pip check` and the layer checker passed. Traceability covered 20 requirements and 29 test links, including both R7 regressions. The final native and clean-machine Windows walkthroughs are pending.
+
 ## CCCS 106
 
 | ID | Implementation location | Verification and existing evidence | Remaining work | Owner | Status |
 | --- | --- | --- | --- | --- | --- |
 | R1 | `pyproject.toml`, `src/main.py` | Version pins, Python 3.12 and 3.14 CI on baseline, Flet production entry wrapper | Run checks on reviewed release commit | Jian, Victoria | Implemented |
 | R2 | `src/main.py`, `src/views/` | Production workspace tests exercise navigation. About shows version and team. | Record final packaged walkthrough | Christian, Victoria | Implemented |
-| R3 | `src/views/accounts.py`, `src/views/shell.py` | Onboarding rendered at 360 and 1280 px in both themes in Flet browser preview. Candidate reports describe earlier native builds. | Full final Windows package checks at both widths, refresh README captures | Christian, Victoria | Partial evidence |
+| R3 | `src/views/accounts.py`, `src/views/shell.py` | Production routes rendered at 360 and 1280 px in both themes in Flet browser preview. The shell switches from sidebar to compact navigation while retaining mounted form state. [Browser screenshots](../../README.md#dashboard-screenshots) | Repeat both widths in the final Windows package | Christian, Victoria | Browser verified |
 | R4 | `tools/check_layers.py`, [layer ADR](../architecture/adr/0001-combined-layer-dependencies.md) | AST checker covers layer imports and HTTP client placement | Review ADR with the team | Jian | Verified locally |
 | R5 | `src/data/db.py`, `src/data/schema.sql`, `src/data/repositories.py` | Test SQLite foreign keys, CRUD/search, and persistent course and academic records | Repeat persistence from package on clean machine | Jian, Victoria | Verified locally |
 | R6 | `src/viewmodels/app_state.py`, `src/services/llm_client.py` | README declares State as primary and API as additional. ST and API rows identify verification. | Show State workflow in recorded demo | Jian, Christian | Implemented |
-| R7 | `src/views/dashboard.py` | Computed metrics and a Flet Canvas mastery gauge exist | Use a `DataTable` or a chart from `flet-charts==0.86.5` | Christian | App change required |
+| R7 | `src/views/dashboard.py`, `src/viewmodels/dashboard.py` | A Flet `DataTable` shows On Track, Moderate Risk, High Risk and Unassessed counts and shares from active topics. A recorded zero counts as an assessment. [Browser screenshots](../../README.md#dashboard-screenshots) | Show the live table from the final Windows package | Christian | Verified locally |
 | R8 | `src/app_logging.py`, `src/services/llm_client.py`, `src/services/ai_learning.py`, `src/data/sqlite_connection.py` | Logging regression tests check safe messages, categories and rotation. Existing view and service tests exercise validation. | Observe a handled failure and its safe log entry in the final package | Jian, Victoria | Verified locally |
 | R9 | `src/security/authentication.py`, `src/security/keys.py`, `.gitignore` | Password, session and key safeguards have automated coverage. Git path and credential-pattern checks are clear. | Review the final source ZIP, binary, screenshots and recordings | Jian, Victoria | Partial evidence |
 | R10 | `tests/`, `docs/evidence/` | Headless pytest and coverage results. New cases cover logging, seeding and checker behavior. | Victoria reviews CI on the final commit | Victoria | Verified locally |
@@ -50,7 +57,7 @@ Preserve the separate QA and manuscript work while the compliance PR is reviewed
 | ST2 | `src/services/academic_workflow.py`, `src/viewmodels/planner.py` | Four session states and tested invalid transitions | Show the workflow in demo | Christian, Jian | Verified locally |
 | ST3 | `src/data/academic_mutations.py`, `src/viewmodels/undo.py` | Durable undo tests cover eligible deletes and session changes | Restore an item after restart in demo | Jian, Victoria | Verified locally |
 | ST4 | `src/viewmodels/settings.py`, `src/desktop_lifecycle.py` | Theme and budget survive restart and are loaded at sign-in | Repeat from final Windows package | Jian, Victoria | Verified locally |
-| ST5 | `src/viewmodels/dashboard.py`, `src/services/planning_adapter.py` | Computed metrics and rankings tested from saved records | Render one summary in R7's required format | Jian, Christian | Verified locally |
+| ST5 | `src/viewmodels/dashboard.py`, `src/services/planning_adapter.py` | Computed metrics and rankings tested from saved records. The R7 DataTable consumes the same derived Dashboard state. | Show an automatic refresh in the recorded demo | Jian, Christian | Verified locally |
 | API1 | `src/services/llm_client.py`, `src/views/ai_assistant.py` | Async HTTPX and loading tests with mock transport. Four live tasks verified before closure. | Repeat the live smoke test if the provider configuration changes | Jian, Victoria | Implemented |
 | API2 | `src/services/ai_learning.py` | Tests confirm consent and exact request fields per task | Use fictional data in the demo | Jian, Victoria | Verified locally |
 | API3 | `src/services/llm_client.py`, `src/viewmodels/ai_assistant.py` | Timeouts, in-flight guard, and loading tests | Observe loading from package | Jian, Victoria | Verified locally |

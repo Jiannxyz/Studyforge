@@ -224,10 +224,12 @@ def build_topics_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.Co
                         destructive=True,
                     )
                 )
+            if ctx.permits("session:read"):
+                commands.append(button("Study planner", lambda: ctx.run(lambda: ctx.go("planner"))))
             if workspace.ai is not None and ctx.permits("topic:read"):
                 commands.append(
                     button(
-                        "Study assistant",
+                        "Practice this topic",
                         lambda record=record: ctx.run(
                             lambda: ctx.go(
                                 "ai", course_id=record.course_id, topic_id=record.topic_id
@@ -398,7 +400,10 @@ def build_assessments_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> 
                     section_title(record.assessment_name),
                     ft.Text(f"{percent(record.score_percent)} · Attempt {record.attempt_no}"),
                     ft.ProgressBar(value=record.score_percent / 100),
-                    muted(record.attempted_on.strftime("%d %b %Y")),
+                    muted(
+                        record.attempted_on.strftime("%d %b %Y")
+                        + (" · Retake" if record.attempt_no > 1 else "")
+                    ),
                     *([actions(*commands)] if commands else []),
                 )
             )

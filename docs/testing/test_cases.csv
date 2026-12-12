@@ -26,3 +26,5 @@ TC-24,APP-03,tests/test_seed_demo.py::test_seed_rejects_destination_in_git_worki
 TC-25,OPS-01,tests/test_app_logging.py::test_provider_failures_are_logged_without_request_data
 TC-26,OPS-01,tests/test_app_logging.py::test_sqlite_failure_gets_a_generic_log_entry
 TC-27,OPS-01,tests/test_app_logging.py::test_operational_log_retains_two_bounded_backups
+TC-28,UI-07,tests/test_dashboard_viewmodel.py::test_risk_distribution_counts_unassessed_topics_and_refreshes
+TC-29,UI-07,tests/test_production_security.py::test_production_desktop_student_workflow_and_restart
