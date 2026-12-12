@@ -10,21 +10,14 @@ from services.academic_contracts import DashboardSummary, RankedTopic
 from viewmodels.dashboard import DashboardRiskRow, DashboardViewModel
 from views.ui import (
     DISPLAY,
-    EDITORIAL,
-    EMBER,
     GAP,
-    HERO_TEXT,
-    HERO_TILE,
-    INK,
-    NAVY,
     ScreenContext,
     actions,
     button,
-    button_style,
     feedback,
-    heading,
     mastery_meter,
     muted,
+    page_header,
     panel,
     percent,
     prediction_evidence,
@@ -46,7 +39,9 @@ def _focus(
             64,
             64,
             58,
-            paint=ft.Paint(color=HERO_TILE, style=ft.PaintingStyle.STROKE, stroke_width=9),
+            paint=ft.Paint(
+                color=ft.Colors.OUTLINE_VARIANT, style=ft.PaintingStyle.STROKE, stroke_width=9
+            ),
         ),
     ]
     if mastery is not None and mastery > 0:
@@ -59,7 +54,7 @@ def _focus(
                 start_angle=-pi / 2,
                 sweep_angle=tau * mastery / 100,
                 paint=ft.Paint(
-                    color=EMBER,
+                    color=ft.Colors.SECONDARY,
                     style=ft.PaintingStyle.STROKE,
                     stroke_width=9,
                     stroke_cap=ft.StrokeCap.ROUND,
@@ -76,9 +71,9 @@ def _focus(
                         font_family=DISPLAY,
                         size=25 if mastery is not None else 14,
                         weight=ft.FontWeight.W_900,
-                        color=INK,
+                        color=ft.Colors.ON_SURFACE,
                     ),
-                    ft.Text("Mastery", size=12, color=HERO_TEXT),
+                    muted("Mastery"),
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 spacing=3,
@@ -103,28 +98,20 @@ def _focus(
     route, label = ("planner", "Open study planner") if first else ("courses", "Open Courses")
     focus = ft.Column(
         [
-            ft.Text(
-                title,
-                size=24,
-                color=INK,
-                font_family=DISPLAY,
-                weight=ft.FontWeight.W_900,
-            ),
+            section_title(title),
             *(
-                [ft.Text(f"Upcoming · {next_assessment.topic_title}", color=HERO_TEXT)]
+                [muted(f"Upcoming · {next_assessment.topic_title}")]
                 if next_assessment is not None
                 else []
             ),
-            ft.Text(detail, color=HERO_TEXT, font_family=EDITORIAL),
+            ft.Text(detail),
             *(
                 [
-                    ft.Button(
+                    button(
                         label,
+                        lambda: ctx.run(lambda: ctx.go(route)),
                         icon=ft.Icons.ARROW_FORWARD,
-                        bgcolor=EMBER,
-                        color=NAVY,
-                        style=button_style(),
-                        on_click=lambda _: ctx.run(lambda: ctx.go(route)),
+                        primary=True,
                     )
                 ]
                 if ctx.permits("session:read" if first else "course:read")
@@ -134,23 +121,16 @@ def _focus(
         spacing=12,
         col={"xs": 12, "md": 9},
     )
-    return ft.Container(
+    return panel(
         ft.ResponsiveRow(
             [
                 ft.Container(meter, alignment=ft.Alignment.CENTER, col={"xs": 12, "md": 3}),
                 focus,
             ],
-            spacing=20,
-            run_spacing=20,
+            spacing=GAP,
+            run_spacing=GAP,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
-        ),
-        gradient=ft.LinearGradient(
-            begin=ft.Alignment.BOTTOM_LEFT,
-            end=ft.Alignment.TOP_RIGHT,
-            colors=[NAVY, NAVY, "#3D1D38"],
-        ),
-        border_radius=24,
-        padding=22,
+        )
     )
 
 
@@ -253,22 +233,29 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
             ("Reserved", f"{data.reserved_minutes} min"),
             ("Available", f"{data.available_minutes} min"),
         )
-        cards = ft.ResponsiveRow(
-            [
-                panel(
-                    muted(label),
-                    ft.Text(str(value), size=23, font_family=DISPLAY, weight=ft.FontWeight.W_900),
-                    col={"xs": 6, "md": 3},
-                )
-                for label, value in (
-                    ("Active courses", summary.course_count),
-                    ("Assessed topics", summary.assessed_topic_count),
-                    ("Completed study", f"{summary.completed_study_minutes} min"),
-                    ("Available today", f"{data.available_minutes} min"),
-                )
-            ],
-            spacing=GAP,
-            run_spacing=GAP,
+        metrics_panel = panel(
+            ft.ResponsiveRow(
+                [
+                    ft.Column(
+                        [
+                            muted(label),
+                            ft.Text(
+                                str(value), size=21, font_family=DISPLAY, weight=ft.FontWeight.W_700
+                            ),
+                        ],
+                        spacing=4,
+                        col={"xs": 6, "md": 3},
+                    )
+                    for label, value in (
+                        ("Active courses", summary.course_count),
+                        ("Assessed topics", summary.assessed_topic_count),
+                        ("Completed study", f"{summary.completed_study_minutes} min"),
+                        ("Available today", f"{data.available_minutes} min"),
+                    )
+                ],
+                spacing=GAP,
+                run_spacing=GAP,
+            )
         )
         recommendations = [
             risk_panel(
@@ -302,7 +289,7 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
                 spacing=GAP,
                 run_spacing=GAP,
             ),
-            cards,
+            metrics_panel,
             ft.ResponsiveRow(
                 [
                     ft.Column(
@@ -352,9 +339,11 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
     ctx.watch(render)
     return ft.Column(
         [
-            heading("Dashboard"),
-            muted("Mastery, learning risk and your upcoming study commitments."),
-            actions(button("Refresh", lambda: ctx.run(refresh), icon=ft.Icons.REFRESH)),
+            page_header(
+                "Dashboard",
+                "Mastery, learning risk and your upcoming study commitments.",
+                button("Refresh", lambda: ctx.run(refresh), icon=ft.Icons.REFRESH),
+            ),
             body,
         ],
         spacing=GAP,

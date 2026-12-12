@@ -104,10 +104,10 @@ class WorkspaceShell:
         self._desktop_navigation = ft.Container(
             self._wide_menu,
             key="workspace-sidebar",
-            width=214,
+            width=210,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             border=ft.Border(right=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
-            padding=12,
+            padding=10,
         )
         self._compact_navigation = ft.Column(
             [
@@ -295,7 +295,7 @@ class WorkspaceShell:
             ft.TextButton(
                 route.label,
                 icon=route.icon,
-                tooltip="Current page" if route is self._active else route.label,
+                tooltip=f"{route.label} (current page)" if route is self._active else route.label,
                 style=button_style(
                     alignment=ft.Alignment.CENTER_LEFT,
                     color=ft.Colors.ON_SECONDARY_CONTAINER

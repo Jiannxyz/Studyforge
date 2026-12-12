@@ -11,15 +11,13 @@ from services.application_errors import ApplicationError
 
 GAP = 16
 PADDING = 20
-RADIUS = 16
+RADIUS = 12
 COMPACT_WIDTH = 760
 NAVY = "#040038"
 EMBER = "#FF6B00"
 DISPLAY = "Montserrat"
 BODY = "Inter"
 EDITORIAL = "Merriweather"
-HERO_TEXT = "#D8D6F1"
-HERO_TILE = "#25204F"
 INK = "#FFFFFF"
 RISK_COLORS = {
     LearningRisk.ON_TRACK: ("#D7F5DE", "#174E2A", "#2FB45A"),
@@ -72,16 +70,16 @@ def apply_theme(page: ft.Page, choice: str = "system") -> None:
             on_secondary=INK,
             secondary_container="#FFE2CC",
             on_secondary_container="#662600",
-            surface="#E9EDF6",
+            surface="#F3F4F6",
             surface_container_low=INK,
-            surface_container_lowest="#F6F7FB",
-            surface_container="#F0F2F9",
-            surface_container_high="#E1E5F1",
-            surface_container_highest="#D5DBEA",
-            on_surface=NAVY,
-            on_surface_variant="#4B5070",
-            outline="#757C98",
-            outline_variant="#CCD2E3",
+            surface_container_lowest="#FAFAFC",
+            surface_container="#F1F2F5",
+            surface_container_high="#E6E8EF",
+            surface_container_highest="#D9DDE7",
+            on_surface="#1A1D33",
+            on_surface_variant="#51576C",
+            outline="#777D90",
+            outline_variant="#D6DAE4",
             error="#A12C37",
             on_error=INK,
         ),
@@ -95,16 +93,16 @@ def apply_theme(page: ft.Page, choice: str = "system") -> None:
             on_secondary="#341200",
             secondary_container="#51290F",
             on_secondary_container="#FFDCC5",
-            surface="#101126",
-            surface_container_low="#1A1D38",
-            surface_container_lowest="#14172F",
-            surface_container="#202441",
-            surface_container_high="#292D4C",
-            surface_container_highest="#323655",
-            on_surface="#F3F1FF",
-            on_surface_variant="#C0C5E0",
-            outline="#9199BE",
-            outline_variant="#454B6D",
+            surface="#14151C",
+            surface_container_low="#1B1D26",
+            surface_container_lowest="#181922",
+            surface_container="#22242F",
+            surface_container_high="#292C38",
+            surface_container_highest="#353847",
+            on_surface="#F0F1F7",
+            on_surface_variant="#BCBFD0",
+            outline="#888EA3",
+            outline_variant="#3B3F50",
             error="#FFB4BA",
             on_error="#5F101B",
         ),
@@ -123,7 +121,7 @@ def _theme(colors: ft.ColorScheme, *, focus: str) -> ft.Theme:
         focus_color=focus,
         text_theme=ft.TextTheme(
             headline_small=ft.TextStyle(
-                color=ink, font_family=DISPLAY, size=28, weight=ft.FontWeight.W_800
+                color=ink, font_family=DISPLAY, size=26, weight=ft.FontWeight.W_700
             ),
             title_medium=ft.TextStyle(
                 color=ink, font_family=DISPLAY, size=16, weight=ft.FontWeight.W_700
@@ -163,8 +161,8 @@ def _theme(colors: ft.ColorScheme, *, focus: str) -> ft.Theme:
 def button_style(**options: Any) -> ft.ButtonStyle:
     """Use the reference's rounded shape and a visible native keyboard focus ring."""
     return ft.ButtonStyle(
-        shape=ft.RoundedRectangleBorder(radius=12),
-        padding=ft.Padding.symmetric(horizontal=16, vertical=12),
+        shape=ft.RoundedRectangleBorder(radius=8),
+        padding=ft.Padding.symmetric(horizontal=16, vertical=14),
         text_style=ft.TextStyle(font_family=DISPLAY, weight=ft.FontWeight.W_700, size=13),
         side={ft.ControlState.FOCUSED: ft.BorderSide(2, ft.Colors.SECONDARY)},
         **options,
@@ -195,12 +193,7 @@ def section_title(label: str, icon: ft.IconData | None = None) -> ft.Control:
         return title
     return ft.Row(
         [
-            ft.Container(
-                ft.Icon(icon, color=NAVY, size=19),
-                bgcolor="#FFE2CC",
-                border_radius=10,
-                padding=9,
-            ),
+            ft.Icon(icon, color=ft.Colors.SECONDARY, size=19),
             ft.Container(title, expand=True),
         ],
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -231,6 +224,34 @@ def risk_panel(level: LearningRisk, *controls: ft.Control) -> ft.Container:
 def muted(label: str) -> ft.Text:
     """Return secondary text using the active theme."""
     return ft.Text(label, color=ft.Colors.ON_SURFACE_VARIANT)
+
+
+def page_header(label: str, description: str, *commands: ft.Control) -> ft.ResponsiveRow:
+    """Place a page action at the side or below the title according to available space."""
+    return ft.ResponsiveRow(
+        [
+            ft.Column(
+                [heading(label), muted(description)],
+                spacing=4,
+                col={"xs": 12, "md": 9} if commands else 12,
+            ),
+            *(
+                [
+                    ft.Row(
+                        list(commands),
+                        alignment=ft.MainAxisAlignment.END,
+                        wrap=True,
+                        col={"xs": 12, "md": 3},
+                    )
+                ]
+                if commands
+                else []
+            ),
+        ],
+        spacing=GAP,
+        run_spacing=4,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+    )
 
 
 def feedback(message: str | None = None) -> ft.Text:

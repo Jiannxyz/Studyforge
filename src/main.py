@@ -100,6 +100,7 @@ def main(page: ft.Page, *, account_factory: AccountFactory | None = None) -> Non
                         scroll=ft.ScrollMode.AUTO,
                         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                     ),
+                    alignment=ft.Alignment.TOP_CENTER,
                     padding=PADDING,
                     expand=True,
                 )
