@@ -1,0 +1,45 @@
+StudyForge targeted defensive verification
+Philippine date: 2026-12-13
+Application source: 8d9d888a68a0a340cf16b8adfb590257d0a03374
+Documentation parent: 5f5413ad9c3fe8843ee7c0caead1cab170c55abd
+Scope: existing pytest regressions with disposable fictional SQLite fixtures where applicable.
+Official IAS gate, penetration and peer-exchange outcomes remain for the human team.
+Capture: pytest stdout. Workspace path replaced with <repo>.
+
+Invocation:
+python -B -m pytest -v -p no:cacheprovider --no-cov --show-capture=no --tb=no --basetemp "<temporary-fixtures>" tests/test_authentication.py::test_new_password_policy_and_argon2id_encoding tests/test_authentication.py::test_session_lifecycle_and_audit_fields tests/test_authentication.py::test_throttling_survives_service_recreation_and_uses_generic_errors tests/test_authentication.py::test_deactivation_and_password_change_revoke_existing_sessions tests/test_production_security.py::test_first_run_roles_keys_and_repeated_provisioning tests/test_production_security.py::test_sensitive_admin_actions_require_password_and_permission_revocation_is_live tests/test_production_hardening.py::test_all_four_roles_against_all_eighteen_service_permissions tests/test_production_hardening.py::test_adviser_scope_submission_snapshot_and_live_revocation tests/test_production_hardening.py::test_admin_account_projection_encryption_and_revocation tests/test_production_hardening.py::test_authenticated_backup_and_disposable_cli_restore tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors tests/test_app_logging.py::test_invalid_prompt_encoding_gets_safe_feedback
+
+============================= test session starts =============================
+platform win32 -- Python 3.14.7, pytest-9.0.3, pluggy-1.7.0 -- <repo>\.venv\Scripts\python.exe
+rootdir: <repo>
+configfile: pyproject.toml
+plugins: anyio-4.16.0, flet-0.86.5, cov-7.0.0
+collecting ... collected 25 items
+
+tests/test_authentication.py::test_new_password_policy_and_argon2id_encoding PASSED [  4%]
+tests/test_authentication.py::test_session_lifecycle_and_audit_fields PASSED [  8%]
+tests/test_authentication.py::test_throttling_survives_service_recreation_and_uses_generic_errors PASSED [ 12%]
+tests/test_authentication.py::test_deactivation_and_password_change_revoke_existing_sessions PASSED [ 16%]
+tests/test_production_security.py::test_first_run_roles_keys_and_repeated_provisioning PASSED [ 20%]
+tests/test_production_security.py::test_sensitive_admin_actions_require_password_and_permission_revocation_is_live PASSED [ 24%]
+tests/test_production_hardening.py::test_all_four_roles_against_all_eighteen_service_permissions PASSED [ 28%]
+tests/test_production_hardening.py::test_adviser_scope_submission_snapshot_and_live_revocation PASSED [ 32%]
+tests/test_production_hardening.py::test_admin_account_projection_encryption_and_revocation PASSED [ 36%]
+tests/test_production_hardening.py::test_authenticated_backup_and_disposable_cli_restore PASSED [ 40%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[CourseDraft-fields0-course code] PASSED [ 44%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[CourseDraft-fields1-course code] PASSED [ 48%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[CourseDraft-fields2-course name] PASSED [ 52%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[CourseDraft-fields3-description] PASSED [ 56%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[TopicDraft-fields4-topic title] PASSED [ 60%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[TopicDraft-fields5-difficulty] PASSED [ 64%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[TopicDraft-fields6-difficulty] PASSED [ 68%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[TopicDraft-fields7-calendar date] PASSED [ 72%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[SessionDraft-fields8-calendar date] PASSED [ 76%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[SessionDraft-fields9-planned minutes] PASSED [ 80%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[SessionDraft-fields10-planned minutes] PASSED [ 84%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[PreferencesView-fields11-daily budget] PASSED [ 88%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[PreferencesView-fields12-daily budget] PASSED [ 92%]
+tests/test_academic_workflow.py::test_invalid_fields_return_readable_compatible_errors[PreferencesView-fields13-theme] PASSED [ 96%]
+tests/test_app_logging.py::test_invalid_prompt_encoding_gets_safe_feedback PASSED [100%]
+
+============================= 25 passed in 21.68s =============================

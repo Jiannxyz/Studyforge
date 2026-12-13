@@ -1,0 +1,20 @@
+sequenceDiagram
+    actor User
+    participant Settings
+    participant VM as ProfileViewModel
+    participant Account as DesktopAccounts
+    User->>Settings: Choose a picture
+    Settings->>VM: set_picture(picture)
+    VM->>Account: set_profile_picture(picture)
+    alt Valid image and active session
+        Account-->>VM: Save confirmed for current account
+        VM-->>Settings: Display saved picture
+    else Invalid image
+        Account-->>VM: Application error
+        VM-->>Settings: Show feedback and retain prior picture
+    end
+    User->>Settings: Remove picture
+    Settings->>VM: remove_picture()
+    VM->>Account: remove_profile_picture()
+    Account-->>VM: Removal confirmed
+    VM-->>Settings: Show initials

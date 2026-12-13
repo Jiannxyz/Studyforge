@@ -10,7 +10,7 @@ Application source and Windows build input are `8d9d888a68a0a340cf16b8adfb590257
 | Combined Guide §5.1 audit order | The service authorizes access before the repository operation. The successful mutation and its audit event commit together. Confirm whether the guide accepts a success event written after the mutation inside that transaction. |
 | API integration (additional option) | Automated cases cover all four tasks, consent and cache behavior with controlled responses. A current-revision live run requires the team's configured Gemini access. Repeat it with fictional records if the API option is demonstrated. |
 | Responsive source | At `8d9d888`, 24 browser captures cover six routes at 360 px and 1280 px in both themes. The four Dashboard images here are drawn from that run. Native Windows interaction and keyboard-only acceptance remain open. [360 px light](../screenshots/finalization/dashboard-360-light.png) · [360 px dark](../screenshots/finalization/dashboard-360-dark.png) · [1280 px light](../screenshots/finalization/dashboard-1280-light.png) · [1280 px dark](../screenshots/finalization/dashboard-1280-dark.png) |
-| Automated verification | The fresh local Python 3.14.7 coverage run and both hosted main jobs passed 371 tests. Local service and ViewModel branch coverage was 81.22% and combined production coverage was 88.06%. The layer checker found zero violations across 69 files. The trace checker mapped 40 requirements to 41 cases, with 39 passes and two manual checks pending. [Main CI](https://github.com/Jiannxyz/Studyforge/actions/runs/49095674892) |
+| Automated verification | The expanded suite at `905716c` passed 380 tests locally on Python 3.14.7 and in both hosted jobs on Python 3.12 and 3.14. PR 14 changed tests and the release procedure. The production source still matches the Windows build input at `8d9d888`. Service and ViewModel branch coverage was 81.22% and combined production coverage was 82.38%. The layer checker found zero violations across 69 files. The trace checker mapped 40 requirements to 41 cases, with 39 passes and two manual checks pending. [Main CI](https://github.com/Jiannxyz/Studyforge/actions/runs/49113676574) |
 
 [Test output](../evidence/pytest.txt) · [Coverage](../evidence/coverage.txt) · [Layer checker](../evidence/check_layers.txt) · [Trace checker](../evidence/trace_check.txt)
 
@@ -35,18 +35,18 @@ Use the authorized disposable installation, the final candidate revision and fic
 
 Engineering references include `tests/test_authentication.py`, `tests/test_production_hardening.py::test_all_four_roles_against_all_eighteen_service_permissions`, and the checkpoint, revocation, backup and profile regressions in `tests/test_production_security.py`. Relevant production paths are `src/security/audit.py`, `src/security/audit_checkpoint.py`, `src/security/keys.py` and `src/recovery_cli.py`. The HMAC checkpoint authenticates a sealed history anchor. Freshness of events after that anchor and coordinated local rollback remain limitations. Follow CS 319 §15.3 and the documented instructor exception. The team authors the official IAS documents and conducts official verification.
 
-All eight team-authored IAS documents are pending in the candidate.
+All eight working files are available for team review. The [disclosure](../contribution_and_ai_statement.md) records AI assistance and the unresolved approval scope. These files do not certify official tests, partner work, signatures or adoption of the proposed policies.
 
 | Required path | Outstanding team evidence |
 | --- | --- |
-| `docs/rbac_gate_check.md` | Actual G1–G8 results and recording references |
-| `docs/security_design.md` | Approved scenario, access matrix and data classification |
-| `docs/threat_model_and_risks.md` | Trust boundaries, threats and risk decisions |
-| `docs/policy_and_compliance.md` | Team policies and relevant privacy mapping |
-| `docs/bia_and_recovery.md` | Business impact, recovery objectives and observed recovery results |
-| `docs/test_and_pentest_report.md` | Official results, peer exchange, findings and retests |
-| `docs/dev_log.md` | Authentic dated team entries and required sign-off |
-| `docs/contribution_and_ai_statement.md` | Actual contributions, instructor approval record and AI disclosure |
+| [rbac_gate_check.md](../rbac_gate_check.md) | Actual G1–G8 results and recording references |
+| [security_design.md](../security_design.md) | Confirm scenario, catalogue and field classifications |
+| [threat_model_and_risks.md](../threat_model_and_risks.md) | Review boundaries and accept or adjust proposed risk ratings |
+| [policy_and_compliance.md](../policy_and_compliance.md) | Review proposed policy, institutional responsibilities and privacy mapping |
+| [bia_and_recovery.md](../bia_and_recovery.md) | Decide targets and measure the team exercise against them |
+| [test_and_pentest_report.md](../test_and_pentest_report.md) | Official results, peer exchange, findings and retests |
+| [dev_log.md](../dev_log.md) | Authentic dated team entries and required sign-off |
+| [contribution_and_ai_statement.md](../contribution_and_ai_statement.md) | Actual contributions, instructor approval record and AI disclosure |
 
 ## Scan results
 

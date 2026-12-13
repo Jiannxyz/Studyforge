@@ -1,8 +1,10 @@
 Service and ViewModel branch coverage on Python 3.14.7 was 81.22% (398/490).
-Combined statement and branch coverage for production src was 88.06%.
+Combined statement and branch coverage for production src was 82.38% (5270 statements and 921 branches covered out of 6135 statements and 1380 branches).
 Application source: 8d9d888a68a0a340cf16b8adfb590257d0a03374
+Test suite: 905716c0d64f5ae2248c6af656c9d7089dac524e
 Environment: Windows x64, Python 3.14.7
 Command: python -m coverage report -m --include="src/viewmodels/*,src/services/*"
+Branch counts use covered_branches and num_branches from coverage json for the two directories. The TOTAL column below includes statements as well.
 
 Name                                  Stmts   Miss Branch BrPart  Cover   Missing
 ---------------------------------------------------------------------------------
@@ -21,7 +23,7 @@ src\services\llm_client.py               87      7     26      2    90%   80-81,
 src\services\planner_port.py             17      0      0      0   100%
 src\services\planning_adapter.py        134      6     64      7    93%   42, 48, 50, 54, 56, 171->164, 186
 src\services\preferences_port.py          6      0      0      0   100%
-src\services\production_academic.py     256     17     38     12    89%   69, 238, 252, 330, 485-486, 494, 504, 509, 516, 531, 584-585, 653, 656, 676, 711
+src\services\production_academic.py     256     16     38     12    90%   69, 238, 330, 485-486, 494, 504, 509, 516, 531, 584-585, 653, 656, 676, 711
 src\services\scheduler.py                23      0      8      0   100%
 src\services\topic_port.py                8      0      0      0   100%
 src\services\undo_port.py                 5      0      0      0   100%
@@ -37,4 +39,13 @@ src\viewmodels\settings.py               61      0      4      2    97%   85->90
 src\viewmodels\topics.py                112      6     28      8    90%   51->53, 53->exit, 61, 153-155, 161-162, 163->165, 165->167, 193->195, 195->197
 src\viewmodels\undo.py                   76      1     16      3    96%   35->exit, 48, 76->78
 ---------------------------------------------------------------------------------
-TOTAL                                  2138    108    490     78    92%
+TOTAL                                  2138    107    490     78    92%
+
+CCCS 106 module coverage (pytest-cov, Python 3.14.7, 380 passed).
+Command: python -B -m pytest -q -p no:cacheprovider --cov-report=term-missing --cov-report=json:<local-coverage.json>
+The project configuration enables --cov=src and --cov-branch. Sums are from pytest-cov JSON for src/viewmodels/*.py, src/data/*_repository.py plus src/data/repositories.py, and src/services/*.py respectively.
+
+ViewModels (11 modules): 942/996 statements (94.58%), 139/184 branches (75.54%)
+Repositories (7 modules): 439/493 statements (89.05%), 51/72 branches (70.83%)
+Services (19 modules): 1089/1142 statements (95.36%), 259/306 branches (84.64%)
+Full data layer, including academic mutations and SQLite helpers (13 modules): 582/653 statements (89.13%), 77/112 branches (68.75%)

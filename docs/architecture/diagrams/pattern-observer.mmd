@@ -1,8 +1,18 @@
 classDiagram
-  class AcademicState { +subscribe(callback) unsubscribe +notify(change) }
-  class DashboardViewModel { +refresh() }
-  class PlannerViewModel { +refresh() }
-  class TopicsViewModel { +refresh() }
-  AcademicState o--> DashboardViewModel : notifies
-  AcademicState o--> PlannerViewModel : notifies
-  AcademicState o--> TopicsViewModel : notifies
+  class AcademicState {
+    +subscribe(callback)
+    +notify(change)
+  }
+  class DashboardViewModel {
+    -_on_academic_change(change)
+    +refresh()
+  }
+  class PlannerViewModel {
+    -_on_academic_change(change)
+  }
+  class TopicsViewModel {
+    -_refresh_learning_evidence(change)
+  }
+  AcademicState ..> DashboardViewModel : notifies
+  AcademicState ..> PlannerViewModel : notifies
+  AcademicState ..> TopicsViewModel : notifies
