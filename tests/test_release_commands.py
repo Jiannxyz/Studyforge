@@ -82,6 +82,16 @@ def test_windows_release_publication_checks_approved_artifacts(tmp_path, scenari
     (publication,) = (block for block in blocks if "gh release create" in block)
     script = tmp_path / "exercise-publication.ps1"
     script.write_text(f"{HARNESS}\n{publication}", encoding="utf-8")
+    # Windows PowerShell can pick up incompatible PowerShell 7 modules through Python.
+    environment = {
+        name: value for name, value in os.environ.items() if name.upper() != "PSMODULEPATH"
+    }
+    environment.update(
+        QA_RELEASE_DIRECTORY=str(tmp_path),
+        QA_RELEASE_SCRIPT=str(script),
+        QA_RELEASE_APPROVED_HASH=approved_hash.upper(),
+        QA_RELEASE_SCENARIO=scenario,
+    )
     result = subprocess.run(
         [
             POWERSHELL,
@@ -90,20 +100,14 @@ def test_windows_release_publication_checks_approved_artifacts(tmp_path, scenari
             "-Command",
             "& ([scriptblock]::Create([IO.File]::ReadAllText($env:QA_RELEASE_SCRIPT)))",
         ],
-        env={
-            **os.environ,
-            "QA_RELEASE_DIRECTORY": str(tmp_path),
-            "QA_RELEASE_SCRIPT": str(script),
-            "QA_RELEASE_APPROVED_HASH": approved_hash.upper(),
-            "QA_RELEASE_SCENARIO": scenario,
-        },
+        env=environment,
         capture_output=True,
         text=True,
         timeout=30,
     )
 
     output = result.stdout.splitlines()
-    assert ("tag push called" in output) == tag_push
+    assert ("tag push called" in output) == tag_push, result.stderr
     if error is None:
         assert result.returncode == 0, result.stderr
         assert output == ["tag push called", "release upload called"]
