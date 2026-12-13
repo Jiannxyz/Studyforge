@@ -47,11 +47,15 @@ class AcademicPicker:
         self.error = feedback()
         self.courses = dropdown("Course", ())
         self.topics = dropdown("Topic", ())
+        self._course_name = muted("")
+        self._topic_name = muted("")
+        self._course_labels: dict[str, str] = {}
+        self._topic_labels: dict[str, str] = {}
         self.courses.on_select = lambda _: ctx.run(self._choose_course)
         self.topics.on_select = lambda _: ctx.run(self._choose_topic)
-        self.controls = [self.error, self.courses]
+        self.controls = [self.error, self.courses, self._course_name]
         if include_topics:
-            self.controls.append(self.topics)
+            self.controls.extend((self.topics, self._topic_name))
         self.refresh()
 
     @property
@@ -72,8 +76,13 @@ class AcademicPicker:
         """Reload course and topic choices, preserving active selections."""
         try:
             courses = self._services.courses.list_courses()
+            self._course_labels = {str(course.course_id): course.name for course in courses}
             self.courses.options = [
-                ft.DropdownOption(str(course.course_id), f"{course.code} · {course.name}")
+                ft.DropdownOption(
+                    str(course.course_id),
+                    course.code,
+                    content=ft.Text(f"{course.code} · {course.name}"),
+                )
                 for course in courses
             ]
             keys = {course.course_id for course in courses}
@@ -89,11 +98,14 @@ class AcademicPicker:
         self.error.value = ""
 
     def _load_topics(self) -> None:
+        self._course_name.value = self._course_labels.get(self.courses.value or "", "")
+        self._course_name.visible = bool(self._course_name.value)
         if not self._include_topics:
             self._ctx.course_id = self.course_id
             return
         course = self.course_id
         topics = self._services.topics.list_topics(course) if course is not None else []
+        self._topic_labels = {str(row.topic_id): row.title for row in topics}
         self.topics.options = [ft.DropdownOption(str(row.topic_id), row.title) for row in topics]
         keys = {row.topic_id for row in topics}
         candidate = self._ctx.topic_id
@@ -101,6 +113,11 @@ class AcademicPicker:
         self.topics.value = str(chosen) if chosen is not None else None
         self._ctx.course_id = course
         self._ctx.topic_id = chosen
+        self._show_topic_name()
+
+    def _show_topic_name(self) -> None:
+        self._topic_name.value = self._topic_labels.get(self.topics.value or "", "")
+        self._topic_name.visible = bool(self._topic_name.value)
 
     def _choose_course(self) -> None:
         self._ctx.course_id = self.course_id
@@ -110,6 +127,7 @@ class AcademicPicker:
 
     def _choose_topic(self) -> None:
         self._ctx.topic_id = self.topic_id
+        self._show_topic_name()
         self._changed()
 
 
@@ -171,7 +189,10 @@ def build_topics_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.Co
         details = []
         if record is not None:
             details.extend(
-                [actions(risk_badge(record.risk_level)), mastery_meter(record.mastery_percent)]
+                [
+                    actions(risk_badge(record.risk_level)),
+                    mastery_meter(record.mastery_percent, record.mastery_state),
+                ]
             )
             if record.prediction is not None:
                 details.append(prediction_evidence(record.prediction))
@@ -246,7 +267,7 @@ def build_topics_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.Co
                         f"Difficulty {record.difficulty}/5 · "
                         f"Deadline {record.next_assessment_on or 'not set'}",
                     ),
-                    mastery_meter(record.mastery_percent),
+                    mastery_meter(record.mastery_percent, record.mastery_state),
                     *([prediction_evidence(record.prediction)] if record.prediction else []),
                     actions(*commands),
                 )
@@ -303,20 +324,11 @@ def build_assessments_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> 
                 return
             record = loaded
         name = text_field(label="Assessment name", value=record.assessment_name if record else "")
-        initial_attempt = record.attempt_no if record else 1
-        if retake and record is not None:
-            history = workspace.services.assessments.list_assessment_results(topic_id)
-            initial_attempt = 1 + max(
-                (
-                    row.attempt_no
-                    for row in history
-                    if row.assessment_name.casefold() == record.assessment_name.casefold()
-                ),
-                default=record.attempt_no,
-            )
-            name.disabled = True
+        name.disabled = retake
         attempt = text_field(
-            label="Attempt number", value=str(initial_attempt), keyboard_type=ft.KeyboardType.NUMBER
+            label="Attempt number",
+            value=str(record.attempt_no if record else 1),
+            keyboard_type=ft.KeyboardType.NUMBER,
         )
         day, day_row = date_field(
             ctx,
@@ -334,17 +346,21 @@ def build_assessments_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> 
                 grade = float(score.value or "")
             except ValueError:
                 return "Enter a numeric score between 0 and 100."
-            values = (
-                name.value or "",
-                required_date(day.value),
-                grade,
-                whole_number(attempt.value, "attempt number"),
-            )
-            result = (
-                vm.update_assessment_result(record.result_id, *values)
-                if record and not retake
-                else vm.record_assessment_result(topic_id, *values)
-            )
+            attempted_on = required_date(day.value)
+            if record is not None and retake:
+                result = vm.record_retake(record.result_id, attempted_on, grade)
+            else:
+                values = (
+                    name.value or "",
+                    attempted_on,
+                    grade,
+                    whole_number(attempt.value, "attempt number"),
+                )
+                result = (
+                    vm.update_assessment_result(record.result_id, *values)
+                    if record
+                    else vm.record_assessment_result(topic_id, *values)
+                )
             render()
             if result is None:
                 return vm.save_error or "The assessment could not be saved."
@@ -354,7 +370,10 @@ def build_assessments_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> 
         title = (
             "Record retake" if retake else "Correct assessment" if record else "Record assessment"
         )
-        show_form(ctx, title, [name, attempt, day_row, score], save)
+        attempt_control = (
+            muted("The next attempt number is assigned when you save.") if retake else attempt
+        )
+        show_form(ctx, title, [name, attempt_control, day_row, score], save)
 
     def delete(record: AssessmentResultView) -> None:
         def remove() -> str | None:

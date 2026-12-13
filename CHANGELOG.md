@@ -24,6 +24,8 @@ The first planned release is 1.0.0.
 - Apply the HTML-derived Flet design to entry and workspace screens.
 - Document the combined setup, integration options, local data, release workflow, and project license.
 - Use a persistent desktop sidebar and compact navigation on narrow windows.
+- Refine the desktop palette and sign-in layout. Place Planner previews and AI responses beside their inputs at wider widths.
+- Use a green light and dark palette, an account avatar menu, grouped workspace navigation and a filterable Dashboard priority queue.
 - Surface trained-model and fallback details, assessment retakes, and account recovery guidance.
 
 ### Fixed

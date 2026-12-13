@@ -458,9 +458,16 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
 
     sidebar = next(node for node in _walk(root) if node.key == "workspace-sidebar")
     assert sidebar.visible
+    profile = next(node for node in _walk(root) if node.key == "account-profile")
+    assert "sample-student" in _texts(profile)
+    assert [item.content for item in profile.items] == ["Settings", "About"]
+    profile.items[0].on_click(None)
+    assert "Settings" in _texts(root)
     page.width = 360
     page.on_resize(None)
     assert not sidebar.visible and _find(root, ft.Dropdown, "Navigate").visible
+    compact_profile = next(node for node in _walk(root) if node.key == "account-profile-compact")
+    assert [item.content for item in compact_profile.items] == ["Settings", "About", "Sign out"]
     _select(root, "Navigate", "courses", notify=True)
     _field(root, "Course code", "GUI-101")
     _field(root, "Course name", "Fictional study course")
@@ -496,6 +503,12 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
         ("High Risk", "1", "100.0%"),
         ("Unassessed", "0", "0.0%"),
     ]
+    filters = {node.label.value: node for node in _walk(root) if isinstance(node, ft.Chip)}
+    filters["Unassessed"].on_select(None)
+    assert "No recommendations match this filter." in _texts(root)
+    filters = {node.label.value: node for node in _walk(root) if isinstance(node, ft.Chip)}
+    filters["High Risk"].on_select(None)
+    assert "1. Fictional practice" in _texts(root)
     _select(root, "Navigate", "planner", notify=True)
     _field(root, "Minute budget override (optional)", "30")
     _click(root, "Generate preview")

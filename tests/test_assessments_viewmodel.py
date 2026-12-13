@@ -77,7 +77,8 @@ def test_record_retake_and_correction_refresh_history_and_publish_changes(servic
     changes = []
     state.subscribe(changes.append)
     vm = AssessmentsViewModel(service, academic_state=state)
-    service.record_assessment_result.side_effect = [Saved(FIRST), Saved(RETAKE)]
+    service.record_assessment_result.return_value = Saved(FIRST)
+    service.record_retake.return_value = Saved(RETAKE)
     assert vm.record_assessment_result(4, " Practice Quiz ", DAY, 0) == Saved(FIRST)
     service.record_assessment_result.assert_called_once_with(
         4, AssessmentResultDraft(assessment_name="Practice Quiz", attempted_on=DAY, score_percent=0)
@@ -87,8 +88,8 @@ def test_record_retake_and_correction_refresh_history_and_publish_changes(servic
     assert vm.load_results(4, "quiz")
 
     service.list_assessment_results.return_value = [FIRST, RETAKE]
-    assert vm.record_assessment_result(4, "Practice Quiz", DAY, 100, attempt_no=2) == Saved(RETAKE)
-    assert service.record_assessment_result.call_args.args[1].attempt_no == 2
+    assert vm.record_retake(FIRST.result_id, DAY, 100) == Saved(RETAKE)
+    service.record_retake.assert_called_once_with(FIRST.result_id, DAY, 100)
     assert vm.results == (FIRST, RETAKE)
     service.list_assessment_results.assert_called_with(4, "quiz")
 

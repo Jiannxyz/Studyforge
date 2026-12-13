@@ -16,7 +16,7 @@ from data.sqlite_connection import sqlite_transaction
 from ml.contracts import RiskSource
 from security.authentication import SessionUnavailableError
 from security.authorization import AuthorizationDenied
-from services.academic_contracts import CourseDraft, TopicDraft
+from services.academic_contracts import AssessmentResultDraft, CourseDraft, TopicDraft
 from services.ai_learning import ProductionAIStudy
 from services.ai_port import AIRequest, AITask, AssistantError
 from services.application_errors import StalePlanError
@@ -332,6 +332,35 @@ def test_logout_discards_in_flight_response(installation, monkeypatch):
     asyncio.run(exercise())
     fresh = sign_in(database, "ai-logout", password)
     assert fresh.workspace.services.ai.last_result(topic.topic_id, AITask.QUIZ) is None
+
+
+def test_planner_practice_opens_the_allocated_topic_without_sending_input(
+    installation, monkeypatch
+):
+    sent = []
+    _install_transport(monkeypatch, sent.append)
+    database, _, _ = installation
+    _, password = add_account(installation, "ai-planner", "Student")
+    services = sign_in(database, "ai-planner", password).workspace.services
+    first = _topic(services)
+    practice = services.topics.create_topic(
+        first.course_id, TopicDraft(title="Fictional recall practice")
+    ).record
+    services.assessments.record_assessment_result(
+        practice.topic_id,
+        AssessmentResultDraft(
+            assessment_name="Fictional quiz", attempted_on=date.today(), score_percent=20
+        ),
+    )
+    _, root, _ = _desktop(database, monkeypatch)
+    _sign_in_view(root, "ai-planner", password)
+    _find(root, ft.TextButton, "Study planner").on_click(None)
+    _find(root, ft.TextButton, "Generate preview").on_click(None)
+    _find(root, ft.TextButton, "Practice this topic").on_click(None)
+    assert _find(root, ft.Dropdown, "Topic").value == str(practice.topic_id)
+    assert _find(root, ft.Dropdown, "Learning task").value == AITask.QUIZ.value
+    assert not _find(root, ft.Checkbox, "Allow external processing").value
+    assert sent == []
 
 
 def test_flet_generation_shows_loading_and_renders_a_valid_quiz(installation, monkeypatch):

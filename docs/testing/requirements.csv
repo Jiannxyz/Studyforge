@@ -19,3 +19,6 @@ REC-01,Back up and restore a verified local installation,docs/release/release-ca
 APP-03,Seed a fresh fictional demo installation through production services,docs/architecture/production-frontend-handoff.md,scripts/seed_demo.py
 OPS-01,Record bounded and sanitized operational failure diagnostics,docs/architecture/ai-integration.md,src/app_logging.py
 UI-07,Display the CCCS 106 R7 risk distribution in a Flet DataTable,docs/testing/requirements-closure.md,src/views/dashboard.py
+LP-01,Derive mastery state from current learning evidence,docs/srs/ai-learning-addendum.md,src/services/learning_engine.py
+LP-02,Recommend an activity and open authorized topic practice,docs/srs/ai-learning-addendum.md,src/views/planning.py
+LP-03,Project the review interval from actual learning evidence,docs/srs/ai-learning-addendum.md,src/services/planning_adapter.py

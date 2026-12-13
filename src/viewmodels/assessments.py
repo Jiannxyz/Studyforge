@@ -137,6 +137,14 @@ class AssessmentsViewModel:
             attempt_no,
         )
 
+    def record_retake(
+        self, result_id: int, attempted_on: date, score_percent: float
+    ) -> Saved[AssessmentResultView] | None:
+        """Submit a retake keyed by the selected result and refresh shared state."""
+        return self._save(
+            lambda: self._service.record_retake(result_id, attempted_on, score_percent)
+        )
+
     def delete_assessment_result(self, result_id: int) -> DeleteReceipt | None:
         """Submit a confirmed delete and return the service's undo reference."""
         self.save_error = None
@@ -167,16 +175,24 @@ class AssessmentsViewModel:
         score_percent: float,
         attempt_no: int,
     ) -> Saved[AssessmentResultView] | None:
-        self.save_error = None
-        self.is_saving = True
-        try:
+        def save_draft() -> Saved[AssessmentResultView]:
             draft = AssessmentResultDraft(
                 assessment_name=assessment_name,
                 attempted_on=attempted_on,
                 score_percent=score_percent,
                 attempt_no=attempt_no,
             )
-            saved = save(draft)
+            return save(draft)
+
+        return self._save(save_draft)
+
+    def _save(
+        self, command: Callable[[], Saved[AssessmentResultView]]
+    ) -> Saved[AssessmentResultView] | None:
+        self.save_error = None
+        self.is_saving = True
+        try:
+            saved = command()
         except ApplicationError as error:
             self.save_error = str(error)
             return None

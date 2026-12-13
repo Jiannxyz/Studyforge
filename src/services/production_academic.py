@@ -104,6 +104,7 @@ def _topic_view(topic: TopicRecord, ranked: RankedTopic) -> TopicView:
         mastery_percent=ranked.mastery_percent,
         risk_level=ranked.risk_level,
         prediction=ranked.prediction,
+        mastery_state=ranked.mastery_state,
     )
 
 
@@ -272,6 +273,22 @@ class AcademicServices:
             write=True,
             scope=("assessment_result", result_id),
             action="assessment.update",
+        )
+
+    def record_retake(
+        self, result_id: int, attempted_on: date, score_percent: float
+    ) -> Saved[AssessmentResultView]:
+        """Assign and save the next attempt within the existing write transaction."""
+        return self._access.run(
+            "assessment:write",
+            lambda c, _: Saved(
+                AssessmentResultRepository(c).create_retake(
+                    result_id, attempted_on, score_percent, as_of=date.today()
+                )
+            ),
+            write=True,
+            scope=("assessment_result", result_id),
+            action="assessment.record",
         )
 
     def delete_assessment_result(self, result_id: int) -> DeleteReceipt:

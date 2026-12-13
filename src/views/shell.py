@@ -11,11 +11,12 @@ import flet as ft
 from services.academic_contracts import PreferencesView
 from services.application_errors import ApplicationError
 from views.ui import (
+    BRAND_SURFACE,
     COMPACT_WIDTH,
-    EMBER,
     GAP,
-    NAVY,
     PADDING,
+    QUICK_MOTION_MS,
+    RADIUS,
     ScreenContext,
     brand,
     button,
@@ -24,6 +25,10 @@ from views.ui import (
     section_title,
 )
 from workspace import AcademicWorkspace
+
+_LEARNING_ROUTES = frozenset(
+    {"dashboard", "courses", "topics", "assessments", "planner", "sessions", "ai"}
+)
 
 
 @dataclass(frozen=True)
@@ -83,6 +88,13 @@ class WorkspaceShell:
         self._compact_menu = dropdown("Navigate", ())
         self._compact_menu.on_select = self._select
         self._username = username
+        self._profile_menus: dict[bool, ft.PopupMenuButton] = {}
+        self._section_name = ft.AnimatedSwitcher(
+            ft.Text(""),
+            transition=ft.AnimatedSwitcherTransition.FADE,
+            duration=QUICK_MOTION_MS,
+            reverse_duration=QUICK_MOTION_MS,
+        )
         self._drawer_header = ft.Container(
             ft.Column(
                 [
@@ -104,8 +116,8 @@ class WorkspaceShell:
         self._desktop_navigation = ft.Container(
             self._wide_menu,
             key="workspace-sidebar",
-            width=214,
-            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            width=222,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
             border=ft.Border(right=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
             padding=12,
         )
@@ -178,24 +190,17 @@ class WorkspaceShell:
                             tight=True,
                         ),
                         padding=ft.Padding.symmetric(horizontal=9, vertical=6),
-                        bgcolor=NAVY,
-                        border_radius=10,
+                        bgcolor=BRAND_SURFACE,
+                        border_radius=RADIUS,
                     ),
-                    ft.Container(expand=True),
+                    ft.Container(
+                        None if compact else self._section_name,
+                        expand=True,
+                        padding=ft.Padding.symmetric(horizontal=10),
+                    ),
+                    self._profile_menu(compact=compact),
                     *(
                         [
-                            ft.Container(
-                                ft.Text(
-                                    self._username,
-                                    max_lines=1,
-                                    overflow=ft.TextOverflow.ELLIPSIS,
-                                ),
-                                padding=ft.Padding.symmetric(horizontal=14, vertical=7),
-                                bgcolor=ft.Colors.SURFACE_CONTAINER,
-                                border_radius=30,
-                                width=154,
-                                tooltip=self._username,
-                            ),
                             button("Sign out", self.close_session, icon=ft.Icons.LOGOUT),
                         ]
                         if not compact
@@ -219,6 +224,46 @@ class WorkspaceShell:
             border=ft.Border(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
             padding=ft.Padding.symmetric(horizontal=PADDING, vertical=10),
         )
+
+    def _profile_menu(self, *, compact: bool) -> ft.PopupMenuButton:
+        avatar = ft.CircleAvatar(
+            content=ft.Text(self._username[:2].upper(), weight=ft.FontWeight.W_700),
+            radius=15,
+            color=ft.Colors.ON_PRIMARY,
+            bgcolor=ft.Colors.PRIMARY,
+        )
+        summary = ft.Row(
+            [avatar]
+            if compact
+            else [
+                avatar,
+                ft.Text(
+                    self._username,
+                    width=108,
+                    max_lines=1,
+                    overflow=ft.TextOverflow.ELLIPSIS,
+                    weight=ft.FontWeight.W_600,
+                ),
+                ft.Icon(ft.Icons.EXPAND_MORE_ROUNDED, size=18),
+            ],
+            spacing=8,
+            tight=True,
+        )
+        menu = ft.PopupMenuButton(
+            content=ft.Container(
+                summary,
+                bgcolor=ft.Colors.SURFACE_CONTAINER,
+                border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                border_radius=RADIUS,
+                padding=ft.Padding.symmetric(horizontal=8, vertical=6),
+            ),
+            key="account-profile-compact" if compact else "account-profile",
+            tooltip=f"Account menu for {self._username}",
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            menu_position=ft.PopupMenuPosition.UNDER,
+        )
+        self._profile_menus[compact] = menu
+        return menu
 
     async def _open_menu(self, _: ft.ControlEvent) -> None:
         if not self._closed:
@@ -265,6 +310,14 @@ class WorkspaceShell:
         if topic_id is not None:
             self.topic_id = topic_id
         self._active = destination
+        self._section_name.content = ft.Text(
+            destination.label,
+            key=destination.key,
+            max_lines=1,
+            overflow=ft.TextOverflow.ELLIPSIS,
+            color=ft.Colors.ON_SURFACE_VARIANT,
+            weight=ft.FontWeight.W_600,
+        )
         self._redraw = None
         self._notice.visible = False
         self._viewport.controls = [
@@ -291,23 +344,62 @@ class WorkspaceShell:
             ft.DropdownOption(route.key, route.label) for route in available
         ]
         self._compact_menu.value = self._active.key if self._active else None
-        self._wide_menu.controls = [
+        self._wide_menu.controls = []
+        self._add_navigation_group(
+            "Learning", tuple(route for route in available if route.key in _LEARNING_ROUTES)
+        )
+        self._add_navigation_group(
+            "Workspace", tuple(route for route in available if route.key not in _LEARNING_ROUTES)
+        )
+        for compact, menu in self._profile_menus.items():
+            menu.items = [
+                ft.PopupMenuItem(
+                    content=route.label,
+                    icon=route.icon,
+                    on_click=lambda _, key=route.key: self.run(lambda: self.go(key)),
+                )
+                for route in available
+                if route.key in {"settings", "about"}
+            ]
+            if compact:
+                menu.items.append(
+                    ft.PopupMenuItem(
+                        content="Sign out",
+                        icon=ft.Icons.LOGOUT,
+                        on_click=lambda _: self.close_session(),
+                    )
+                )
+
+    def _add_navigation_group(self, title: str, routes: tuple[Route, ...]) -> None:
+        if not routes:
+            return
+        self._wide_menu.controls.append(
+            ft.Container(
+                ft.Text(
+                    title, size=12, weight=ft.FontWeight.W_700, color=ft.Colors.ON_SURFACE_VARIANT
+                ),
+                padding=ft.Padding.only(left=12, top=10, bottom=4),
+            )
+        )
+        self._wide_menu.controls.extend(
             ft.TextButton(
                 route.label,
                 icon=route.icon,
-                tooltip="Current page" if route is self._active else route.label,
+                tooltip=f"{route.label} (current page)" if route is self._active else route.label,
                 style=button_style(
                     alignment=ft.Alignment.CENTER_LEFT,
                     color=ft.Colors.ON_SECONDARY_CONTAINER
                     if route is self._active
                     else ft.Colors.ON_SURFACE_VARIANT,
                     bgcolor=ft.Colors.SECONDARY_CONTAINER if route is self._active else None,
-                    icon_color=EMBER if route is self._active else ft.Colors.ON_SURFACE_VARIANT,
+                    icon_color=ft.Colors.PRIMARY
+                    if route is self._active
+                    else ft.Colors.ON_SURFACE_VARIANT,
                 ),
                 on_click=lambda _, key=route.key: self.run(lambda: self.go(key)),
             )
-            for route in available
-        ]
+            for route in routes
+        )
 
     def _select(self, _: ft.ControlEvent) -> None:
         route = self._compact_menu.value

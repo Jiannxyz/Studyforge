@@ -23,10 +23,12 @@ from security.recovery import restore_archive
 from services.academic_contracts import (
     AssessmentResultDraft,
     CourseDraft,
+    MasteryState,
     PreferencesInput,
     PreferencesView,
     SessionDraft,
     SessionStatus,
+    StudyActivity,
     TopicDraft,
 )
 from services.application_errors import (
@@ -73,6 +75,84 @@ def sign_in(database, username, password):
     desktop.accounts.sign_in(username=username, password=password)
     assert desktop.open_workspace() is not None, desktop.error
     return desktop
+
+
+def test_concurrent_retakes_append_to_the_same_assessment_and_preserve_undo(installation):
+    database, _, _ = installation
+    _, password = add_account(installation, "sample-retakes", "Student")
+    workspace = sign_in(database, "sample-retakes", password).accounts.workspace_services()
+    peer = sign_in(database, "sample-retakes", password).accounts.workspace_services()
+    course = workspace.courses.create_course(CourseDraft(code="RT", name="Retakes")).record
+    topic = workspace.topics.create_topic(course.course_id, TopicDraft(title="Practice")).record
+    day = date.today()
+    first = workspace.assessments.record_assessment_result(
+        topic.topic_id,
+        AssessmentResultDraft(assessment_name="Quiz", attempted_on=day, score_percent=50),
+    ).record
+    archived = workspace.assessments.record_assessment_result(
+        topic.topic_id,
+        AssessmentResultDraft(
+            assessment_name="QUIZ", attempted_on=day, score_percent=60, attempt_no=2
+        ),
+    ).record
+    receipt = workspace.assessments.delete_assessment_result(archived.result_id)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [
+            pool.submit(service.assessments.record_retake, first.result_id, day, grade)
+            for service, grade in ((workspace, 70), (peer, 80))
+        ]
+        retakes = [job.result().record for job in jobs]
+
+    assert {row.attempt_no for row in retakes} == {3, 4}
+    assert len({first.result_id, archived.result_id, *(row.result_id for row in retakes)}) == 4
+    workspace.undo.undo(receipt.undo_id)
+    assert {
+        row.attempt_no for row in workspace.assessments.list_assessment_results(topic.topic_id)
+    } == {1, 2, 3, 4}
+
+
+def test_learning_state_refreshes_after_completion_score_correction_delete_and_undo(installation):
+    database, _, _ = installation
+    _, password = add_account(installation, "sample-learning", "Student")
+    workspace = sign_in(database, "sample-learning", password).workspace
+    course = workspace.services.courses.create_course(
+        CourseDraft(code="LEARN", name="Learning practice")
+    ).record
+    topic = workspace.services.topics.create_topic(
+        course.course_id, TopicDraft(title="Recall")
+    ).record
+    day = date.today()
+    assert workspace.dashboard.refresh()
+    assert workspace.topics.load_topics(course.course_id)
+    assert workspace.planner.load_rankings()
+
+    def check(state, mastery):
+        for row in (
+            workspace.topics.topics[0],
+            workspace.dashboard.dashboard.ranked_topics[0],
+            workspace.planner.ranked_topics[0],
+        ):
+            assert (row.mastery_state, row.mastery_percent) == (state, mastery)
+
+    check(MasteryState.NOT_STARTED, None)
+    session = workspace.planner.create_session(topic.topic_id, day, 20)
+    assert workspace.planner.change_session_status(
+        session.record.session_id, SessionStatus.IN_PROGRESS
+    )
+    assert workspace.planner.change_session_status(
+        session.record.session_id, SessionStatus.COMPLETED, actual_minutes=15
+    )
+    check(MasteryState.LEARNING, None)
+    assert workspace.planner.ranked_topics[0].activity.kind is StudyActivity.RETRIEVAL_PRACTICE
+    new = workspace.assessments.record_assessment_result(topic.topic_id, "Quiz", day, 0)
+    check(MasteryState.WEAK, 0)
+    assert workspace.assessments.update_assessment_result(new.record.result_id, "Quiz", day, 80, 1)
+    check(MasteryState.MASTERED, 80)
+    deleted = workspace.assessments.delete_assessment_result(new.record.result_id)
+    check(MasteryState.LEARNING, None)
+    assert workspace.undo.undo(deleted.undo_id)
+    check(MasteryState.MASTERED, 80)
 
 
 def test_admin_account_projection_encryption_and_revocation(installation):

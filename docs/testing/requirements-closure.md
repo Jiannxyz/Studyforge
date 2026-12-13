@@ -8,15 +8,15 @@ Jian reports an extended submission deadline of December 12, 2026 at 11:59 PM Ph
 
 | Remaining work | Current owner | Status or prerequisite |
 | --- | --- | --- |
-| Review compliance changes | Jian prepares the PR. An available teammate reviews it. | Use `feat/final-compliance` as the review branch. Merge requires genuine teammate review. |
-| Final Dashboard summary and responsive acceptance | Jian | The R7 DataTable and Flet browser previews are ready for review on `feat/final-ui-qa`. Repeat at 360 and 1280 px from the reviewed Windows build. |
+| Review integrated changes | Jian prepares the next PR. An available teammate reviews it. | Compliance PR #7 and R7 UI PR #8 are merged. The new presentation pass is on `feat/premium-ui`. Record genuine teammate review for the next PR. |
+| Final Dashboard summary and responsive acceptance | Jian | R7 is integrated on `main`. The new Flet browser captures cover both widths and themes. Repeat at 360 and 1280 px from the reviewed Windows build. |
 | QA, CI and Windows tooling | Jian | Review existing QA tests, workflow and `scripts/package-windows.ps1` on the manuscript branch before adapting them. Reconcile both versions of `docs/evidence/coverage.txt`, `docs/evidence/pytest.txt`, `docs/testing/requirements.csv`, and `docs/testing/test_cases.csv` using the current candidate and approved requirements. |
 | Current Windows package and release preparation | Jian | Build from the reviewed candidate, verify on a separate Windows machine without Python, reproduce checksums, refresh screenshots and review the scan reports. The earlier QA evidence applies to its recorded baseline. |
 | CS 3110 manuscript and diagrams | Team. Jian coordinates integration. | Review the manuscript draft and evidence on `docs/cs3110-manuscript`. Reconcile with the approved SRS and final build. |
 | IAS verification, documents and recordings | Human team | Complete genuine gate, peer, authorship and submission evidence under the classroom rules. |
 | Classroom confirmation and release | Jian and team | Confirm roster and declarations. After review and acceptance, prepare both tags on the same commit, the required source ZIP, unlisted recordings and classroom submissions. |
 
-Preserve the separate QA and manuscript work while the compliance PR is reviewed. [Existing QA and manuscript branch](https://github.com/Jiannxyz/Studyforge/tree/docs/cs3110-manuscript)
+Reconcile the separate QA and manuscript work before the final Windows build. [Existing QA and manuscript branch](https://github.com/Jiannxyz/Studyforge/tree/docs/cs3110-manuscript)
 
 ## Closure branch verification
 
@@ -30,6 +30,13 @@ Preserve the separate QA and manuscript work while the compliance PR is reviewed
 - The Dashboard regression covers the empty denominator, unassessed topics and refresh after a score of zero. The production workflow covers the rendered table, form state during resize, persistent preferences and undo after restart. The AI screen regression covers task selection, in-flight rendering and quiz output.
 - Pytest passed all 349 tests on Python 3.12.10 and 3.14.7. The Python 3.14 run recorded 81.77% combined production coverage and 81.25% ViewModel and service branch coverage.
 - Ruff lint and formatting, `pip check` and the layer checker passed. Traceability covered 20 requirements and 29 test links, including both R7 regressions. The final native and clean-machine Windows walkthroughs are pending.
+
+## Desktop presentation follow-up
+
+- Flet browser previews with fictional records captured the updated sign-in, registration, Dashboard, Planner, and AI assistant at 360 and 1280 px in light and dark modes.
+- The Planner preview was generated through the production service. The Dashboard still uses the same R7 ViewModel and DataTable. [Before-and-after Dashboard screenshots](../../README.md#dashboard-screenshots)
+- Pytest passed 349 tests on Python 3.12 and 3.14. The Python 3.14 run measured 81.86% combined coverage and 81.25% ViewModel and service branch coverage. Ruff lint and formatting passed for the project source, tests and scripts.
+- GitHub Actions passed on integrated `main` at `b786be5`. The follow-up design branch requires its own CI and review. The earlier Windows ZIP matches its documented SHA-256 and predates this redesign. [Main CI run](https://github.com/Jiannxyz/Studyforge/actions/runs/48943663273)
 
 ## CCCS 106
 

@@ -13,9 +13,9 @@ from views.ui import (
     button_style,
     dropdown,
     feedback,
-    heading,
     mastery_meter,
     muted,
+    page_header,
     panel,
     prediction_evidence,
     risk_badge,
@@ -35,7 +35,11 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
         ((str(key), f"{row.title} · {course}") for key, (course, row) in vm.topics.items()),
         value=str(selected) if selected is not None else None,
     )
-    learning_context = ft.Column(spacing=8)
+    topic_caption = muted("")
+    learning_context = ft.Column(spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
+    topic_context = panel(
+        section_title("Learning context", ft.Icons.INSIGHTS_OUTLINED), learning_context
+    )
     material = text_field(label="Learning notes or context", multiline=True, max_length=6000)
     question = text_field(label="Your question", max_length=1000)
     answer = text_field(label="Your response", multiline=True, max_length=2000)
@@ -50,6 +54,9 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
     message = feedback()
     progress = ft.ProgressBar(visible=False)
     status = muted("")
+    response_hint = muted(
+        "Generate a response or open a saved one for the selected topic and task."
+    )
     questions = ft.Column(horizontal_alignment=ft.CrossAxisAlignment.STRETCH, spacing=GAP)
     summary = ft.Column(horizontal_alignment=ft.CrossAxisAlignment.STRETCH, spacing=GAP)
     answer_groups: list[ft.RadioGroup] = []
@@ -65,14 +72,20 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
         task = vm.task
         result = vm.result
         learning_context.controls = []
+        topic_caption.value = ""
         if vm.topic_id in vm.topics:
-            _, record = vm.topics[vm.topic_id]
+            course, record = vm.topics[vm.topic_id]
+            topic_caption.value = f"{record.title} · {course}"
             learning_context.controls.extend(
-                [actions(risk_badge(record.risk_level)), mastery_meter(record.mastery_percent)]
+                [
+                    actions(risk_badge(record.risk_level)),
+                    mastery_meter(record.mastery_percent, record.mastery_state),
+                ]
             )
             if record.prediction is not None:
                 learning_context.controls.append(prediction_evidence(record.prediction))
-        learning_context.visible = bool(learning_context.controls)
+        topic_context.visible = bool(learning_context.controls)
+        topic_caption.visible = topic_context.visible
         material.visible = task in (AITask.QUIZ, AITask.EXPLAIN, AITask.SUMMARIZE)
         question.visible = task == AITask.EXPLAIN
         practice.visible = answer.visible = task == AITask.FEEDBACK
@@ -108,6 +121,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
                         panel(section_title(f"{number}. {item.question}"), choices)
                     )
         status.visible = result is not None
+        response_hint.visible = result is None
         summary.controls = []
         if result is None:
             return
@@ -133,6 +147,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
                             f"Practice score {vm.score:.2f}%", ft.Icons.FACT_CHECK_OUTLINED
                         ),
                         ft.ProgressBar(value=vm.score / 100),
+                        muted("This score is for self-study."),
                     ),
                     *[
                         panel(
@@ -238,42 +253,58 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
     render()
     return ft.Column(
         [
-            heading("AI Study Assistant"),
-            muted(
-                "Practice retrieval, explain a topic, summarize material, or get answer feedback."
+            page_header(
+                "AI Study Assistant",
+                "Practice retrieval, explain a topic, summarize material, or get answer feedback.",
             ),
-            panel(
-                section_title("Target study topic", ft.Icons.SEARCH),
-                topic,
-                learning_context,
-                *(
-                    [muted("Add a study topic before using the assistant.")]
-                    if not vm.topics
-                    else []
-                ),
+            ft.ResponsiveRow(
+                [
+                    panel(
+                        section_title("Task setup", ft.Icons.TUNE),
+                        topic,
+                        topic_caption,
+                        *(
+                            [muted("Add a study topic before using the assistant.")]
+                            if not vm.topics
+                            else []
+                        ),
+                        task_picker,
+                        material,
+                        question,
+                        practice,
+                        answer,
+                        difficulty,
+                        count,
+                        muted(
+                            "With your consent, Gemini receives the topic title and your input. "
+                            "Use non-sensitive material and verify generated answers."
+                        ),
+                        consent,
+                        actions(generate_button, saved_button),
+                        progress,
+                        message,
+                        col={"xs": 12, "md": 5},
+                    ),
+                    ft.Column(
+                        [
+                            panel(
+                                section_title("Response", ft.Icons.AUTO_AWESOME_OUTLINED),
+                                response_hint,
+                                status,
+                                highlight=True,
+                            ),
+                            questions,
+                            summary,
+                            topic_context,
+                        ],
+                        spacing=GAP,
+                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                        col={"xs": 12, "md": 7},
+                    ),
+                ],
+                spacing=GAP,
+                run_spacing=GAP,
             ),
-            muted(
-                "Gemini receives the selected topic title and your input when you give permission. "
-                "Use fictional or non-sensitive material and verify generated answers. "
-                "Practice scores are self-study results."
-            ),
-            panel(
-                section_title("AI learning tasks", ft.Icons.AUTO_AWESOME_OUTLINED),
-                task_picker,
-                material,
-                question,
-                practice,
-                answer,
-                difficulty,
-                count,
-                consent,
-                actions(generate_button, saved_button),
-                progress,
-                message,
-            ),
-            status,
-            questions,
-            summary,
         ],
         spacing=GAP,
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,

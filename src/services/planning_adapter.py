@@ -21,7 +21,7 @@ from services.academic_contracts import (
     StudySessionView,
     TopicRecord,
 )
-from services.learning_engine import LearningRisk, TopicInput
+from services.learning_engine import REVIEW_INTERVAL_DAYS, LearningRisk, TopicInput
 from services.scheduler import plan_study
 
 
@@ -80,6 +80,7 @@ def _engine_inputs(snapshot: AcademicSnapshot, reference: date) -> dict[int, Top
     scores = defaultdict(list)
     reviews = defaultdict(list)
     latest = {}
+    completed = set()
     for result in _active_results(snapshot):
         scores[result.topic_id].append(result.score_percent)
         reviews[result.topic_id].append(result.attempted_on)
@@ -91,6 +92,7 @@ def _engine_inputs(snapshot: AcademicSnapshot, reference: date) -> dict[int, Top
             continue
         if session.status == SessionStatus.COMPLETED:
             reviews[session.topic_id].append(day)
+            completed.add(session.topic_id)
         previous = latest.get(session.topic_id)
         if previous is None or (session.outcome_at, session.session_id) > (
             previous.outcome_at,
@@ -101,7 +103,8 @@ def _engine_inputs(snapshot: AcademicSnapshot, reference: date) -> dict[int, Top
     inputs = {}
     for topic in snapshot.topics:
         last_review = max(reviews[topic.topic_id], default=None)
-        urgency = 1.0 if last_review is None else min(1.0, (reference - last_review).days / 7)
+        elapsed = (reference - last_review).days if last_review is not None else None
+        urgency = 1.0 if elapsed is None else min(1.0, elapsed / REVIEW_INTERVAL_DAYS)
         last = latest.get(topic.topic_id)
         topic_scores = tuple(scores[topic.topic_id])
         inputs[topic.topic_id] = TopicInput(
@@ -112,6 +115,8 @@ def _engine_inputs(snapshot: AcademicSnapshot, reference: date) -> dict[int, Top
             urgency,
             last is not None and last.status == SessionStatus.MISSED,
             predictions.get(topic.topic_id),
+            days_since_review=elapsed,
+            has_completed_study=topic.topic_id in completed,
         )
     return inputs
 
@@ -144,6 +149,8 @@ def rank_topics(snapshot: AcademicSnapshot, course_id: int | None = None) -> lis
                 evidence.last_session_missed,
                 rec.explanation,
                 evidence.prediction,
+                rec.mastery_state,
+                rec.activity,
             )
         )
     return rows
@@ -188,7 +195,14 @@ def preview_plan(
             rec = share.recommendation
             key = int(rec.topic_id)
             allocations.append(
-                PlanAllocation(key, titles[key], share.minutes, 100 * rec.priority, rec.explanation)
+                PlanAllocation(
+                    key,
+                    titles[key],
+                    share.minutes,
+                    100 * rec.priority,
+                    rec.explanation,
+                    activity=rec.activity,
+                )
             )
     allocated = sum(row.allocated_minutes for row in allocations)
     return PlanPreview(

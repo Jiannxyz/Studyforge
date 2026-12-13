@@ -3,7 +3,7 @@
 import flet as ft
 
 from app_info import APP_NAME, VERSION
-from views.ui import GAP, NAVY, brand, heading, muted, panel, section_title
+from views.ui import BRAND_SURFACE, GAP, brand, heading, muted, panel, section_title
 
 TEAM = ("Jian Alvarez", "Christian Enzo Sta. Cruz", "Arvin Opiana", "Victoria Casey Alano")
 
@@ -37,7 +37,7 @@ def build_about_view(*, public: bool = False) -> ft.Column:
                             brand("wordmark", light_ink=True, size=16),
                         ],
                     ),
-                    bgcolor=NAVY,
+                    bgcolor=BRAND_SURFACE,
                     border_radius=12,
                     padding=12,
                     tooltip=APP_NAME,

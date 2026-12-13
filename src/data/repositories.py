@@ -345,6 +345,33 @@ class AssessmentResultRepository:
         rows = self._read(_ACTIVE_ASSESSMENT_RESULTS + " AND r.result_id = ?", result_id)
         return rows[0] if rows else None
 
+    def create_retake(
+        self, result_id: int, attempted_on: date, score_percent: float, *, as_of: date
+    ) -> AssessmentResultView:
+        """Append to the assessment's attempt series inside a reserved write transaction."""
+        source = self.get(result_id)
+        if source is None:
+            raise NotFoundError("This record is unavailable.")
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                (highest,) = cursor.execute(
+                    """
+                    SELECT MAX(attempt_no) FROM assessment_results
+                    WHERE topic_id = ? AND assessment_name_key = ?
+                    """,
+                    (source.topic_id, source.assessment_name.casefold()),
+                ).fetchone()
+        except sqlite3.Error as error:
+            raise PersistenceError("The assessment results could not be read.") from error
+        # Archived attempts keep their number so a later undo can restore them.
+        draft = AssessmentResultDraft(
+            assessment_name=source.assessment_name,
+            attempted_on=attempted_on,
+            score_percent=score_percent,
+            attempt_no=highest + 1,
+        )
+        return self.create(source.topic_id, draft, as_of=as_of)
+
     def list(self, topic_id: int, search: str = "") -> list[AssessmentResultView]:
         """Return matching attempts ordered by attempt date and then result ID."""
         _validate_id(topic_id, "topic ID")

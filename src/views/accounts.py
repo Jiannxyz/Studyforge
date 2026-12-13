@@ -10,11 +10,9 @@ from services.account_port import RegistrationUnavailableError, StudentRegistrat
 from services.application_errors import ApplicationError
 from views.about import build_about_view
 from views.ui import (
-    EDITORIAL,
-    EMBER,
+    BRAND_SURFACE,
     GAP,
-    HERO_TEXT,
-    NAVY,
+    RADIUS,
     brand,
     button,
     button_style,
@@ -337,65 +335,17 @@ def build_student_registration_view(
 
 
 def _entry_layout(content: ft.Control) -> ft.Container:
-    """Apply the prototype's branded card and wide-screen cover to an entry view."""
-    brand_lockup = ft.Container(
-        ft.Column(
-            [brand("crest", size=76), brand("wordmark", size=19)],
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=12,
-        ),
-        bgcolor="#F6F7FB",
-        border_radius=16,
-        padding=20,
-    )
-    card = panel(brand_lockup, content)
-    card.width = 460
-    card.border_radius = 24
-    cover = ft.Container(
-        ft.Column(
-            [
-                brand("crest", light_ink=True, size=146),
-                brand("wordmark", light_ink=True, size=25),
-                ft.Text(
-                    "See what needs your attention, plan your study time, "
-                    "and track your progress as you practise.",
-                    font_family=EDITORIAL,
-                    size=17,
-                    color=HERO_TEXT,
-                    width=310,
-                ),
-            ],
-            spacing=22,
-            horizontal_alignment=ft.CrossAxisAlignment.START,
-            alignment=ft.MainAxisAlignment.CENTER,
-        ),
-        bgcolor=NAVY,
-        gradient=ft.LinearGradient(
-            begin=ft.Alignment.TOP_RIGHT,
-            end=ft.Alignment.BOTTOM_LEFT,
-            colors=["#1C1570", NAVY, "#3A1B2F"],
-        ),
-        border_radius=24,
-        border=ft.Border(bottom=ft.BorderSide(4, EMBER)),
-        padding=36,
-        height=610,
-        visible=False,
-        expand=True,
-    )
-
-    def resize(event: ft.LayoutSizeChangeEvent) -> None:
-        wide = event.width >= 900
-        if cover.visible != wide:
-            cover.visible = wide
-            cover.update()
-
-    return ft.Container(
+    """Keep the account form readable with one compact brand lockup."""
+    identity = ft.Container(
         ft.Row(
-            [cover, ft.Container(card, alignment=ft.Alignment.CENTER, expand=True)],
+            [brand("crest", light_ink=True, size=46), brand("wordmark", light_ink=True, size=19)],
+            spacing=12,
             alignment=ft.MainAxisAlignment.CENTER,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=GAP,
         ),
-        alignment=ft.Alignment.CENTER,
-        on_size_change=resize,
+        bgcolor=BRAND_SURFACE,
+        border_radius=RADIUS,
+        padding=16,
     )
+    card = panel(identity, content)
+    card.width = 460
+    return card

@@ -6,6 +6,9 @@ from fractions import Fraction
 
 from ml.contracts import LearningRisk as LearningRisk
 from ml.contracts import RiskPrediction
+from services.academic_contracts import ActivityRecommendation, MasteryState, StudyActivity
+
+REVIEW_INTERVAL_DAYS = 7
 
 
 def _in_range(value: object, maximum: int) -> bool:
@@ -23,6 +26,8 @@ class TopicInput:
     review_urgency: float
     last_session_missed: bool = False
     prediction: RiskPrediction | None = None
+    days_since_review: int | None = None
+    has_completed_study: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.topic_id, str) or not self.topic_id.strip():
@@ -37,6 +42,12 @@ class TopicInput:
             raise ValueError("review_urgency must be a finite number from 0 to 1")
         if type(self.last_session_missed) is not bool:
             raise ValueError("last_session_missed must be a boolean")
+        if self.days_since_review is not None and (
+            type(self.days_since_review) is not int or self.days_since_review < 0
+        ):
+            raise ValueError("days_since_review must be a nonnegative whole number or None")
+        if type(self.has_completed_study) is not bool:
+            raise ValueError("has_completed_study must be a boolean")
 
 
 @dataclass(frozen=True)
@@ -48,6 +59,50 @@ class TopicRecommendation:
     risk: LearningRisk
     priority: float
     explanation: str
+    mastery_state: MasteryState
+    activity: ActivityRecommendation
+
+
+def _mastery_state(mastery: Fraction | None, has_completed_study: bool) -> MasteryState:
+    if mastery is None:
+        return MasteryState.LEARNING if has_completed_study else MasteryState.NOT_STARTED
+    if mastery < 60:
+        return MasteryState.WEAK
+    if mastery < 80:
+        return MasteryState.DEVELOPING
+    return MasteryState.MASTERED
+
+
+def _activity(
+    topic: TopicInput, mastery: MasteryState, risk: LearningRisk
+) -> ActivityRecommendation:
+    if mastery == MasteryState.NOT_STARTED:
+        reason = "Begin with the key ideas before testing recall."
+        if topic.last_session_missed:
+            reason = "Use this block to make up the missed initial study session."
+        return ActivityRecommendation(StudyActivity.CONCEPT_REVIEW, reason)
+
+    elapsed = topic.days_since_review
+    due = elapsed is not None and elapsed >= REVIEW_INTERVAL_DAYS
+    if due:
+        timing = f"Review is due: {elapsed} days since the last assessment or completed session."
+        if topic.last_session_missed:
+            timing += " The latest session was missed."
+    elif topic.last_session_missed:
+        timing = "The latest session was missed. Use this block to revisit the topic."
+    else:
+        timing = ""
+
+    if mastery in (MasteryState.WEAK, MasteryState.LEARNING) or risk == LearningRisk.HIGH:
+        reason = timing or "Test what you can recall and use the results to identify gaps."
+        return ActivityRecommendation(StudyActivity.RETRIEVAL_PRACTICE, reason)
+    if due:
+        return ActivityRecommendation(StudyActivity.DISTRIBUTED_REVIEW, timing)
+    if topic.last_session_missed:
+        return ActivityRecommendation(StudyActivity.RETRIEVAL_PRACTICE, timing)
+    return ActivityRecommendation(
+        StudyActivity.CONCEPT_REVIEW, "Reinforce the key ideas while the last review is recent."
+    )
 
 
 def _recommend(topic: TopicInput) -> TopicRecommendation:
@@ -92,12 +147,15 @@ def _recommend(topic: TopicInput) -> TopicRecommendation:
         priority = 0.85 * float(priority) + 0.15 * topic.prediction.expected_risk
         explanation += f" Trained model estimates {risk.value}; model risk weighs 15%."
 
+    mastery_state = _mastery_state(mastery, topic.has_completed_study)
     return TopicRecommendation(
         topic.topic_id,
         float(mastery) if mastery is not None else None,
         risk,
         float(priority),
         explanation,
+        mastery_state,
+        _activity(topic, mastery_state, risk),
     )
 
 

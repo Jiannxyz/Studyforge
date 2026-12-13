@@ -4,11 +4,13 @@ from datetime import date
 
 import flet as ft
 
-from ml.contracts import LearningRisk
 from services.academic_contracts import (
+    ActivityRecommendation,
+    PlanAllocation,
     PlanSubmissionView,
     RankedTopic,
     SessionStatus,
+    StudyActivity,
     StudySessionView,
 )
 from services.application_errors import ApplicationError
@@ -25,6 +27,7 @@ from views.ui import (
     heading,
     mastery_meter,
     muted,
+    page_header,
     panel,
     parse_optional_date,
     prediction_evidence,
@@ -54,36 +57,54 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
     )
     saved_budget = muted("")
     body = ft.Column(spacing=GAP, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
+    plan_preview = ft.Column(
+        spacing=GAP, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, col={"xs": 12, "md": 7}
+    )
     editable = ctx.permits("session:write")
     submitted: list[PlanSubmissionView] = []
     submission_error: str | None = None
+
+    def activity_details(
+        topic_id: int, activity: ActivityRecommendation | None
+    ) -> list[ft.Control]:
+        if activity is None:
+            return []
+        details: list[ft.Control] = [section_title(activity.kind.value), muted(activity.reason)]
+        if (
+            activity.kind is StudyActivity.RETRIEVAL_PRACTICE
+            and workspace.ai is not None
+            and ctx.permits("topic:read")
+        ):
+            details.append(
+                actions(
+                    button(
+                        "Practice this topic",
+                        lambda: ctx.run(lambda: ctx.go("ai", topic_id=topic_id)),
+                    )
+                )
+            )
+        return details
 
     def recommendation(row: RankedTopic) -> ft.Container:
         details = [
             section_title(f"{row.rank}. {row.topic_title}"),
             actions(risk_badge(row.risk_level)),
             muted(f"{row.course_name} · {row.priority_percent:.1f}% priority"),
-            mastery_meter(row.mastery_percent),
+            mastery_meter(row.mastery_percent, row.mastery_state),
+            *activity_details(row.topic_id, row.activity),
             ft.Text(row.explanation),
         ]
         if row.prediction is not None:
             details.append(prediction_evidence(row.prediction))
-        if (
-            workspace.ai is not None
-            and ctx.permits("topic:read")
-            and row.risk_level == LearningRisk.HIGH
-        ):
-            details.append(
-                actions(
-                    button(
-                        "Practice this topic",
-                        lambda: ctx.run(
-                            lambda: ctx.go("ai", course_id=row.course_id, topic_id=row.topic_id)
-                        ),
-                    )
-                )
-            )
         return risk_panel(row.risk_level, *details)
+
+    def allocation(row: PlanAllocation) -> ft.Container:
+        return panel(
+            section_title(row.topic_title),
+            muted(f"{row.allocated_minutes} min · {row.priority_percent:.1f}% priority"),
+            *activity_details(row.topic_id, row.activity),
+            ft.Text(row.explanation),
+        )
 
     def load_submissions() -> None:
         nonlocal submission_error
@@ -138,9 +159,16 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
     def render() -> None:
         saved_budget.value = f"Saved daily budget: {vm.default_budget_minutes} min"
         data = vm.preview
-        controls = [feedback(vm.preview_error), feedback(vm.save_error), feedback(vm.ranking_error)]
-        if data is not None:
-            controls.append(
+        plan_preview.controls = [feedback(vm.preview_error), feedback(vm.save_error)]
+        if data is None:
+            plan_preview.controls.append(
+                panel(
+                    section_title("Plan preview", ft.Icons.ASSIGNMENT),
+                    muted("Choose a date and generate a preview to see your allocated study time."),
+                )
+            )
+        else:
+            plan_preview.controls.append(
                 panel(
                     section_title(f"Preview for {data.plan_date:%d %b %Y}", ft.Icons.ASSIGNMENT),
                     muted(
@@ -149,36 +177,27 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
                     ),
                     ft.Text(
                         f"{data.allocated_minutes} min allocated · "
-                        f"{data.unallocated_minutes} min unallocated"
+                        f"{data.unallocated_minutes} min unallocated",
+                        theme_style=ft.TextThemeStyle.TITLE_MEDIUM,
                     ),
                     *(
-                        [
-                            panel(
-                                section_title(row.topic_title),
-                                muted(
-                                    f"{row.allocated_minutes} min · "
-                                    f"{row.priority_percent:.1f}% priority"
-                                ),
-                                ft.Text(row.explanation),
-                            )
-                            for row in data.allocations
-                        ]
+                        [allocation(row) for row in data.allocations]
                         or [muted("No study time can be allocated for this plan.")]
                     ),
+                    highlight=True,
                 )
             )
         save_button.disabled = not vm.can_save
         submit_button.visible = editable and vm.last_saved_preview_ref is not None
-        controls.extend(
-            [
-                section_title("Adaptive priority queue", ft.Icons.LOW_PRIORITY),
-                *(
-                    [recommendation(row) for row in vm.ranked_topics]
-                    or [panel(muted("Add a topic to see adaptive recommendations."))]
-                ),
-            ]
-        )
-        controls.append(feedback(submission_error))
+        controls = [
+            feedback(vm.ranking_error),
+            section_title("Adaptive priority queue", ft.Icons.LOW_PRIORITY),
+            *(
+                [recommendation(row) for row in vm.ranked_topics]
+                or [panel(muted("Add a topic to see adaptive recommendations."))]
+            ),
+            feedback(submission_error),
+        ]
         if submitted:
             controls.append(
                 panel(
@@ -207,20 +226,30 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
     ctx.watch(render)
     return ft.Column(
         [
-            heading("Study planner"),
-            panel(
-                section_title("Daily study plan", ft.Icons.CALENDAR_MONTH_OUTLINED),
-                day_row,
-                saved_budget,
-                budget,
-                actions(
-                    button(
-                        "Generate preview", lambda: ctx.run(preview), icon=ft.Icons.AUTO_AWESOME
+            page_header("Study planner", "Allocate study time to your highest-priority topics."),
+            ft.ResponsiveRow(
+                [
+                    panel(
+                        section_title("Daily study plan", ft.Icons.CALENDAR_MONTH_OUTLINED),
+                        day_row,
+                        saved_budget,
+                        budget,
+                        actions(
+                            button(
+                                "Generate preview",
+                                lambda: ctx.run(preview),
+                                icon=ft.Icons.AUTO_AWESOME,
+                            ),
+                            save_button,
+                            submit_button,
+                            button("Study sessions", lambda: ctx.run(lambda: ctx.go("sessions"))),
+                        ),
+                        col={"xs": 12, "md": 5},
                     ),
-                    save_button,
-                    submit_button,
-                    button("Study sessions", lambda: ctx.run(lambda: ctx.go("sessions"))),
-                ),
+                    plan_preview,
+                ],
+                spacing=GAP,
+                run_spacing=GAP,
             ),
             body,
         ],

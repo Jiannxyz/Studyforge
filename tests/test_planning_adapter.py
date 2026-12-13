@@ -9,8 +9,10 @@ from services import learning_engine
 from services.academic_contracts import (
     AssessmentResultView,
     CourseView,
+    MasteryState,
     PreferencesView,
     SessionStatus,
+    StudyActivity,
     StudySessionView,
     TopicRecord,
 )
@@ -68,6 +70,63 @@ def test_seven_day_review(offset, expected):
     snapshot = replace(BASE, results=(result(1, 100, DAY - timedelta(days=offset)),))
     (row,) = rank_topics(snapshot)
     assert row.review_urgency == expected
+
+
+@pytest.mark.parametrize(
+    ("score", "state"),
+    [
+        (None, MasteryState.NOT_STARTED),
+        (0, MasteryState.WEAK),
+        (59.99, MasteryState.WEAK),
+        (60, MasteryState.DEVELOPING),
+        (79.99, MasteryState.DEVELOPING),
+        (80, MasteryState.MASTERED),
+        (100, MasteryState.MASTERED),
+    ],
+)
+def test_mastery_thresholds_distinguish_a_real_zero_from_missing(score, state):
+    snapshot = BASE if score is None else replace(BASE, results=(result(1, score),))
+    (row,) = rank_topics(snapshot)
+    assert row.mastery_percent == score
+    assert row.mastery_state is state
+
+
+def test_review_changes_from_initial_learning_to_due_and_resets_with_activity():
+    (initial,) = preview().allocations
+    assert initial.activity.kind is StudyActivity.CONCEPT_REVIEW
+
+    instant = datetime(2026, 12, 3, 9, tzinfo=UTC)
+    learned = replace(
+        BASE,
+        sessions=(session(1, SessionStatus.COMPLETED, actual=12, outcome=instant),),
+    )
+    (row,) = rank_topics(learned)
+    assert row.mastery_state is MasteryState.LEARNING and row.mastery_percent is None
+    assert row.activity.kind is StudyActivity.RETRIEVAL_PRACTICE
+
+    assessed = replace(learned, results=(result(1, 80),))
+    day_six, day_seven = (DAY + timedelta(days=n) for n in (6, 7))
+    (early,) = preview(assessed, day=day_six).allocations
+    (due,) = preview(assessed, day=day_seven).allocations
+    assert early.activity.kind is StudyActivity.CONCEPT_REVIEW
+    assert due.activity.kind is StudyActivity.DISTRIBUTED_REVIEW
+    assert "7 days" in due.activity.reason
+
+    updated = replace(
+        assessed,
+        as_of_date=day_six,
+        sessions=(
+            session(
+                2,
+                SessionStatus.COMPLETED,
+                day=day_six,
+                actual=12,
+                outcome=instant + timedelta(days=6),
+            ),
+        ),
+    )
+    (reset,) = preview(updated, day=day_seven).allocations
+    assert reset.activity.kind is StudyActivity.CONCEPT_REVIEW
 
 
 def test_plan_date_controls_both_urgencies_but_future_evidence_is_excluded():
