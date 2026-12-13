@@ -532,6 +532,69 @@ def _create_account_view(root, dialogs, username, password, admin_password, role
     assert not dialogs
 
 
+def test_production_desktop_dashboard_refreshes_risk_table_in_place(
+    installation, administrator, monkeypatch
+):
+    admin, admin_password = administrator
+    _, password = add_account(admin.accounts, admin_password, "risk-student", {"Student"})
+    student = sign_in(installation, "risk-student", password)
+    services = student.accounts.workspace_services()
+    page, root, _ = _desktop(installation, monkeypatch)
+    _sign_in_view(root, "risk-student", password)
+
+    table_labels = ("On Track", "Moderate Risk", "High Risk", "Unassessed")
+    assert _risk_rows(root) == [(label, "0", "—") for label in table_labels]
+    course = services.courses.create_course(
+        CourseDraft(code="QA-RISK", name="Fictional risk course")
+    ).record
+    topics = [
+        services.topics.create_topic(course.course_id, TopicDraft(title=title)).record
+        for title in ("First topic", "Second topic", "Third topic")
+    ]
+    for topic, score in zip(topics[:2], (95, 70), strict=True):
+        services.assessments.record_assessment_result(
+            topic.topic_id,
+            AssessmentResultDraft(
+                assessment_name="Fictional assessment",
+                attempted_on=date.today(),
+                score_percent=score,
+            ),
+        )
+
+    _click(root, "Refresh")
+    assert _risk_rows(root) == [
+        ("On Track", "1", "33.3%"),
+        ("Moderate Risk", "1", "33.3%"),
+        ("High Risk", "0", "0.0%"),
+        ("Unassessed", "1", "33.3%"),
+    ]
+    next(
+        node
+        for node in _walk(root)
+        if isinstance(node, ft.Chip) and node.label.value == "Unassessed"
+    ).on_select(None)
+    assert any(text.endswith(". Third topic") for text in _texts(root) if text)
+
+    services.assessments.record_assessment_result(
+        topics[2].topic_id,
+        AssessmentResultDraft(
+            assessment_name="Fictional assessment", attempted_on=date.today(), score_percent=0
+        ),
+    )
+    page.width = 360
+    page.on_resize(None)
+    _click(root, "Refresh")
+    assert _risk_rows(root) == [
+        ("On Track", "1", "33.3%"),
+        ("Moderate Risk", "1", "33.3%"),
+        ("High Risk", "1", "33.3%"),
+        ("Unassessed", "0", "0.0%"),
+    ]
+    assert "No recommendations match this filter." in _texts(root)
+    assert student.sign_out()
+    page.on_disconnect(None)
+
+
 def test_production_desktop_student_workflow_and_restart(installation, monkeypatch):
     page, root, dialogs = _desktop(installation, monkeypatch)
     password = secrets.token_urlsafe(32)
@@ -635,9 +698,27 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     filters["High Risk"].on_select(None)
     assert "1. Fictional practice" in _texts(root)
     _select(root, "Navigate", "planner", notify=True)
-    _field(root, "Minute budget override (optional)", "30")
+    budget = _find(root, ft.TextField, "Minute budget override (optional)")
+    budget.value = "30"
     _click(root, "Generate preview")
     assert "30 min allocated · 0 min unallocated" in _texts(root)
+    save_plan = _find(root, ft.Button, "Save plan")
+    assert not save_plan.disabled
+    page.width = 1280
+    page.on_resize(None)
+    assert _find(root, ft.TextField, "Minute budget override (optional)") is budget
+    assert budget.value == "30" and not save_plan.disabled
+    budget.value = "-1"
+    budget.on_change(None)
+    assert save_plan.disabled and "30 min allocated · 0 min unallocated" not in _texts(root)
+    _click(root, "Generate preview")
+    assert "Enter a whole-minute budget from 0 to 1440." in _texts(root)
+    assert save_plan.disabled
+    page.width = 360
+    page.on_resize(None)
+    budget.value = "30"
+    budget.on_change(None)
+    _click(root, "Generate preview")
     _click(root, "Save plan")
     _select(root, "Navigate", "sessions", notify=True)
     _click(root, "Start")
@@ -681,6 +762,13 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     _click(dialogs[-1], "Restore")
     _click(root, "Assessments")
     assert "Fictional quiz" in _texts(root)
+    _click(_card(root, "Fictional quiz"), "Retake")
+    retake_form = dialogs[-1]
+    assert _find(retake_form, ft.TextField, "Assessment name").disabled
+    assert _find(retake_form, ft.TextField, "Score (%)").value == ""
+    _field(retake_form, "Score (%)", "80")
+    _click(retake_form, "Save")
+    assert {"0.0% · Attempt 1", "80.0% · Attempt 2"} <= _texts(root)
     _account_action(root, "Sign out")(None)
     assert "Sign in" in _texts(root)
     assert not any(isinstance(node, ft.DataTable) for node in _walk(root))
