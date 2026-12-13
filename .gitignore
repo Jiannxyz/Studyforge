@@ -18,7 +18,25 @@ dist/
 studyforge.log.*
 .vscode/
 .idea/
+*.code-workspace
 .DS_Store
 .studyforge-keys.json
 .studyforge-audit-checkpoint.json
 .studyforge-audit-*.tmp
+
+# Local agent instructions, tools and prompts
+/AGENTS.md
+/.agents/
+/.codex/
+/CLAUDE.md
+/.claude/
+/.cursor/
+/.cursorrules
+/.prompts/
+/PROMPT.md
+/PROMPTS.md
+
+# Working plans and design experiments
+/IMPLEMENTATION_ROADMAP.md
+/StudyForge_Project_Playbook.md
+/design/stitch_studyforge_academic_dashboard_redesign/
