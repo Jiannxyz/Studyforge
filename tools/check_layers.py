@@ -1,4 +1,11 @@
-"""Check StudyForge imports against the combined project's layer boundaries."""
+"""Check StudyForge imports against the combined project's layer boundaries.
+
+Adapted from the CS 3110 Laboratory Learning Task 5 ``check_layers.py``.
+The original presentation/services/data map is extended for the combined
+Flet, MVVM, service, repository, security, and local-ML architecture.  The
+documented exceptions in ADR-0001 are deliberately checked rather than
+silently ignored.
+"""
 
 import argparse
 import ast

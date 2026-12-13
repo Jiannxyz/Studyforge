@@ -1,0 +1,13 @@
+classDiagram
+  class CourseView { +int course_id +str code +str name }
+  class TopicRecord { +int topic_id +int course_id +str title +int difficulty }
+  class AssessmentResultView { +int result_id +int topic_id +int attempt_no +float score_percent }
+  class StudySessionView { +int session_id +int topic_id +SessionStatus status +int planned_minutes }
+  class PlanPreview { +str preview_ref +date plan_date +PlanAllocation[] allocations }
+  class PreferencesView { +int daily_budget_minutes +Theme theme }
+  class TopicRecommendation { +float mastery_percent +LearningRisk risk +float priority }
+  CourseView "1" --> "0..*" TopicRecord
+  TopicRecord "1" --> "0..*" AssessmentResultView
+  TopicRecord "1" --> "0..*" StudySessionView
+  TopicRecord ..> TopicRecommendation : produces
+  PlanPreview "1" --> "0..*" PlanAllocation

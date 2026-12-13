@@ -1,0 +1,9 @@
+id,risk,category,probability,impact,probability_pct,cost_hours
+R-01,Independent clean-machine Windows behavior remains unverified,release,4,5,60,8
+R-02,Keyboard-only accessibility verification remains incomplete,quality,4,4,60,5
+R-03,Representative UAT and original elicitation records are unavailable,evidence,5,5,70,8
+R-04,Four-member roster and combined-project declarations are not confirmed,governance,5,5,80,6
+R-05,Provider configuration or network failure prevents new AI generation,integration,3,4,45,4
+R-06,OULAD proxy-data limits local model generalization,model,3,4,45,4
+R-07,Source manuscript evidence and release tag may diverge,configuration,3,5,50,5
+R-08,Required human IAS records cannot be authored by automation,integrity,5,5,80,10

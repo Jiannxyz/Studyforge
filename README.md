@@ -167,7 +167,7 @@ GitHub Actions runs `pip check`, Ruff lint and pytest on Windows on pushes and p
 For the dependency and source scans, install Bandit and pip-audit into a separate tools environment. Run the commands from the repository root using that environment. Victoria reviews findings and places the reviewed reports in `security/` for release.
 
 ```text
-python -m bandit -r src scripts -o security/bandit_report.txt
+python -m bandit -r . -x "./tests,./.venv" -f txt -o security/bandit_report.txt
 python -m pip_audit -r requirements.txt -o security/pip_audit.txt
 ```
 
@@ -189,7 +189,7 @@ The data layer uses parameterized SQL and foreign keys. The security boundary ch
 
 ## Build, install and report issues
 
-The target is a standalone Windows x64 build of StudyForge 1.0.0. The local candidate documents show checksums and test history for earlier builds. The final release and its checksums are pending. [Release candidate evidence](docs/release/ml-ai-candidate.md) · [GitHub Releases](https://github.com/Jiannxyz/Studyforge/releases)
+The standalone Windows x64 candidate is built and checksummed. Independent acceptance on a machine without Python and publication of the final release are pending. [Candidate provenance and acceptance checklist](docs/release/finalization-candidate.md) · [GitHub Releases](https://github.com/Jiannxyz/Studyforge/releases)
 
 From the repository root in Windows PowerShell with the project environment active:
 
@@ -222,7 +222,7 @@ Accounts and records belong to one SQLite installation. ML benchmark performance
 
 ## Software Engineering (CS 3110)
 
-Use the [local traceability inputs](docs/testing/requirements.csv) and [pytest case links](docs/testing/test_cases.csv) when reconciling the final SRS, RTM, and manuscript. The original laboratory files, M2 issue list, approved SRS, UAT records, manuscript PDF and recording remain team deliverables.
+The [candidate manuscript DOCX](docs/CS3110_AASA_Capstone_Manuscript.docx) and [verified PDF export](docs/CS3110_AASA_Capstone_Manuscript.pdf) accompany the [requirements matrix](docs/testing/requirements.csv), [test case links](docs/testing/test_cases.csv) and [engineering evidence](docs/evidence/). Reconciliation with the approved SRS and original labs, actual M2 self-review, representative UAT and the recording remain team deliverables. [M2 self-review issue filter](https://github.com/Jiannxyz/Studyforge/issues?q=is%3Aissue+label%3Aself-review)
 
 ```text
 python -m coverage run --branch -m pytest -q --no-cov > docs/evidence/pytest.txt

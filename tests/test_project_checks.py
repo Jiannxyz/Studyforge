@@ -41,17 +41,17 @@ def test_trace_checker_reports_duplicate_ids_and_unverified_links(tmp_path):
     requirements = tmp_path / "requirements.csv"
     tests = tmp_path / "test_cases.csv"
     requirements.write_text(
-        "requirement_id,title,design_ref,code_ref\n"
+        "req_id,description,design_ref,code_ref\n"
         "APP-01,First,docs/design.md,src/flow.py\n"
         "APP-01,Duplicate,docs/design.md,src/missing.py\n"
         "APP-02,Second,docs/design.md,src/flow.py\n",
         encoding="utf-8",
     )
     tests.write_text(
-        "test_id,requirement_id,pytest_node\n"
-        "TC-01,APP-01,tests/test_flow.py::test_valid\n"
-        "TC-02,APP-02,tests/test_flow.py::test_missing\n"
-        "TC-03,APP-03,tests/test_flow.py::test_valid\n",
+        "test_id,req_ids,status,pytest_node\n"
+        "TC-01,APP-01,PASS,tests/test_flow.py::test_valid\n"
+        "TC-02,APP-02,PASS,tests/test_flow.py::test_missing\n"
+        "TC-03,APP-03,PASS,tests/test_flow.py::test_valid\n",
         encoding="utf-8",
     )
     _, _, errors = check_trace(tmp_path, requirements, tests)
@@ -59,5 +59,5 @@ def test_trace_checker_reports_duplicate_ids_and_unverified_links(tmp_path):
     assert any("duplicate identifier" in error for error in errors)
     assert any("invalid code_ref" in error for error in errors)
     assert any("missing pytest function" in error for error in errors)
-    assert any("no mapped pytest case" in error for error in errors)
+    assert any("no mapped test case" in error for error in errors)
     assert any("unknown requirement" in error for error in errors)

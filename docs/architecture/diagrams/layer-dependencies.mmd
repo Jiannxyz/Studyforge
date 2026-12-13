@@ -1,0 +1,10 @@
+flowchart TB
+  Views[Flet Views] --> VM[Flet-free ViewModels]
+  VM --> Ports[Service ports and pure contracts]
+  Ports --> Services[Application services]
+  Services --> Security[Protected operations / authorization]
+  Services --> Repositories[Repositories]
+  Security --> Repositories
+  Repositories --> SQLite[(SQLite)]
+  Services --> ML[Local ML predictor]
+  Services --> HTTP[Gemini HTTP adapter]

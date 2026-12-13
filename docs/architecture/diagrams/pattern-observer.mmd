@@ -1,0 +1,8 @@
+classDiagram
+  class AcademicState { +subscribe(callback) unsubscribe +notify(change) }
+  class DashboardViewModel { +refresh() }
+  class PlannerViewModel { +refresh() }
+  class TopicsViewModel { +refresh() }
+  AcademicState o--> DashboardViewModel : notifies
+  AcademicState o--> PlannerViewModel : notifies
+  AcademicState o--> TopicsViewModel : notifies

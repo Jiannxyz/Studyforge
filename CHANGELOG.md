@@ -18,6 +18,7 @@ The first planned release is 1.0.0.
 - Source-run fictional demo seeding for all four roles, including an adviser assignment and reviewable plan.
 - CS 3110 layer and traceability checks with project-specific engineering reference data.
 - Dashboard DataTable for the computed risk distribution of active topics, including unassessed topics.
+- CS 3110 manuscript and engineering package with updated verification evidence and a Windows candidate acceptance checklist.
 
 ### Changed
 
@@ -38,3 +39,4 @@ The first planned release is 1.0.0.
 ### Security
 
 - Update the development-only pytest pin to 9.0.3 for PYSEC-2026-1845.
+- Report the first identifiable audit integrity failure and a safe diagnostic category to authorized Auditors and through the recovery CLI.

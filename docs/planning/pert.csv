@@ -1,0 +1,7 @@
+task,o,m,p
+Reconcile manuscript and traceability,2,4,8
+Render and inspect final DOCX and PDF,1,2,4
+Complete keyboard-only accessibility check,1,2,4
+Complete independent Windows package check,1.5,3,6
+Collect three representative UAT sessions,2,4,8
+Obtain team approval and peer review,1,3,7

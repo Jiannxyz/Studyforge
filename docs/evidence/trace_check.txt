@@ -1,1 +1,48 @@
-Checked 19 requirements and 27 test links. Problems: 0.
+python tools/trace_check.py docs/testing/requirements.csv docs/testing/test_cases.csv
+
+Requirement     Tests           Result
+REQ-F-001       TC-001          VERIFIED
+REQ-F-002       TC-002          VERIFIED
+REQ-F-003       TC-003          VERIFIED
+REQ-F-004       TC-004          VERIFIED
+REQ-F-005       TC-005          VERIFIED
+REQ-F-006       TC-006          VERIFIED
+REQ-F-007       TC-007          VERIFIED
+REQ-F-008       TC-008          VERIFIED
+REQ-F-009       TC-009          VERIFIED
+REQ-F-010       TC-010          VERIFIED
+REQ-F-011       TC-011          VERIFIED
+REQ-F-012       TC-012          VERIFIED
+REQ-F-013       TC-013          VERIFIED
+REQ-F-014       TC-014          VERIFIED
+REQ-F-015       TC-015          VERIFIED
+REQ-F-016       TC-016          VERIFIED
+REQ-F-017       TC-017          VERIFIED
+REQ-F-018       TC-018          VERIFIED
+REQ-F-019       TC-019          VERIFIED
+REQ-F-020       TC-020          VERIFIED
+REQ-F-021       TC-021          VERIFIED
+REQ-F-022       TC-022          VERIFIED
+REQ-F-023       TC-023          VERIFIED
+REQ-F-024       TC-024          VERIFIED
+REQ-F-025       TC-025          VERIFIED
+REQ-NF-PERF-01  TC-026          VERIFIED
+REQ-NF-PERF-02  TC-027          VERIFIED
+REQ-NF-USAB-01  TC-028          VERIFIED
+REQ-NF-USAB-02  TC-029          NOT YET PASSING
+REQ-NF-IF-01    TC-030          VERIFIED
+REQ-NF-DATA-01  TC-031          VERIFIED
+REQ-NF-RELY-01  TC-032          VERIFIED
+REQ-NF-AVAIL-01 TC-033          VERIFIED
+REQ-NF-MAINT-01 TC-034          VERIFIED
+REQ-NF-PORT-01  TC-035          NOT YET PASSING
+REQ-NF-SEC-01   TC-036          VERIFIED
+REQ-NF-SEC-02   TC-037          VERIFIED
+REQ-NF-SEC-03   TC-038          VERIFIED
+REQ-NF-SEC-04   TC-039, TC-040  VERIFIED
+
+Requirement test coverage : 100.0%
+Test pass rate (executed) : 100.0%  {'NOT RUN': 2, 'PASS': 38}
+Untested requirements     : none
+Requirements not passing  : ['REQ-NF-USAB-02', 'REQ-NF-PORT-01']
+Orphan test cases         : none

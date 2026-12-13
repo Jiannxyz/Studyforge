@@ -1,0 +1,20 @@
+sequenceDiagram
+  actor Student
+  participant View as AI View
+  participant VM as AI ViewModel
+  participant Service as ProductionAIStudy
+  participant Gate as Protected Operations
+  participant Gemini as Gemini HTTPS API
+  participant Cache as Encrypted SQLite cache
+  Student->>View: Consent and request task
+  View->>VM: generate request
+  VM->>Service: generate
+  Service->>Gate: authorize topic read
+  Gate-->>Service: topic title
+  Service->>Gemini: bounded HTTPS request
+  Gemini-->>Service: structured response
+  Service->>Service: validate schema
+  Service->>Gate: reauthorize before write
+  Gate->>Cache: encrypt and save latest response
+  Service-->>VM: validated result
+  VM-->>View: render result

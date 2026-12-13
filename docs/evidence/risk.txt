@@ -1,0 +1,20 @@
+python tools/pm_toolkit.py risk docs/planning/risks.csv
+
+ID    Score   RE(h)  Risk
+R-08     25     8.0  Required human IAS records cannot be authored by automation [integrity]
+R-03     25     5.6  Representative UAT and original elicitation records are unavailable [evidence]
+R-04     25     4.8  Four-member roster and combined-project declarations are not confirmed [governance]
+R-01     20     4.8  Independent clean-machine Windows behavior remains unverified [release]
+R-02     16     3.0  Keyboard-only accessibility verification remains incomplete [quality]
+R-07     15     2.5  Source manuscript evidence and release tag may diverge [configuration]
+R-05     12     1.8  Provider configuration or network failure prevents new AI generation [integration]
+R-06     12     1.8  OULAD proxy-data limits local model generalization [model]
+
+Heat map (rows: probability 5..1, columns: impact 1..5)
+  P5 |   .   |   .   |   .   |   .   |R-08,R-03,R-04|
+  P4 |   .   |   .   |   .   | R-02  | R-01  |
+  P3 |   .   |   .   |   .   |R-05,R-06| R-07  |
+  P2 |   .   |   .   |   .   |   .   |   .   |
+  P1 |   .   |   .   |   .   |   .   |   .   |
+
+Contingency reserve (top 5 by exposure): 26.2 hours
