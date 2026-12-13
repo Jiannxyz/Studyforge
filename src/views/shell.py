@@ -19,6 +19,7 @@ from views.ui import (
     DISPLAY,
     GAP,
     PADDING,
+    QUICK_MOTION_MS,
     RADIUS,
     ScreenContext,
     brand,
@@ -452,7 +453,7 @@ class WorkspaceShell:
         if self._closed or index is None or not 0 <= index < len(routes):
             return
         await self.page.close_end_drawer()
-        self.run(lambda: self.go(routes[index].key))
+        self.run(lambda: self.go(routes[index].key, animate=True))
 
     async def _drawer_sign_out(self, _: ft.ControlEvent) -> None:
         await self.page.close_end_drawer()
@@ -475,6 +476,7 @@ class WorkspaceShell:
         *,
         course_id: int | None = None,
         topic_id: int | None = None,
+        animate: bool = False,
     ) -> None:
         """Navigate using only the current workspace and authorized route list."""
         destination = next((entry for entry in self._available() if entry.key == route), None)
@@ -486,6 +488,7 @@ class WorkspaceShell:
             self.course_id = course_id
         if topic_id is not None:
             self.topic_id = topic_id
+        animate = animate and destination is not self._active
         self._active = destination
         self._redraw = None
         self._notice.visible = False
@@ -499,15 +502,24 @@ class WorkspaceShell:
                 colors=[ft.Colors.with_opacity(0.84, tint), ft.Colors.with_opacity(0, tint)],
             )
         )
-        self._viewport.controls = [
-            ft.Container(
-                ft.Container(destination.build(self), width=1120),
-                alignment=ft.Alignment.TOP_CENTER,
-                padding=PADDING,
-            )
-        ]
+        screen = ft.Container(
+            ft.Container(destination.build(self), width=1120),
+            alignment=ft.Alignment.TOP_CENTER,
+            padding=PADDING,
+        )
+        if animate:
+            screen.opacity = 0.76
+            screen.animate_opacity = ft.Animation(QUICK_MOTION_MS, ft.AnimationCurve.EASE_OUT)
+            screen.on_size_change = self._reveal_screen
+        self._viewport.controls = [screen]
         self._render_navigation()
         self._refresh_undo_notice()
+
+    async def _reveal_screen(self, event: ft.LayoutSizeChangeEvent[ft.Container]) -> None:
+        screen = event.control
+        if screen is next(iter(self._viewport.controls), None) and screen.opacity != 1.0:
+            screen.opacity = 1.0
+            self.page.update()
 
     def _render_navigation(self) -> None:
         available = self._available()
@@ -620,7 +632,7 @@ class WorkspaceShell:
         )
 
         def select(_: ft.ControlEvent) -> None:
-            self.run(lambda: self.go(route.key))
+            self.run(lambda: self.go(route.key, animate=True))
 
         item: ft.IconButton | ft.TextButton
         if self._sidebar_collapsed:
@@ -681,7 +693,7 @@ class WorkspaceShell:
     def _select(self, _: ft.ControlEvent) -> None:
         route = self._compact_menu.value
         if route:
-            self.run(lambda: self.go(route))
+            self.run(lambda: self.go(route, animate=True))
 
     def resize(self) -> None:
         """Switch navigation layout without rebuilding the active screen."""
