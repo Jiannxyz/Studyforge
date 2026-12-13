@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from services.academic_contracts import PreferencesInput, PreferencesView
+from services.academic_contracts import PreferencesInput, PreferencesView, Theme
 
 
 class PreferencesService(Protocol):
@@ -14,4 +14,8 @@ class PreferencesService(Protocol):
 
     def save_preferences(self, data: PreferencesInput) -> PreferencesView:
         """Persist the current account's preferences and return the confirmed values."""
+        ...
+
+    def save_theme(self, theme: Theme) -> PreferencesView:
+        """Persist the current account's appearance and return the confirmed preferences."""
         ...

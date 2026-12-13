@@ -461,6 +461,13 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     profile = next(node for node in _walk(root) if node.key == "account-profile")
     assert "sample-student" in _texts(profile)
     assert [item.content for item in profile.items] == ["Settings", "About"]
+    appearance_menu = next(node for node in _walk(root) if node.key == "appearance")
+    assert appearance_menu.visible
+    assert [item.content for item in appearance_menu.items if item.checked] == [
+        "Use system appearance"
+    ]
+    next(item for item in appearance_menu.items if item.content == "Light mode").on_click(None)
+    assert page.theme_mode is ft.ThemeMode.LIGHT
     profile.items[0].on_click(None)
     assert "Settings" in _texts(root)
     page.width = 360
@@ -528,6 +535,17 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     _select(root, "Appearance", "dark")
     _click(root, "Save preferences")
     assert page.theme_mode is ft.ThemeMode.DARK
+    _field(root, "Daily study budget (minutes)", "99")
+    compact_appearance = next(node for node in _walk(root) if node.key == "appearance-compact")
+    next(
+        item for item in compact_appearance.items if item.content == "Use system appearance"
+    ).on_click(None)
+    assert page.theme_mode is ft.ThemeMode.SYSTEM
+    assert _find(root, ft.TextField, "Daily study budget (minutes)").value == "99"
+    assert _find(root, ft.Dropdown, "Appearance").value == "system"
+    next(item for item in compact_appearance.items if item.content == "Dark mode").on_click(None)
+    assert page.theme_mode is ft.ThemeMode.DARK
+    assert [item.content for item in compact_appearance.items if item.checked] == ["Dark mode"]
     _select(root, "Navigate", "assessments", notify=True)
     _click(_card(root, "Fictional quiz"), "Delete")
     _click(dialogs[-1], "Delete")

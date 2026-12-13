@@ -54,6 +54,18 @@ def build_settings_view(ctx: ScreenContext, vm: SettingsViewModel) -> ft.Column:
         render()
 
     load()
+    last_confirmed = vm.confirmed_preferences
+
+    def sync_confirmed_preferences() -> None:
+        nonlocal last_confirmed
+        current = vm.confirmed_preferences
+        if budget.value == str(last_confirmed.daily_budget_minutes):
+            budget.value = str(current.daily_budget_minutes)
+        if current.theme != last_confirmed.theme:
+            appearance.value = current.theme
+        last_confirmed = current
+
+    ctx.watch(sync_confirmed_preferences)
     controls = [
         button("Reload saved preferences", lambda: ctx.run(load)),
     ]

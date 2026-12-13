@@ -8,7 +8,7 @@ from threading import Lock
 
 import flet as ft
 
-from services.academic_contracts import PreferencesView
+from services.academic_contracts import PreferencesView, Theme
 from services.application_errors import ApplicationError
 from views.ui import (
     BRAND_SURFACE,
@@ -28,6 +28,11 @@ from workspace import AcademicWorkspace
 
 _LEARNING_ROUTES = frozenset(
     {"dashboard", "courses", "topics", "assessments", "planner", "sessions", "ai"}
+)
+_APPEARANCE_CHOICES: tuple[tuple[Theme, str, ft.IconData], ...] = (
+    ("light", "Light mode", ft.Icons.LIGHT_MODE_OUTLINED),
+    ("dark", "Dark mode", ft.Icons.DARK_MODE_OUTLINED),
+    ("system", "Use system appearance", ft.Icons.SETTINGS_BRIGHTNESS_OUTLINED),
 )
 
 
@@ -88,7 +93,9 @@ class WorkspaceShell:
         self._compact_menu = dropdown("Navigate", ())
         self._compact_menu.on_select = self._select
         self._username = username
+        self._settings = workspace.settings
         self._profile_menus: dict[bool, ft.PopupMenuButton] = {}
+        self._appearance_menus: list[ft.PopupMenuButton] = []
         self._section_name = ft.AnimatedSwitcher(
             ft.Text(""),
             transition=ft.AnimatedSwitcherTransition.FADE,
@@ -194,7 +201,7 @@ class WorkspaceShell:
             workspace.state.subscribe_undo_applied(lambda _: self._refresh_view()),
             workspace.state.subscribe_preferences(self._preferences_changed),
         )
-        self._preferences_changed(workspace.settings.confirmed_preferences)
+        self._preferences_changed(self._settings.confirmed_preferences)
         self.resize()
         self.go(self._available()[0].key)
 
@@ -222,6 +229,7 @@ class WorkspaceShell:
                         None if compact else self._section_name,
                         expand=True,
                     ),
+                    self._appearance_menu(compact=compact),
                     self._profile_menu(compact=compact),
                     *(
                         [
@@ -248,6 +256,29 @@ class WorkspaceShell:
             border=ft.Border(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
             padding=ft.Padding.symmetric(horizontal=PADDING, vertical=10),
         )
+
+    def _appearance_menu(self, *, compact: bool) -> ft.PopupMenuButton:
+        menu = ft.PopupMenuButton(
+            icon=ft.Icons.CONTRAST,
+            icon_color=ft.Colors.PRIMARY,
+            tooltip="Appearance",
+            key="appearance-compact" if compact else "appearance",
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            menu_position=ft.PopupMenuPosition.UNDER,
+            items=[
+                ft.PopupMenuItem(
+                    content=label,
+                    icon=icon,
+                    data=mode,
+                    on_click=lambda _, theme=mode: self.run(
+                        lambda: self._settings.save_theme(theme)
+                    ),
+                )
+                for mode, label, icon in _APPEARANCE_CHOICES
+            ],
+        )
+        self._appearance_menus.append(menu)
+        return menu
 
     def _profile_menu(self, *, compact: bool) -> ft.PopupMenuButton:
         avatar = ft.CircleAvatar(
@@ -356,6 +387,8 @@ class WorkspaceShell:
 
     def _render_navigation(self) -> None:
         available = self._available()
+        for appearance_menu in self._appearance_menus:
+            appearance_menu.visible = self.permits("preferences:write")
         self._drawer.selected_index = available.index(self._active) if self._active else 0
         self._drawer.controls = [
             self._drawer_header,
@@ -447,6 +480,9 @@ class WorkspaceShell:
 
     def _preferences_changed(self, preferences: PreferencesView) -> None:
         self.page.theme_mode = ft.ThemeMode(preferences.theme)
+        for menu in self._appearance_menus:
+            for item in menu.items:
+                item.checked = item.data == preferences.theme
         self._refresh_view()
 
     def _refresh_undo_notice(self) -> None:
