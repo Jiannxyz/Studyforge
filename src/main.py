@@ -10,6 +10,7 @@ from security.authentication import SessionUnavailableError
 from services.application_errors import ApplicationError
 from services.course_port import CourseService
 from viewmodels.courses import CoursesViewModel
+from viewmodels.profile import ProfileViewModel
 from views.about import build_about_view
 from views.academic import build_assessments_view, build_topics_view
 from views.accounts import build_account_view
@@ -20,7 +21,7 @@ from views.dashboard import build_dashboard_view
 from views.planning import build_planner_view, build_sessions_view
 from views.settings import build_settings_view, build_undo_view
 from views.shell import Route, WorkspaceShell
-from views.ui import PADDING, apply_theme
+from views.ui import PADDING, apply_theme, glass_backdrop
 
 
 def show_courses(page: ft.Page, course_service: CourseService) -> None:
@@ -94,15 +95,16 @@ def main(page: ft.Page, *, account_factory: AccountFactory | None = None) -> Non
         elif workspace is None or accounts is None:
             form = build_account_view(lifecycle, render, signed_in=set_username)
             body = [
-                ft.Container(
-                    ft.Column(
-                        [form],
-                        scroll=ft.ScrollMode.AUTO,
-                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                    ),
-                    alignment=ft.Alignment.TOP_CENTER,
-                    padding=PADDING,
-                    expand=True,
+                glass_backdrop(
+                    ft.Container(
+                        ft.Column(
+                            [form],
+                            scroll=ft.ScrollMode.AUTO,
+                            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        ),
+                        alignment=ft.Alignment.TOP_CENTER,
+                        padding=PADDING,
+                    )
                 )
             ]
         else:
@@ -214,6 +216,7 @@ def main(page: ft.Page, *, account_factory: AccountFactory | None = None) -> Non
                 workspace,
                 routes,
                 username=username,
+                profile=ProfileViewModel(accounts),
                 permissions=permissions,
                 read_permissions=accounts.current_permissions,
                 session_error=session_error,

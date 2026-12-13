@@ -39,6 +39,7 @@ from services.academic_contracts import (
     SessionDraft,
     SessionStatus,
     StudySessionView,
+    Theme,
     TopicDraft,
     TopicRecord,
     TopicView,
@@ -95,6 +96,13 @@ def _preferences(connection: sqlite3.Connection, actor: int) -> PreferencesView:
     return (
         PreferencesView(stored.daily_budget_minutes, stored.theme) if stored else PreferencesView()
     )
+
+
+def _store_preferences(
+    connection: sqlite3.Connection, actor: int, data: PreferencesInput
+) -> PreferencesView:
+    stored = PreferencesRepository(connection).save(actor, data)
+    return PreferencesView(stored.daily_budget_minutes, stored.theme)
 
 
 def _topic_view(topic: TopicRecord, ranked: RankedTopic) -> TopicView:
@@ -440,11 +448,19 @@ class AcademicServices:
 
     def save_preferences(self, data: PreferencesInput) -> PreferencesView:
         """Persist the current account's study defaults and return the confirmed values."""
+        return self._access.run(
+            "preferences:write",
+            lambda connection, actor: _store_preferences(connection, actor, data),
+            write=True,
+            action="preferences.update",
+        )
 
-        def save(connection, actor):
-            """Store validated preferences and project the confirmed settings."""
-            stored = PreferencesRepository(connection).save(actor, data)
-            return PreferencesView(stored.daily_budget_minutes, stored.theme)
+    def save_theme(self, theme: Theme) -> PreferencesView:
+        """Save appearance using the budget read inside the same write transaction."""
+
+        def save(connection: sqlite3.Connection, actor: int) -> PreferencesView:
+            budget = _preferences(connection, actor).daily_budget_minutes
+            return _store_preferences(connection, actor, PreferencesInput(budget, theme))
 
         return self._access.run("preferences:write", save, write=True, action="preferences.update")
 

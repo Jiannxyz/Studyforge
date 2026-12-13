@@ -1,6 +1,6 @@
 """Render the dashboard from one confirmed academic snapshot."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from math import pi, tau
 
 import flet as ft
@@ -15,6 +15,7 @@ from views.ui import (
     ScreenContext,
     actions,
     button,
+    button_style,
     feedback,
     mastery_meter,
     muted,
@@ -27,19 +28,47 @@ from views.ui import (
     section_title,
 )
 
+SECTION_GAP = 20
+HALF_WIDTH = {"xs": 12, "lg": 6}
+ASSESSMENT_COLORS = ("#93324F", "#FFDFE8")
 
-def _focus(
-    ctx: ScreenContext,
-    summary: DashboardSummary,
-    first: RankedTopic | None,
-    next_assessment: RankedTopic | None,
-) -> ft.Container:
+
+def _icon_tile(icon: ft.IconData, colors: tuple[str, str], *, size: int = 36) -> ft.Container:
+    """Give dashboard labels a consistent, color-coded leading icon."""
+    ink, fill = colors
+    return ft.Container(
+        ft.Icon(icon, color=ink, size=18),
+        width=size,
+        height=size,
+        alignment=ft.Alignment.CENTER,
+        gradient=ft.LinearGradient(
+            begin=ft.Alignment.TOP_LEFT,
+            end=ft.Alignment.BOTTOM_RIGHT,
+            colors=[fill, ft.Colors.with_opacity(0.90, fill)],
+        ),
+        border=ft.Border.all(1, ft.Colors.with_opacity(0.55, ft.Colors.WHITE)),
+        border_radius=11,
+    )
+
+
+def _dashboard_title(label: str, icon: ft.IconData, colors: tuple[str, str]) -> ft.Row:
+    return ft.Row(
+        [
+            _icon_tile(icon, colors, size=32),
+            ft.Container(section_title(label), expand=True),
+        ],
+        spacing=10,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+    )
+
+
+def _learning_progress(summary: DashboardSummary) -> ft.Container:
     mastery = summary.average_mastery_percent
     shapes = [
         cv.Circle(
-            64,
-            64,
-            58,
+            54,
+            54,
+            48,
             paint=ft.Paint(
                 color=ft.Colors.OUTLINE_VARIANT, style=ft.PaintingStyle.STROKE, stroke_width=9
             ),
@@ -50,8 +79,8 @@ def _focus(
             cv.Arc(
                 6,
                 6,
-                116,
-                116,
+                96,
+                96,
                 start_angle=-pi / 2,
                 sweep_angle=tau * mastery / 100,
                 paint=ft.Paint(
@@ -74,7 +103,7 @@ def _focus(
                         weight=ft.FontWeight.W_900,
                         color=ft.Colors.ON_SURFACE,
                     ),
-                    muted("Mastery"),
+                    ft.Text("Mastery", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                 ],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 spacing=3,
@@ -82,37 +111,59 @@ def _focus(
             ),
             alignment=ft.Alignment.CENTER,
         ),
-        width=128,
-        height=128,
+        width=108,
+        height=108,
     )
+    return panel(
+        _dashboard_title("Learning progress", ft.Icons.INSIGHTS_ROUNDED, ("#17677B", "#C6EDF5")),
+        ft.Row(
+            [
+                meter,
+                ft.Column(
+                    [
+                        ft.Text(
+                            f"{summary.assessed_topic_count} of "
+                            f"{summary.topic_count} topics assessed",
+                            weight=ft.FontWeight.W_600,
+                        ),
+                        ft.ProgressBar(
+                            value=summary.assessed_topic_count / max(1, summary.topic_count),
+                            color=ft.Colors.SECONDARY,
+                        ),
+                        muted(f"Completed study sessions · {summary.completed_session_count}"),
+                    ],
+                    expand=True,
+                    spacing=8,
+                ),
+            ],
+            spacing=GAP,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        col=HALF_WIDTH,
+    )
+
+
+def _study_focus(ctx: ScreenContext, first: RankedTopic | None) -> ft.Container:
     title = "Your next study priority" if first else "Build your study plan"
     detail = (
         f"Start with {first.topic_title} in {first.course_name}."
         if first
         else "Add a course and topic, then record an assessment to see your progress."
     )
-    if next_assessment is not None:
-        days = next_assessment.days_until_assessment
-        title = "Assessment due today" if days == 0 else f"Next assessment in {days} days"
-        if days == 1:
-            title = "Next assessment tomorrow"
     route, label = ("planner", "Open study planner") if first else ("courses", "Open Courses")
     focus = ft.Column(
         [
-            ft.Text(title, theme_style=ft.TextThemeStyle.TITLE_LARGE),
-            *(
-                [muted(f"Upcoming · {next_assessment.topic_title}")]
-                if next_assessment is not None
-                else []
+            ft.Text(
+                title, size=20, font_family=DISPLAY, weight=ft.FontWeight.W_700, color="#FFFFFF"
             ),
-            ft.Text(detail),
+            ft.Text(detail, color="#D9F2EE"),
             *(
                 [
-                    button(
+                    ft.Button(
                         label,
-                        lambda: ctx.run(lambda: ctx.go(route)),
                         icon=ft.Icons.ARROW_FORWARD,
-                        primary=True,
+                        style=button_style(bgcolor="#E7F6F4", color="#154A47"),
+                        on_click=lambda _: ctx.run(lambda: ctx.go(route)),
                     )
                 ]
                 if ctx.permits("session:read" if first else "course:read")
@@ -122,23 +173,127 @@ def _focus(
         spacing=12,
         col={"xs": 12, "sm": 8},
     )
-    return panel(
+    card = panel(
         ft.ResponsiveRow(
             [
                 focus,
-                ft.Container(meter, alignment=ft.Alignment.CENTER, col={"xs": 12, "sm": 4}),
+                ft.Image(
+                    "dashboard/study-planner.png",
+                    col={"xs": 12, "sm": 4},
+                    height=128,
+                    fit=ft.BoxFit.CONTAIN,
+                    exclude_from_semantics=True,
+                ),
             ],
-            spacing=GAP,
-            run_spacing=GAP,
+            breakpoints={"xs": 0, "sm": 520},
+            spacing=12,
+            run_spacing=8,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         ),
-        col={"xs": 12, "md": 8},
-        highlight=True,
+    )
+    card.gradient = ft.LinearGradient(
+        begin=ft.Alignment.TOP_LEFT,
+        end=ft.Alignment.BOTTOM_RIGHT,
+        colors=[
+            ft.Colors.with_opacity(0.96, "#12465D"),
+            ft.Colors.with_opacity(0.92, "#096A69"),
+            ft.Colors.with_opacity(0.94, "#31597D"),
+        ],
+    )
+    return card
+
+
+def _assessment_card(
+    ctx: ScreenContext, assessments: tuple[RankedTopic, ...], today: date
+) -> ft.Container:
+    deadlines = [
+        ft.Row(
+            [
+                _icon_tile(ft.Icons.EVENT_OUTLINED, ASSESSMENT_COLORS),
+                ft.Column(
+                    [
+                        ft.Text(row.topic_title, weight=ft.FontWeight.W_600),
+                        muted(
+                            (today + timedelta(days=row.days_until_assessment or 0)).strftime(
+                                "%d %b %Y"
+                            )
+                        ),
+                    ],
+                    expand=True,
+                    spacing=3,
+                ),
+            ],
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=12,
+        )
+        for row in assessments
+    ]
+    return panel(
+        _dashboard_title("Upcoming assessments", ft.Icons.EVENT_OUTLINED, ASSESSMENT_COLORS),
+        *(deadlines or [muted("No upcoming assessment deadlines.")]),
+        *(
+            [
+                actions(
+                    button(
+                        "Open assessments",
+                        lambda: ctx.run(lambda: ctx.go("assessments")),
+                        icon=ft.Icons.ARROW_FORWARD,
+                    )
+                )
+            ]
+            if ctx.permits("assessment:read")
+            else []
+        ),
+        col=HALF_WIDTH,
     )
 
 
+def _metric_card(
+    label: str, value: int | str, icon: ft.IconData, colors: tuple[str, str]
+) -> ft.Container:
+    """Align the icon, value, and label on a softly tinted glass surface."""
+    card = panel(
+        ft.ResponsiveRow(
+            [
+                ft.Container(
+                    _icon_tile(icon, colors),
+                    alignment=ft.Alignment.CENTER_LEFT,
+                    col={"xs": 12, "sm": 3},
+                ),
+                ft.Column(
+                    [
+                        ft.Text(label, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ft.Text(
+                            str(value), size=20, font_family=DISPLAY, weight=ft.FontWeight.W_700
+                        ),
+                    ],
+                    spacing=4,
+                    col={"xs": 12, "sm": 9},
+                ),
+            ],
+            breakpoints={"xs": 0, "sm": 520},
+            spacing=8,
+            run_spacing=6,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        col={"xs": 6},
+    )
+    card.padding = ft.Padding.symmetric(horizontal=12, vertical=12)
+    card.alignment = ft.Alignment.CENTER_LEFT
+    card.height = 112
+    card.gradient = ft.LinearGradient(
+        begin=ft.Alignment.TOP_LEFT,
+        end=ft.Alignment.BOTTOM_RIGHT,
+        colors=[
+            ft.Colors.with_opacity(0.30, colors[1]),
+            ft.Colors.with_opacity(0.74, ft.Colors.SURFACE_CONTAINER_LOWEST),
+        ],
+    )
+    return card
+
+
 def _risk_summary(rows: tuple[DashboardRiskRow, ...]) -> ft.Container:
-    """Render the computed distribution in a compact, horizontally scrollable table."""
+    """Give the computed distribution a full-width table with evenly spaced rows."""
     table = ft.DataTable(
         columns=[
             ft.DataColumn(ft.Text("Risk level")),
@@ -157,16 +312,16 @@ def _risk_summary(rows: tuple[DashboardRiskRow, ...]) -> ft.Container:
             )
             for row in rows
         ],
-        column_spacing=12,
-        horizontal_margin=8,
-        heading_row_height=40,
-        data_row_min_height=40,
+        column_spacing=20,
+        horizontal_margin=12,
+        heading_row_height=44,
+        data_row_min_height=48,
     )
     return panel(
-        section_title("Topic risk summary", ft.Icons.QUERY_STATS),
-        ft.Row([table], scroll=ft.ScrollMode.AUTO),
+        _dashboard_title("Topic risk summary", ft.Icons.QUERY_STATS, ("#47528A", "#E0E5FF")),
+        table,
         muted("Share of all active topics. Unassessed topics have no recorded score."),
-        col={"xs": 12, "md": 5},
+        col=HALF_WIDTH,
     )
 
 
@@ -188,31 +343,37 @@ def _model_card(rankings: tuple[RankedTopic, ...]) -> ft.Container:
     ]
     if model is not None and (benchmark := model.evaluation) is not None:
         details = [
-            muted(
-                f"OULAD benchmark: {benchmark.accuracy:.2%} accuracy · "
-                f"macro F1 {benchmark.macro_f1:.3f} across {benchmark.windows:,} held-out windows."
+            ft.Text(
+                f"{benchmark.accuracy:.2%} accuracy · Macro F1 {benchmark.macro_f1:.3f}",
+                weight=ft.FontWeight.W_600,
             ),
-            muted("The benchmark uses module-level scores. Local topic accuracy is unvalidated."),
+            muted(
+                f"OULAD benchmark across {benchmark.windows:,} held-out windows. "
+                "The benchmark uses module-level scores. Local topic accuracy is unvalidated."
+            ),
         ]
     return panel(
-        section_title(
+        _dashboard_title(
             f"Learning risk model v{model.model_version}"
             if model is not None
             else "Learning risk model",
             ft.Icons.ANALYTICS_OUTLINED,
+            ("#743F81", "#F3DEF5"),
         ),
         *details,
-        ft.TextButton(
-            "Read the model card",
-            icon=ft.Icons.OPEN_IN_NEW,
-            url="https://github.com/Jiannxyz/Studyforge/blob/main/docs/ml/model-card.md",
+        actions(
+            ft.TextButton(
+                "Read the model card",
+                icon=ft.Icons.OPEN_IN_NEW,
+                url="https://github.com/Jiannxyz/Studyforge/blob/main/docs/ml/model-card.md",
+            )
         ),
     )
 
 
 def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Column:
     """Show current statistics, ranked recommendations, deadlines and model evidence."""
-    body = ft.Column(spacing=GAP, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
+    body = ft.Column(spacing=SECTION_GAP, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
     active_filter = "All"
 
     def render() -> None:
@@ -238,36 +399,36 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
         )
         metrics_panel = ft.ResponsiveRow(
             [
-                panel(
-                    ft.Column(
-                        [
-                            ft.Container(
-                                ft.Icon(icon, color=ft.Colors.PRIMARY, size=19),
-                                alignment=ft.Alignment.CENTER_LEFT,
-                            ),
-                            ft.Text(
-                                str(value), size=20, font_family=DISPLAY, weight=ft.FontWeight.W_700
-                            ),
-                            muted(label),
-                        ],
-                        spacing=5,
+                _metric_card(label, value, icon, colors)
+                for label, value, icon, colors in (
+                    (
+                        "Active courses",
+                        summary.course_count,
+                        ft.Icons.BOOK_OUTLINED,
+                        ("#146453", "#CBF0E4"),
                     ),
-                    col=6,
-                )
-                for label, value, icon in (
-                    ("Active courses", summary.course_count, ft.Icons.BOOK_OUTLINED),
-                    ("Assessed topics", summary.assessed_topic_count, ft.Icons.FACT_CHECK_OUTLINED),
+                    (
+                        "Assessed topics",
+                        summary.assessed_topic_count,
+                        ft.Icons.FACT_CHECK_OUTLINED,
+                        ("#5D3A94", "#E9DBFF"),
+                    ),
                     (
                         "Completed study",
                         f"{summary.completed_study_minutes} min",
                         ft.Icons.HISTORY_ROUNDED,
+                        ("#864915", "#FFE3BB"),
                     ),
-                    ("Available today", f"{data.available_minutes} min", ft.Icons.TIMER_OUTLINED),
+                    (
+                        "Available today",
+                        f"{data.available_minutes} min",
+                        ft.Icons.TIMER_OUTLINED,
+                        ("#275A94", "#D5E7FF"),
+                    ),
                 )
             ],
             spacing=GAP,
             run_spacing=GAP,
-            col={"xs": 12, "md": 4},
         )
         recommendations = [
             risk_panel(
@@ -284,34 +445,40 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
             or active_filter
             == ("Unassessed" if row.mastery_percent is None else row.risk_level.value)
         ]
-        deadlines = [
-            ft.Text(
-                f"{row.topic_title} · "
-                f"{data.as_of_date + timedelta(days=row.days_until_assessment or 0):%d %b %Y}"
-            )
-            for row in upcoming
-        ]
         body.controls = [
             error,
             ft.ResponsiveRow(
-                [
-                    _focus(
-                        ctx,
-                        summary,
-                        next(iter(vm.ranked_topics), None),
-                        next(iter(upcoming), None),
-                    ),
-                    metrics_panel,
-                ],
-                spacing=GAP,
-                run_spacing=GAP,
+                [_assessment_card(ctx, upcoming, data.as_of_date), _learning_progress(summary)],
+                spacing=SECTION_GAP,
+                run_spacing=SECTION_GAP,
+                vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+                scroll=ft.ScrollMode.HIDDEN,
             ),
             ft.ResponsiveRow(
                 [
                     _risk_summary(vm.risk_summary),
                     ft.Column(
                         [
-                            section_title("Adaptive priority queue", ft.Icons.LOW_PRIORITY),
+                            metrics_panel,
+                            _study_focus(ctx, next(iter(vm.ranked_topics), None)),
+                        ],
+                        col=HALF_WIDTH,
+                        spacing=GAP,
+                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                    ),
+                ],
+                spacing=SECTION_GAP,
+                run_spacing=SECTION_GAP,
+            ),
+            ft.ResponsiveRow(
+                [
+                    ft.Column(
+                        [
+                            _dashboard_title(
+                                "Adaptive priority queue",
+                                ft.Icons.LOW_PRIORITY,
+                                ("#526722", "#ECF2CF"),
+                            ),
                             actions(
                                 *[
                                     ft.Chip(
@@ -342,42 +509,31 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
                                 ]
                             ),
                         ],
-                        col={"xs": 12, "md": 7},
+                        col={"xs": 12, "lg": 7},
                         spacing=GAP,
                         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                     ),
-                ],
-                spacing=GAP,
-                run_spacing=GAP,
-            ),
-            ft.ResponsiveRow(
-                [
                     ft.Column(
                         [
-                            panel(
-                                section_title("Upcoming assessments", ft.Icons.EVENT_OUTLINED),
-                                *(deadlines or [muted("No upcoming assessment deadlines.")]),
-                            ),
                             _model_card(vm.ranked_topics),
+                            panel(
+                                section_title("Study overview"),
+                                *[
+                                    ft.Row(
+                                        [ft.Text(label, expand=True), ft.Text(str(value))],
+                                        vertical_alignment=ft.CrossAxisAlignment.START,
+                                    )
+                                    for label, value in metrics
+                                ],
+                            ),
                         ],
-                        col={"xs": 12, "md": 5},
-                        spacing=GAP,
+                        col={"xs": 12, "lg": 5},
+                        spacing=SECTION_GAP,
                         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                     ),
-                    panel(
-                        section_title("Study overview"),
-                        *[
-                            ft.Row(
-                                [ft.Text(label, expand=True), ft.Text(str(value))],
-                                vertical_alignment=ft.CrossAxisAlignment.START,
-                            )
-                            for label, value in metrics
-                        ],
-                        col={"xs": 12, "md": 7},
-                    ),
                 ],
-                spacing=GAP,
-                run_spacing=GAP,
+                spacing=SECTION_GAP,
+                run_spacing=SECTION_GAP,
             ),
         ]
 

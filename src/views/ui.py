@@ -54,6 +54,10 @@ class ScreenContext(Protocol):
         """Show brief feedback in the active workspace."""
         ...
 
+    def profile_picture_panel(self) -> ft.Container:
+        """Build the signed-in account's profile picture controls for Settings."""
+        ...
+
 
 def apply_theme(page: ft.Page, choice: str = "system") -> None:
     """Apply the selected theme using a shared semantic color palette."""
@@ -65,55 +69,114 @@ def apply_theme(page: ft.Page, choice: str = "system") -> None:
     }
     page.theme = _theme(
         ft.ColorScheme(
-            primary="#086548",
+            primary="#09685F",
             on_primary=INK,
-            primary_container="#D7F4E5",
-            on_primary_container="#10382A",
-            secondary="#17655B",
+            primary_container="#D3F0E8",
+            on_primary_container="#113D37",
+            secondary="#236578",
             on_secondary=INK,
-            secondary_container="#DCEFE8",
-            on_secondary_container="#16493C",
-            surface="#EFF4F1",
-            surface_container_low=INK,
-            surface_container_lowest="#F8FBF9",
-            surface_container="#E9F1EC",
-            surface_container_high="#DFEBE4",
-            surface_container_highest="#D3E2DA",
-            on_surface="#142821",
-            on_surface_variant="#465C52",
-            outline="#70877B",
-            outline_variant="#CBDBD2",
+            secondary_container="#D9EDF2",
+            on_secondary_container="#184551",
+            tertiary="#625191",
+            on_tertiary=INK,
+            tertiary_container="#D6C8F5",
+            on_tertiary_container="#322452",
+            surface="#E9F3F8",
+            surface_bright=INK,
+            surface_container_low="#F8FCFB",
+            surface_container_lowest=INK,
+            surface_container="#DCECEF",
+            surface_container_high="#C7E1EA",
+            surface_container_highest="#D3CCE9",
+            on_surface="#172E32",
+            on_surface_variant="#425C60",
+            outline="#66858A",
+            outline_variant="#BACFD0",
             error="#A7313D",
             on_error=INK,
         ),
-        focus="#086548",
+        focus="#09685F",
     )
     page.dark_theme = _theme(
         ft.ColorScheme(
-            primary="#83E6B7",
-            on_primary="#0B3021",
-            primary_container="#1E4838",
-            on_primary_container="#DAF8E9",
-            secondary="#8BDAC9",
-            on_secondary="#14372F",
-            secondary_container="#23463A",
-            on_secondary_container="#D3F2E4",
-            surface="#111C19",
-            surface_container_low="#182723",
-            surface_container_lowest="#14201C",
-            surface_container="#1D3029",
-            surface_container_high="#263D34",
-            surface_container_highest="#344D42",
-            on_surface="#E8F5EE",
-            on_surface_variant="#BACFC4",
-            outline="#91AA9F",
-            outline_variant="#3D594E",
+            primary="#8CDECD",
+            on_primary="#0D3733",
+            primary_container="#204A46",
+            on_primary_container="#CEF6EC",
+            secondary="#A0D6E2",
+            on_secondary="#133844",
+            secondary_container="#24454E",
+            on_secondary_container="#D3F0F6",
+            tertiary="#C8BAF0",
+            on_tertiary="#36265A",
+            tertiary_container="#4B3F77",
+            on_tertiary_container="#EFE5FF",
+            surface="#0D1827",
+            surface_bright="#63889A",
+            surface_container_low="#1B2C33",
+            surface_container_lowest="#14283B",
+            surface_container="#22363D",
+            surface_container_high="#24455C",
+            surface_container_highest="#383253",
+            on_surface="#E7F3F2",
+            on_surface_variant="#B6CDD0",
+            outline="#90ABB0",
+            outline_variant="#425B63",
             error="#FFB4BA",
             on_error="#5F101B",
         ),
-        focus="#83E6B7",
+        focus="#8CDECD",
     )
     page.bgcolor = ft.Colors.SURFACE
+
+
+def glass_backdrop(content: ft.Control) -> ft.Container:
+    """Set the theme's ambient color behind a full-screen view."""
+    return ft.Container(
+        ft.Stack(
+            [
+                ft.Container(
+                    gradient=ft.RadialGradient(
+                        center=ft.Alignment(-0.82, -0.64),
+                        radius=0.94,
+                        colors=[
+                            ft.Colors.SECONDARY_CONTAINER,
+                            ft.Colors.with_opacity(0, ft.Colors.SECONDARY_CONTAINER),
+                        ],
+                    ),
+                    ignore_interactions=True,
+                ),
+                ft.Container(
+                    gradient=ft.RadialGradient(
+                        center=ft.Alignment(0.83, -0.29),
+                        radius=0.88,
+                        colors=[
+                            ft.Colors.TERTIARY_CONTAINER,
+                            ft.Colors.with_opacity(0, ft.Colors.TERTIARY_CONTAINER),
+                        ],
+                    ),
+                    ignore_interactions=True,
+                ),
+                content,
+            ],
+            fit=ft.StackFit.EXPAND,
+        ),
+        gradient=ft.LinearGradient(
+            begin=ft.Alignment.BOTTOM_LEFT,
+            end=ft.Alignment.TOP_RIGHT,
+            colors=[
+                ft.Colors.SURFACE_CONTAINER_HIGH,
+                ft.Colors.SURFACE,
+                ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            ],
+        ),
+        expand=True,
+    )
+
+
+def glass_border(tint: ft.Colors | str = ft.Colors.SURFACE_BRIGHT) -> ft.Border:
+    """Draw a lit rim that follows the surface's rounded corners."""
+    return ft.Border.all(1, ft.Colors.with_opacity(0.72, tint))
 
 
 def _theme(colors: ft.ColorScheme, *, focus: str) -> ft.Theme:
@@ -218,12 +281,9 @@ def risk_badge(level: LearningRisk) -> ft.Container:
 
 
 def risk_panel(level: LearningRisk, *controls: ft.Control) -> ft.Container:
-    """Draw the prototype's risk rail along a standard card."""
+    """Keep the learning risk color on the glass card's rim."""
     card = panel(*controls)
-    border = ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)
-    card.border = ft.Border(
-        left=ft.BorderSide(5, RISK_COLORS[level][2]), top=border, bottom=border, right=border
-    )
+    card.border = glass_border(RISK_COLORS[level][2])
     return card
 
 
@@ -268,15 +328,26 @@ def feedback(message: str | None = None) -> ft.Text:
 def panel(
     *controls: ft.Control, col: int | dict | None = None, highlight: bool = False
 ) -> ft.Container:
-    """Place related controls on a restrained surface."""
+    """Place related controls on a translucent surface with a lit edge."""
+    fill = ft.Colors.PRIMARY_CONTAINER if highlight else ft.Colors.SURFACE_CONTAINER_LOWEST
     return ft.Container(
         content=ft.Column(
             list(controls), spacing=GAP, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
         ),
-        bgcolor=ft.Colors.PRIMARY_CONTAINER if highlight else ft.Colors.SURFACE_CONTAINER_LOW,
-        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+        gradient=ft.LinearGradient(
+            begin=ft.Alignment.TOP_LEFT,
+            end=ft.Alignment.BOTTOM_RIGHT,
+            colors=[ft.Colors.with_opacity(0.80, fill), ft.Colors.with_opacity(0.45, fill)],
+        ),
+        border=glass_border(),
         border_radius=RADIUS,
         padding=PADDING,
+        shadow=ft.BoxShadow(
+            color=ft.Colors.with_opacity(0.11, ft.Colors.SHADOW),
+            blur_radius=22,
+            spread_radius=-6,
+            offset=ft.Offset(0, 8),
+        ),
         col=col,
     )
 

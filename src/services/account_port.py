@@ -15,6 +15,8 @@ from services.preferences_port import PreferencesService
 from services.topic_port import TopicService
 from services.undo_port import UndoService
 
+MAX_PROFILE_PICTURE_BYTES = 2 * 1024 * 1024
+
 
 class AccountEntry(StrEnum):
     """Initial account screen selected by the account service."""
@@ -178,6 +180,18 @@ class DesktopAccounts(Protocol):
 
     def current_permissions(self) -> frozenset[str]:
         """Return a live permission snapshot for navigation and presentation."""
+        ...
+
+    def profile_picture(self) -> bytes | None:
+        """Return the signed-in account's picture, if it has one."""
+        ...
+
+    def set_profile_picture(self, picture: bytes) -> None:
+        """Validate and replace the signed-in account's picture."""
+        ...
+
+    def remove_profile_picture(self) -> None:
+        """Remove the signed-in account's picture."""
         ...
 
     def sign_out(self) -> None:

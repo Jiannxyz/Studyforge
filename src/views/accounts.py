@@ -347,5 +347,6 @@ def _entry_layout(content: ft.Control) -> ft.Container:
         padding=16,
     )
     card = panel(identity, content)
+    card.blur = ft.Blur(14, 14)
     card.width = 460
     return card

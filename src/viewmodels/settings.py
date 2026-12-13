@@ -75,9 +75,19 @@ class SettingsViewModel:
         self._confirm(saved)
         return saved
 
-    def _confirm(self, preferences: PreferencesView) -> None:
+    def save_theme(self, theme: Theme) -> None:
+        """Apply the confirmed appearance while keeping any in-progress budget edit."""
+        saved = self._service.save_theme(theme)
+        self.last_saved = saved
+        self._confirm(saved, keep_budget_draft=True)
+
+    def _confirm(self, preferences: PreferencesView, *, keep_budget_draft: bool = False) -> None:
+        if not keep_budget_draft or (
+            type(self.daily_budget_minutes) is int
+            and self.daily_budget_minutes == self.confirmed_preferences.daily_budget_minutes
+        ):
+            self.daily_budget_minutes = preferences.daily_budget_minutes
         self.confirmed_preferences = preferences
-        self.daily_budget_minutes = preferences.daily_budget_minutes
         self.theme = preferences.theme
         if self._academic_state is not None:
             self._academic_state.update_preferences(preferences)

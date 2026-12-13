@@ -11,6 +11,12 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
+CREATE TABLE IF NOT EXISTS account_profile_pictures (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    protected_picture BLOB NOT NULL
+        CHECK (typeof(protected_picture) = 'blob' AND length(protected_picture) BETWEEN 1 AND 3145728)
+);
+
 CREATE TABLE IF NOT EXISTS roles (
     id INTEGER PRIMARY KEY CHECK (id > 0),
     name TEXT NOT NULL COLLATE NOCASE UNIQUE

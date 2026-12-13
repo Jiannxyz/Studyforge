@@ -19,6 +19,7 @@ AUDIT_KEY_ENV = "STUDYFORGE_AUDIT_KEY"
 FIELD_KEY_ENV = "STUDYFORGE_FIELD_KEY"
 KEY_FILENAME = ".studyforge-keys.json"
 _KEY_ERROR = "StudyForge's installation keys are missing or invalid."
+_PROFILE_PICTURE_CONTEXT = b"StudyForge profile picture v1\0"
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,22 @@ class InstallationKeys:
             )
         except (InvalidToken, UnicodeError) as error:
             raise PersistenceError("The stored protected text could not be read.") from error
+
+    def protect_profile_picture(self, user_id: int, picture: bytes) -> bytes:
+        """Encrypt a picture and authenticate its account association."""
+        scope = _PROFILE_PICTURE_CONTEXT + user_id.to_bytes(8, "big")
+        return Fernet(self.field_key).encrypt(scope + picture)
+
+    def reveal_profile_picture(self, user_id: int, stored: bytes) -> bytes:
+        """Decrypt the picture after its account has been authorized."""
+        scope = _PROFILE_PICTURE_CONTEXT + user_id.to_bytes(8, "big")
+        try:
+            data = Fernet(self.field_key).decrypt(stored)
+        except (InvalidToken, TypeError) as error:
+            raise PersistenceError("The saved profile picture could not be read.") from error
+        if not data.startswith(scope):
+            raise PersistenceError("The saved profile picture could not be read.")
+        return data[len(scope) :]
 
 
 def _parse_keys(audit: str, field_key: str) -> InstallationKeys:
