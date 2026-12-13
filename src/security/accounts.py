@@ -24,6 +24,9 @@ from services.account_port import (
     AccountEntry,
     AccountView,
     AuditEventView,
+    AuditFailure,
+    AuditVerification,
+    AuditVerificationStatus,
     DesktopAccounts,
     RegistrationRateLimitedError,
     RegistrationUnavailableError,
@@ -561,6 +564,44 @@ class ProductionAccounts:
             """Validate the existing checkpoint and verify the HMAC chain."""
             self._checkpoint.verify(connection, required=True)
             return self._audit.verify_chain(connection)
+
+        return self._access().run("audit:read", verify)
+
+    def verify_audit_detailed(self) -> AuditVerification:
+        """Return audit integrity details through the existing read-only permission."""
+
+        def verify(connection: sqlite3.Connection, _actor: int) -> AuditVerification:
+            failure = self._checkpoint.find_failure(connection, required=True)
+            if failure is not None and failure.reason in (
+                AuditFailure.CHECKPOINT_INTEGRITY_FAILURE,
+                AuditFailure.VERIFICATION_UNAVAILABLE,
+            ):
+                return AuditVerification(
+                    status=(
+                        AuditVerificationStatus.UNAVAILABLE
+                        if failure.reason is AuditFailure.VERIFICATION_UNAVAILABLE
+                        else AuditVerificationStatus.INVALID
+                    ),
+                    reason=failure.reason,
+                    verified_entries=0,
+                )
+            chain = self._audit.verify_chain_detailed(connection)
+            if failure is None or chain.first_invalid_entry_id is not None:
+                return chain
+            missing_entry_id = None
+            if (
+                chain.status is AuditVerificationStatus.VERIFIED
+                and failure.missing_anchor_id is not None
+                and chain.verified_entries < failure.missing_anchor_id
+            ):
+                # The scan proved a contiguous prefix and the seal proved a later entry existed.
+                missing_entry_id = chain.verified_entries + 1
+            return AuditVerification(
+                status=AuditVerificationStatus.INVALID,
+                first_invalid_entry_id=missing_entry_id,
+                reason=failure.reason,
+                verified_entries=chain.verified_entries,
+            )
 
         return self._access().run("audit:read", verify)
 

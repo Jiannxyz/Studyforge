@@ -7,6 +7,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import Mock
 from zipfile import ZipFile
 
 import pytest
@@ -30,6 +31,12 @@ from services.academic_contracts import (
     SessionStatus,
     StudyActivity,
     TopicDraft,
+)
+from services.account_port import (
+    AuditFailure,
+    AuditVerification,
+    AuditVerificationStatus,
+    DesktopAccounts,
 )
 from services.application_errors import (
     ConflictError,
@@ -711,3 +718,27 @@ def test_backup_and_audit_cli_require_authorized_accounts(installation, tmp_path
     assert archive.is_file()
     assert command("sample-admin", confirmation, "verify-audit") == 1
     assert command("sample-auditor", auditor_password, "verify-audit") == 0
+
+
+def test_audit_cli_keeps_a_failed_verdict_when_sign_out_reports_an_error(
+    tmp_path, monkeypatch, capsys
+):
+    accounts = Mock(spec=DesktopAccounts)
+    accounts.verify_audit_detailed.return_value = AuditVerification(
+        status=AuditVerificationStatus.INVALID,
+        first_invalid_entry_id=3,
+        reason=AuditFailure.MISSING_ENTRY,
+        verified_entries=2,
+    )
+    accounts.sign_out.side_effect = PersistenceError("Fictional sign-out error.")
+    monkeypatch.setattr(recovery_cli, "_sign_in", lambda *_: (accounts, ""))
+    monkeypatch.setattr(
+        sys, "argv", ["recovery_cli.py", "verify-audit", "--data-dir", str(tmp_path)]
+    )
+
+    assert recovery_cli.main() == 1
+    accounts.sign_out.assert_called_once_with()
+    captured = capsys.readouterr()
+    assert "Missing audit record at entry #3." in captured.err
+    assert "Fictional sign-out error." not in captured.err
+    assert captured.out == ""

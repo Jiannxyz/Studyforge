@@ -10,7 +10,7 @@ from desktop_lifecycle import DesktopLifecycle, DesktopPhase
 from security.accounts import build_accounts
 from security.keys import load_recovery_keys
 from security.recovery import DATABASE_FILENAME, restore_archive
-from services.account_port import DesktopAccounts
+from services.account_port import AuditVerificationStatus, DesktopAccounts
 from services.application_errors import ApplicationError, PersistenceError
 
 
@@ -39,12 +39,19 @@ def main() -> int:
             result = restore_archive(args.archive, args.target, load_recovery_keys(args.key_file))
         else:
             accounts, _ = _sign_in(args.data_dir / DATABASE_FILENAME, "Auditor")
+            report = None
             try:
-                if not accounts.verify_audit():
-                    raise PersistenceError("The StudyForge audit chain could not be verified.")
-                result = "Audit chain and checkpoint verified."
+                report = accounts.verify_audit_detailed()
             finally:
-                accounts.sign_out()
+                try:
+                    accounts.sign_out()
+                except ApplicationError:
+                    if report is None or report.status is AuditVerificationStatus.VERIFIED:
+                        raise
+                    print("StudyForge could not finish closing the audit session.", file=sys.stderr)
+            if report.status is not AuditVerificationStatus.VERIFIED:
+                raise PersistenceError(report.message)
+            result = "Audit chain and checkpoint verified."
     except (ApplicationError, EOFError, KeyboardInterrupt) as error:
         print(str(error) or "Recovery command cancelled.", file=sys.stderr)
         return 1

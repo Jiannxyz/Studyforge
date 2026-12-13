@@ -8,6 +8,7 @@ from dataclasses import replace
 from time import time
 
 from data.audit_repository import AuditEntry, AuditRepository
+from services.account_port import AuditFailure, AuditVerification, AuditVerificationStatus
 from services.application_errors import PersistenceError
 
 _GENESIS = bytes(32)
@@ -60,17 +61,59 @@ class AuditLog:
         repository.append(replace(entry, event_mac=self._mac(entry)))
 
     def verify_chain(self, connection: sqlite3.Connection) -> bool:
-        """Check all retained entries in order for signature or continuity violations."""
+        """Return an explicit Boolean for startup, sealing and recovery callers."""
+        result = self.verify_chain_detailed(connection)
+        return result.status is AuditVerificationStatus.VERIFIED
+
+    def verify_chain_detailed(self, connection: sqlite3.Connection) -> AuditVerification:
+        """Check the retained chain in order and report the first identifiable failure."""
         previous_mac = _GENESIS
-        for expected_id, entry in enumerate(AuditRepository(connection).in_order(), start=1):
-            if (
-                entry.event_id != expected_id
-                or not hmac.compare_digest(entry.previous_mac, previous_mac)
-                or not self._valid_mac(entry)
-            ):
-                return False
-            previous_mac = entry.event_mac
-        return True
+        verified_entries = 0
+        entries = AuditRepository(connection).in_order()
+        try:
+            for expected_id, entry in enumerate(entries, start=1):
+                failure = self._entry_failure(entry, expected_id, previous_mac)
+                if failure is not None:
+                    return AuditVerification(
+                        status=AuditVerificationStatus.INVALID,
+                        first_invalid_entry_id=(
+                            expected_id if failure is AuditFailure.MISSING_ENTRY else entry.event_id
+                        ),
+                        reason=failure,
+                        verified_entries=verified_entries,
+                    )
+                previous_mac = entry.event_mac
+                verified_entries += 1
+        except sqlite3.Error:
+            return AuditVerification(
+                status=AuditVerificationStatus.UNAVAILABLE,
+                reason=AuditFailure.VERIFICATION_UNAVAILABLE,
+                verified_entries=verified_entries,
+            )
+        return AuditVerification(
+            status=AuditVerificationStatus.VERIFIED, verified_entries=verified_entries
+        )
+
+    def _entry_failure(
+        self, entry: AuditEntry, expected_id: int, previous_mac: bytes
+    ) -> AuditFailure | None:
+        """Check sequence, previous link, then entry HMAC in that order."""
+        if entry.event_id != expected_id:
+            return (
+                AuditFailure.MISSING_ENTRY
+                if entry.event_id > expected_id
+                else AuditFailure.ENTRY_SEQUENCE_MISMATCH
+            )
+        if not isinstance(entry.previous_mac, bytes) or not hmac.compare_digest(
+            entry.previous_mac, previous_mac
+        ):
+            return AuditFailure.PREVIOUS_LINK_MISMATCH
+        try:
+            valid = self._valid_mac(entry)
+        except (TypeError, ValueError):
+            # A malformed stored value cannot authenticate as an audit entry.
+            valid = False
+        return None if valid else AuditFailure.ENTRY_INTEGRITY_MISMATCH
 
     def _valid_mac(self, entry: AuditEntry) -> bool:
         """Compare an event's stored MAC with the recalculated signature."""
