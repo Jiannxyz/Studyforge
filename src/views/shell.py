@@ -35,6 +35,20 @@ from workspace import AcademicWorkspace
 _LEARNING_ROUTES = frozenset(
     {"dashboard", "courses", "topics", "assessments", "planner", "sessions", "ai"}
 )
+_TEAL_ACCENT = (ft.Colors.PRIMARY, ft.Colors.ON_PRIMARY, ft.Colors.PRIMARY_CONTAINER)
+_BLUE_ACCENT = (ft.Colors.SECONDARY, ft.Colors.ON_SECONDARY, ft.Colors.SECONDARY_CONTAINER)
+_VIOLET_ACCENT = (ft.Colors.TERTIARY, ft.Colors.ON_TERTIARY, ft.Colors.TERTIARY_CONTAINER)
+_ROUTE_ACCENTS = {
+    "courses": _BLUE_ACCENT,
+    "topics": _VIOLET_ACCENT,
+    "assessments": _BLUE_ACCENT,
+    "ai": _VIOLET_ACCENT,
+    "settings": _BLUE_ACCENT,
+    "undo": _VIOLET_ACCENT,
+    "accounts": _VIOLET_ACCENT,
+    "advising": _BLUE_ACCENT,
+    "audit": _BLUE_ACCENT,
+}
 _SIDEBAR_WIDTH = 216
 _SIDEBAR_COLLAPSED_WIDTH = 74
 _APPEARANCE_CHOICES: tuple[tuple[Theme, str, ft.IconData], ...] = (
@@ -203,6 +217,7 @@ class WorkspaceShell:
             scroll=ft.ScrollMode.AUTO,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
+        self._page_surface = ft.Container(self._viewport, expand=True)
         self._frame = ft.Container(
             ft.Row(
                 [
@@ -215,7 +230,7 @@ class WorkspaceShell:
                                 ft.Column([self._notice, self._busy, self._undo], spacing=4),
                                 padding=ft.Padding.symmetric(horizontal=PADDING),
                             ),
-                            self._viewport,
+                            self._page_surface,
                         ],
                         expand=True,
                         spacing=0,
@@ -474,6 +489,16 @@ class WorkspaceShell:
         self._active = destination
         self._redraw = None
         self._notice.visible = False
+        _, _, tint = _ROUTE_ACCENTS.get(destination.key, _TEAL_ACCENT)
+        self._page_surface.gradient = (
+            None
+            if destination.key == "dashboard"
+            else ft.LinearGradient(
+                begin=ft.Alignment.TOP_RIGHT,
+                end=ft.Alignment.BOTTOM_LEFT,
+                colors=[ft.Colors.with_opacity(0.84, tint), ft.Colors.with_opacity(0, tint)],
+            )
+        )
         self._viewport.controls = [
             ft.Container(
                 ft.Container(destination.build(self), width=1120),
@@ -576,20 +601,20 @@ class WorkspaceShell:
 
     def _sidebar_destination(self, route: Route) -> ft.Control:
         active = route is self._active
-        background = (
-            ft.Colors.PRIMARY if active else ft.Colors.with_opacity(0.28, ft.Colors.SURFACE_BRIGHT)
-        )
-        hovered = (
-            ft.Colors.PRIMARY if active else ft.Colors.with_opacity(0.48, ft.Colors.SURFACE_BRIGHT)
-        )
+        accent, on_accent, tint = _ROUTE_ACCENTS.get(route.key, _TEAL_ACCENT)
         tooltip = f"{route.label} (current page)" if active else route.label
         style = ft.ButtonStyle(
             shape=ft.RoundedRectangleBorder(radius=14),
             padding=ft.Padding.symmetric(horizontal=13, vertical=8),
             alignment=ft.Alignment.CENTER if self._sidebar_collapsed else ft.Alignment.CENTER_LEFT,
-            color=ft.Colors.ON_PRIMARY if active else ft.Colors.ON_SURFACE,
-            icon_color=ft.Colors.ON_PRIMARY if active else ft.Colors.PRIMARY,
-            bgcolor={ft.ControlState.DEFAULT: background, ft.ControlState.HOVERED: hovered},
+            color=on_accent if active else ft.Colors.ON_SURFACE,
+            icon_color=on_accent if active else accent,
+            bgcolor={
+                ft.ControlState.DEFAULT: accent if active else ft.Colors.TRANSPARENT,
+                ft.ControlState.HOVERED: accent
+                if active
+                else ft.Colors.with_opacity(0.28, ft.Colors.SURFACE_BRIGHT),
+            },
             text_style=ft.TextStyle(font_family=DISPLAY, size=13, weight=ft.FontWeight.W_600),
             side={ft.ControlState.FOCUSED: ft.BorderSide(2, ft.Colors.OUTLINE)},
         )
@@ -597,8 +622,9 @@ class WorkspaceShell:
         def select(_: ft.ControlEvent) -> None:
             self.run(lambda: self.go(route.key))
 
+        item: ft.IconButton | ft.TextButton
         if self._sidebar_collapsed:
-            return ft.IconButton(
+            item = ft.IconButton(
                 route.icon,
                 key=f"sidebar-{route.key}",
                 tooltip=tooltip,
@@ -609,14 +635,27 @@ class WorkspaceShell:
                 padding=0,
                 on_click=select,
             )
-        return ft.TextButton(
-            route.label,
-            key=f"sidebar-{route.key}",
-            icon=route.icon,
-            tooltip=tooltip,
-            style=style,
-            height=40,
-            on_click=select,
+        else:
+            item = ft.TextButton(
+                route.label,
+                key=f"sidebar-{route.key}",
+                icon=route.icon,
+                tooltip=tooltip,
+                style=style,
+                height=40,
+                on_click=select,
+            )
+        return ft.Container(
+            item,
+            border_radius=14,
+            gradient=ft.LinearGradient(
+                begin=ft.Alignment.TOP_LEFT,
+                end=ft.Alignment.BOTTOM_RIGHT,
+                colors=[
+                    ft.Colors.with_opacity(0.40, ft.Colors.SURFACE_BRIGHT),
+                    ft.Colors.with_opacity(0.55, tint),
+                ],
+            ),
         )
 
     def _toggle_sidebar(self, _: ft.ControlEvent) -> None:
