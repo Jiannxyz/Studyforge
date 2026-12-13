@@ -21,12 +21,16 @@ function New-WordParagraph {
         [string]$Text,
         [string]$Style = 'Body Text',
         [int]$Alignment = -1,
-        [switch]$Bold
+        [switch]$Bold,
+        [switch]$NewPage,
+        [switch]$KeepWithNext
     )
     $end = $Document.Content.End - 1
     $range = $Document.Range($end, $end)
     $range.Text = $Text
     $range.Style = $Style
+    $range.ParagraphFormat.PageBreakBefore = -[int]$NewPage.IsPresent
+    $range.ParagraphFormat.KeepWithNext = -[int]($KeepWithNext.IsPresent -or $Style -like 'Heading *')
     if ($Alignment -ge 0) {
         $range.ParagraphFormat.Alignment = $Alignment
     }
@@ -37,15 +41,8 @@ function New-WordParagraph {
 }
 
 function Add-Heading {
-    param([object]$Document, [string]$Text, [int]$Level)
-    New-WordParagraph -Document $Document -Text $Text -Style "Heading $Level"
-}
-
-function Add-PageBreak {
-    param([object]$Document)
-    $end = $Document.Content.End - 1
-    $range = $Document.Range($end, $end)
-    $range.InsertBreak(7)
+    param([object]$Document, [string]$Text, [int]$Level, [switch]$NewPage)
+    New-WordParagraph -Document $Document -Text $Text -Style "Heading $Level" -NewPage:$NewPage
 }
 
 function Add-Table {
@@ -73,16 +70,18 @@ function Add-Table {
     $range = $Document.Range($end, $end)
     $table = $Document.Tables.Add($range, $normalizedRows.Count + 1, $Headers.Count)
     $table.Style = 'Table Grid'
-    $table.AllowAutoFit = $true
+    $table.AllowAutoFit = $false
     $table.Rows.HeightRule = 0
-    $table.Rows.AllowBreakAcrossPages = $true
+    $table.Rows.AllowBreakAcrossPages = $false
+    $table.Rows.Item(1).HeadingFormat = -1
+    $widthScale = 450 / [math]::Max(450, ($Widths | Measure-Object -Sum).Sum)
     for ($column = 1; $column -le $Headers.Count; $column++) {
         $cell = $table.Cell(1, $column).Range
         $cell.Text = [string]$Headers[$column - 1]
         $cell.Font.Bold = 1
         $cell.Font.Size = 8.5
         if ($Widths.Count -eq $Headers.Count) {
-            $table.Columns.Item($column).Width = $Widths[$column - 1]
+            $table.Columns.Item($column).Width = $Widths[$column - 1] * $widthScale
         }
     }
     for ($row = 0; $row -lt $normalizedRows.Count; $row++) {
@@ -113,17 +112,23 @@ function Add-Figure {
         throw "Expected figure is unavailable: $Path"
     }
     $end = $Document.Content.End - 1
+    $Document.Range($end, $end).Text = "`r"
     $range = $Document.Range($end, $end)
     $shape = $range.InlineShapes.AddPicture($Path, $false, $true)
     $shape.LockAspectRatio = $true
-    $shape.Width = 420
+    $shape.Width = 438
+    if ($shape.Height -gt 465) {
+        $shape.Height = 465
+    }
     $shape.Range.ParagraphFormat.Alignment = 1
+    $shape.Range.ParagraphFormat.PageBreakBefore = 0
+    $shape.Range.ParagraphFormat.KeepWithNext = -1
     Add-Caption -Document $Document -Kind 'Figure' -Number $Number -Text $Caption
 }
 
 function Add-TableCaption {
     param([object]$Document, [int]$Number, [string]$Text)
-    New-WordParagraph -Document $Document -Text "Table $Number. $Text" -Style 'Caption' -Alignment 1
+    New-WordParagraph -Document $Document -Text "Table $Number. $Text" -Style 'Caption' -Alignment 1 -KeepWithNext
 }
 
 function Add-Bullet {
@@ -177,51 +182,51 @@ try {
     New-WordParagraph $document 'Version 1.0.0 candidate | Release tag pending | 13 December 2026' 'Body Text' 1
     New-WordParagraph $document 'First Semester, AY 2026-2027' 'Body Text' 1
     New-WordParagraph $document '' 'Body Text' 1
-    New-WordParagraph $document 'Team name and roster approval pending' 'Body Text' 1
+    New-WordParagraph $document 'Team AASA' 'Body Text' 1 -Bold
     New-WordParagraph $document 'Christian Enzo Sta. Cruz | Academic frontend' 'Body Text' 1
     New-WordParagraph $document 'Jian Alvarez | Technical lead and backend' 'Body Text' 1
     New-WordParagraph $document 'Victoria Casey Alano | QA and release engineering' 'Body Text' 1
     New-WordParagraph $document 'Arvin Opiana | Planner and account frontend' 'Body Text' 1
     New-WordParagraph $document '' 'Body Text' 1
     New-WordParagraph $document 'Course Instructor Tiffany Lyn O. Pandes, MSc.' 'Body Text' 1
-    Add-PageBreak $document
-
-    Add-Heading $document 'Document control and integrity note' 1
+    Add-Heading $document 'Document control and integrity note' 1 -NewPage
     New-WordParagraph $document 'This package uses the official 10 December 2026 CS 3110 manuscript template and the revised brief dated 13 December 2026. The brief lists 13 December 2026 at 11:59 PM for CS 3110. The reference template checksum and layout notes are in docs/evidence/cs3110-template-distillation.md.' 'Body Text'
-    New-WordParagraph $document 'The repository has real automated evidence but lacks original elicitation notes, completed UAT records, keyboard-only accessibility validation, a clean Windows-without-Python package run, documented peer review, and several course/governance confirmations. These gaps are visible throughout this document and must be closed by the human team before any final submission claim.' 'Body Text'
+    New-WordParagraph $document 'The team still needs the original elicitation notes, actual UAT records, keyboard-only validation, independent Windows acceptance and outstanding course approvals. GitHub recorded Christian''s approval on PR #11. The later UI and profile changes in PR #12 have no submitted review.' 'Body Text'
     Add-Heading $document 'Abstract' 1
-    New-WordParagraph $document 'Students may have difficulty deciding what to study next when course records, deadlines and assessment results live in separate places. StudyForge is a local-first Flet desktop application for higher-education study planning. Authorized users manage courses, topics, assessment attempts, study sessions, preferences and personalized schedules. Advisers review assigned learners’ plans, and Auditors inspect audit integrity. The architecture separates Flet views, Flet-free ViewModels, protected application services, repositories and local SQLite persistence. A bundled score-based risk predictor informs the planner, and the optional consent-based Gemini adapter supports four learning activities. The application keeps academic workflows available offline and offers explicit plan saving and persistent Undo. The engineering evidence records the full test suite, measured branch coverage in services and ViewModels, and architecture and traceability checks. The integrated PT09 diagnostic reports the first identifiable audit failure through authorized entry points. The extracted release candidate initialized fresh storage on the development host. Official IAS verification, representative UAT, keyboard-only validation and independent Windows acceptance remain pending.' 'Body Text'
+    New-WordParagraph $document 'Students may have difficulty deciding what to study next when course records, deadlines and assessment results live in separate places. StudyForge is a local-first Flet desktop application for higher-education study planning. Authorized users manage courses, topics, assessment attempts, study sessions, preferences and personalized schedules. Advisers review plans submitted by assigned learners, and Auditors inspect audit integrity. The architecture separates Flet views, Flet-free ViewModels, protected services and SQLite repositories. A bundled risk predictor informs the planner, and the consent-based Gemini adapter supports four optional learning activities. Core planning works offline and supports explicit plan saving and persistent Undo. The updated workspace preserves the computed dashboard DataTable and supports local profile picture management. The application at 8d9d888 passed 371 regressions on Python 3.12 and 3.14. The local evidence records measured branch coverage for services and ViewModels, zero layer violations and two manual traceability checks awaiting execution. The integrated PT09 diagnostic identifies the first supported integrity failure through authorized interfaces. The extracted Windows package initialized clean storage on the development host. Official IAS verification, representative user acceptance testing, keyboard-only validation and independent Windows acceptance remain pending.' 'Body Text'
     Add-Heading $document 'Keywords' 2
     New-WordParagraph $document 'adaptive study planning; MVVM; SQLite; Flet; traceability; optional generative AI; local-first desktop application' 'Body Text'
     Add-Heading $document 'Document revision history' 1
-    Add-Table $document @('Version', 'Date', 'Summary') @('1.0.0 candidate', '13 December 2026', 'Reconciled the manuscript with the integrated PT09 revision and refreshed engineering evidence.') @(96, 94, 260)
-    Add-PageBreak $document
-
-    New-WordParagraph $document 'Table of contents' 'Title'
+    Add-Table $document @('Version', 'Date', 'Summary') @(
+        @('1.0.0 manuscript candidate', '13 December 2026', 'PR #11 integrated engineering evidence and the PT09 baseline.'),
+        @('1.0.0 academic freeze draft', '13 December 2026', 'Reconciled the manuscript with application source 8d9d888 and reran engineering checks.')
+    ) @(105, 100, 245)
+    New-WordParagraph $document 'Table of contents' 'Title' -NewPage
     $tocMarker = 'STUDYFORGE_TABLE_OF_CONTENTS'
     New-WordParagraph $document $tocMarker 'Normal'
+    Add-Heading $document 'AI use disclosure' 1
+    New-WordParagraph $document 'The technical lead used Codex for repository-based documentation, diagram rendering, manuscript editing and automated verification. The application and evidence have their own Git history. The team remains responsible for checking the manuscript, supplying actual contributions and completing required classroom records. Representative UAT, actual effort, course approvals and official IAS results require team evidence.' 'Body Text'
     Add-Heading $document 'List of figures' 1
     $figureRows = @(
         @('1', 'System context diagram'), @('2', 'StudyForge use-case diagram'), @('3', 'Logical data model / ERD'),
         @('4', 'Domain UML class diagram'), @('5', 'Record-assessment activity'), @('6', 'Plan submission and adviser-review activity'),
         @('7', 'Assessment-recording sequence'), @('8', 'AI-learning request and cache sequence'), @('9', 'Study-session state machine'),
         @('10', 'C4 container diagram'), @('11', 'Layer dependency diagram'), @('12', 'Observer pattern diagram'),
-        @('13', 'Adapter pattern diagram'), @('14', 'Facade pattern diagram')
+        @('13', 'Adapter pattern diagram'), @('14', 'Facade pattern diagram'),
+        @('15', 'Scheduler control-flow graph')
     )
     Add-Table $document @('No.', 'Figure') $figureRows @(40, 390)
     Add-Heading $document 'List of tables' 1
     $tableRows = @(
         @('1', 'Stakeholders and actors'), @('2', 'Functional requirement catalogue'), @('3', 'Non-functional requirements'),
         @('4', 'Core use cases'), @('5', 'Data dictionary summary'), @('6', 'Quality attribute scenarios'),
-        @('7', 'Architecture alternative assessment'), @('8', 'Patterns and participants'), @('9', 'Component contracts'),
+        @('7', 'Architecture alternative assessment'), @('8', 'Component contracts'), @('9', 'Patterns and participants'),
         @('10', 'Work breakdown and remaining estimate'), @('11', 'Risk register'), @('12', 'Automated verification evidence'),
         @('13', 'Manual/UAT status'), @('14', 'Requirement appendix'), @('15', 'Test-case appendix')
     )
     Add-Table $document @('No.', 'Table') $tableRows @(40, 390)
-    Add-PageBreak $document
-
     # SRS
-    Add-Heading $document '1. Software Requirements Specification' 1
+    Add-Heading $document '1. Software Requirements Specification' 1 -NewPage
     Add-Heading $document '1.1 Purpose, scope, and boundaries' 2
     New-WordParagraph $document 'StudyForge supports personal academic record keeping and short-horizon study planning for higher-education learners in a local desktop installation. It is not a learning-management system, proctoring tool, institutional record system, medical/mental-health service, or automated academic-decision maker. Generated assistance is supplementary learning material and must not be treated as authoritative academic advice.' 'Body Text'
     New-WordParagraph $document 'The original concept paper proposed PostgreSQL/Supabase and optional ML/LLM technologies. The checked-in implementation instead uses SQLite for the local MVP, a bundled predictor, and an optional Gemini integration. This manuscript documents that implementation decision but does not infer separate course approval for changed database, ML, or LLM scope.' 'Body Text'
@@ -236,11 +241,11 @@ try {
     Add-Figure $document (Join-Path $Root 'docs\srs\diagrams\context.png') 'System context: local roles, persistence, model asset, and optional provider boundary.' 1
 
     Add-Heading $document '1.2 Functional requirements baseline' 2
-    New-WordParagraph $document 'The executable requirement catalogue contains 25 functional baseline requirements. All statements below have a design and code reference in docs/testing/requirements.csv and a mapped test row in docs/testing/test_cases.csv. A passing mapped regression result is not a substitute for a user-acceptance result.' 'Body Text'
+    New-WordParagraph $document 'The engineering catalogue contains 26 functional requirements and 14 nonfunctional requirements. Appendix A links stakeholder needs to requirement IDs, design and code. Appendix B records the verification links and status.' 'Body Text'
     $requirements = Import-Csv (Join-Path $Root 'docs\testing\requirements.csv')
     $functional = @($requirements | Where-Object { $_.req_id -like 'REQ-F-*' })
     $functionalRows = foreach ($item in $functional) {
-        @($item.req_id, $item.title, 'See docs/srs/requirements.md', 'Mapped regression')
+        @($item.req_id, $item.title, $item.description, 'Automated')
     }
     Add-TableCaption $document 2 'Functional requirement catalogue'
     Add-Table $document @('ID', 'Title', 'Canonical statement', 'Verification') $functionalRows @(60, 125, 185, 80)
@@ -248,9 +253,11 @@ try {
     Add-Heading $document '1.3 Non-functional requirements baseline' 2
     $nonfunctional = @($requirements | Where-Object { $_.req_id -like 'REQ-NF-*' })
     $statusIndex = @{}
-    Import-Csv (Join-Path $Root 'docs\testing\test_cases.csv') | ForEach-Object { $statusIndex[$_.req_ids] = $_.status }
+    Import-Csv (Join-Path $Root 'docs\testing\test_cases.csv') | ForEach-Object {
+        foreach ($id in ($_.req_ids -split ';')) { $statusIndex[$id] = $_.status }
+    }
     $nonfunctionalRows = foreach ($item in $nonfunctional) {
-        @($item.req_id, $item.title, 'See docs/srs/requirements.md', $statusIndex[$item.req_id])
+        @($item.req_id, $item.title, $item.description, $statusIndex[$item.req_id])
     }
     Add-TableCaption $document 3 'Non-functional requirements and latest mapped status'
     Add-Table $document @('ID', 'Title', 'Canonical statement', 'Status') $nonfunctionalRows @(72, 110, 195, 70)
@@ -265,12 +272,19 @@ try {
         @('UC-03 AI learning assistance', 'Student', 'Active session; scoped request and consent; optional provider configured.', 'Structured practice/summary/feedback is validated and protected in cache.', 'Timeout/config/provider/malformed content is bounded; prior cache is not overwritten.'),
         @('UC-04 Submit/review plan', 'Student and adviser', 'Student has saved plan; adviser is assigned.', 'Submission snapshot is preserved and authorised adviser records decision.', 'Unassigned adviser or self-review is denied.')
     ) @(80, 80, 100, 130, 100)
+    foreach ($line in (Get-Content (Join-Path $Root 'docs/srs/use-cases.md') -Encoding UTF8)) {
+        if ($line.StartsWith('## ')) {
+            Add-Heading $document $line.Substring(3) 3
+        } elseif ($line -and -not $line.StartsWith('# ')) {
+            New-WordParagraph $document ($line -replace '^\s*-\s*','' -replace '\*\*|`','') 'Body Text'
+        }
+    }
 
     Add-Heading $document '1.5 Information model and data dictionary' 2
-    New-WordParagraph $document 'The implementation has 23 SQLite tables: 13 identity/access/review tables and 10 academic/assistant tables. Full fields and constraints are in docs/srs/data-dictionary.md and source DDL. Only repositories are intended to access this schema.' 'Body Text'
+    New-WordParagraph $document 'The implementation has 23 SQLite tables across the identity and academic schemas. The source DDL, docs/srs/data-dictionary.md and docs/srs/sqlite-column-inventory.md record the table inventory, declared types and constraints. Repositories own schema access.' 'Body Text'
     Add-TableCaption $document 5 'Data dictionary summary'
     Add-Table $document @('Group', 'Tables', 'Key integrity/privacy property') @(
-        @('Identity/RBAC', 'users, roles, permissions, user_roles, role_permissions', 'Unique identity/permission vocabulary; verifier rather than plaintext password.'),
+        @('Identity/RBAC', 'users, roles, permissions, user_roles, role_permissions, account_profile_pictures', 'Unique identity and permission codes. Each account can have one encrypted profile picture.'),
         @('Session/audit', 'sign_in_attempts, student_registration_attempts, desktop_sessions, security_audit, security_state', 'Digest-based sessions; revocation trigger; MAC-chain audit records.'),
         @('Review', 'adviser_assignments, plan_submissions, submitted_plan_sessions', 'Assignment and self-review checks; submitted session snapshot.'),
         @('Academic', 'courses, topics, assessment_results, study_sessions, study_preferences, academic_undo', 'Owner FK, date/score/budget/state constraints, soft-delete/undo history.'),
@@ -280,7 +294,6 @@ try {
     Add-Figure $document (Join-Path $Root 'docs\srs\diagrams\domain-class.png') 'Domain-level presentation and planning model.' 4
 
     # Analysis/design
-    Add-PageBreak $document
     Add-Heading $document '2. Analysis and Detailed Design' 1
     Add-Heading $document '2.1 Academic rule and workflow design' 2
     New-WordParagraph $document 'Assessment results distinguish an unassessed topic from a recorded zero. Scores use a 0-100 range; planning budgets use whole minutes; local academic dates and UTC outcome instants have distinct roles. Priority/ranking and allocation are kept pure so they can be verified separately from Flet, SQLite, and authorisation. Saved previews use a receipt/digest and are rejected if stale; writes use repository transactions; completed and missed sessions retain history.' 'Body Text'
@@ -297,7 +310,6 @@ try {
     Add-Bullet $document 'Current requirements are a repository-derived baseline; source elicitation evidence must be supplied separately if the course requires it.'
 
     # Architecture
-    Add-PageBreak $document
     Add-Heading $document '3. Architecture and Design Rationale' 1
     Add-Heading $document '3.1 Architectural style' 2
     New-WordParagraph $document 'StudyForge follows a local desktop MVVM and service/repository architecture: Flet Views render state and send commands; Flet-free ViewModels coordinate typed application contracts; services enforce workflows and protected operations; repositories own SQLite access. Pure academic calculations, the local model, and external-provider client remain isolated from Flet. Composition occurs in the application/workspace layer.' 'Body Text'
@@ -306,7 +318,7 @@ try {
     Add-Heading $document '3.2 Quality attributes and trade-offs' 2
     Add-TableCaption $document 6 'Quality attribute scenarios and mechanisms'
     Add-Table $document @('Attribute', 'Scenario/measure', 'Mechanism and status') @(
-        @('Performance', '200 synthetic topics / 120-minute budget below proposed 300 ms machine target.', 'Pure scheduler; 30-run benchmark p95 37.815 ms; local diagnostic, not production SLA.'),
+        @('Performance', 'Allocate 200 synthetic topics within the 300 ms diagnostic target.', 'See benchmark evidence for fixture, environment, observed range and workload limitations.'),
         @('Reliability', 'A failed plan batch causes no partial plan.', 'Repository transaction/stale preview; automated TC-032 passes.'),
         @('Availability', 'Optional assistant unavailable.', 'Local core still works; bounded client failure. No hosted availability SLA.'),
         @('Security', 'Invalid session/unauthorised command.', 'Service boundary, RBAC/ownership/audit tests; no claim of completed IAS verification.'),
@@ -320,18 +332,20 @@ try {
     ) @(150, 100, 100, 100)
     New-WordParagraph $document 'Scores are design-comparison judgments on a 1-5 scale, not empirical performance claims. The local option was selected because it matches the checked-in implementation, while institution-wide hosting and scope approval remain unresolved governance decisions.' 'Body Text'
     Add-Heading $document '3.3 Interface contracts and external dependencies' 2
-    Add-TableCaption $document 9 'Component contracts'
+    Add-TableCaption $document 8 'Component contracts'
     Add-Table $document @('Boundary', 'Input/output', 'Failure handling') @(
         @('View to ViewModel', 'User command to presentation state.', 'Validation message; no direct database access.'),
         @('ViewModel to service', 'Typed command/context to DTO/result.', 'Application error becomes presentation state.'),
         @('Service to repository', 'Authorised domain operation to records.', 'Transaction rollback; ownership/transition enforcement.'),
         @('Planner to scheduler', 'TopicInput + whole-minute budget to allocations.', 'Invalid input rejected before persistence.'),
         @('AI service to LLMClient', 'Scoped consented request/schema to structured result.', 'Config/timeout/transport/malformed response bounded; prior cache protected.'),
+        @('Profile ViewModel to account service', 'Picture bytes or removal for the signed-in account.', 'Invalid input preserves the saved picture.'),
+        @('Appearance selector to preferences service', 'Theme selection to saved preferences.', 'The theme update preserves the saved budget and the separate form draft.'),
         @('Repository to SQLite', 'Parameterised data operation to local rows.', 'Constraint/transaction error translated at boundary.')
     ) @(105, 185, 200)
     New-WordParagraph $document 'The only external runtime interface is the optional Gemini generation endpoint. It is configured at runtime; provider/model input is validated; credentials are not placed in the URL; and the client uses bounded connection/read timeouts. Its availability, provider terms, and privacy approval are not guarantees made by the application.' 'Body Text'
     Add-Heading $document '3.4 Design patterns and decision records' 2
-    Add-TableCaption $document 8 'GoF patterns and concrete participants'
+    Add-TableCaption $document 9 'GoF patterns and concrete participants'
     Add-Table $document @('Pattern', 'Participants', 'Purpose') @(
         @('Observer', 'Academic state and ViewModels.', 'Publish shared-state change for UI refresh without placing business policy in views.'),
         @('Adapter', 'Service ports with repository/provider implementations.', 'Hide SQLite/HTTP details behind typed application contracts.'),
@@ -343,7 +357,6 @@ try {
     New-WordParagraph $document 'ADR 0001 (docs/architecture/adr/0001-combined-layer-dependencies.md) records the combined-layer and SQLite direction. It is an implementation record, not proof of approval for a concept-paper database change.' 'Body Text'
 
     # Project management
-    Add-PageBreak $document
     Add-Heading $document '4. Project Management, Risk, and Release Controls' 1
     Add-Heading $document '4.1 Work breakdown and remaining estimate' 2
     New-WordParagraph $document 'The following PERT estimate is prospective work remaining from this evidence checkpoint, not hours claimed as already performed. Exact script output is stored in docs/evidence/pert.txt.' 'Body Text'
@@ -368,14 +381,16 @@ try {
     ) @(55, 235, 45, 120)
     New-WordParagraph $document 'The PM toolkit calculates a 26.2-hour contingency reserve for the top five risks. See docs/evidence/risk.txt; this is a planning aid, not a completed risk-treatment record.' 'Body Text'
     Add-Heading $document '4.3 Configuration, release, and rollback' 2
-    New-WordParagraph $document 'This manuscript describes the application source at 4d94e22b6c8dae5012f91fd5fd87cd5dd22d12d0, integrated through PR #10 and carried unchanged onto the finalization branch. Release gates include genuine teammate review, source archive inspection, independent Windows acceptance, and the remaining UAT and IAS records. Release provenance and checksums are tracked in docs/release/finalization-candidate.md.' 'Body Text'
+    New-WordParagraph $document 'This manuscript and its regression evidence describe application source 8d9d888a68a0a340cf16b8adfb590257d0a03374. PR #10 integrated PT09. PR #12 integrated the refreshed workspace, dashboard and profile functions. GitHub recorded no submitted review for PR #12. Christian approved PR #11, which integrated the preceding documentation candidate. The Windows x64 ZIP was built from 8d9d888. See docs/release/finalization-candidate.md for its hash and acceptance scope.' 'Body Text'
+    New-WordParagraph $document 'The PERT estimate predates this checkpoint. The team has yet to supply recorded actual hours for the same tasks. Effort variance and its causes remain unverified. The Git and PR timelines establish event order and dates.' 'Body Text'
 
     # Testing
-    Add-PageBreak $document
     Add-Heading $document '5. Testing and Quality Assurance' 1
     Add-Heading $document '5.1 Strategy and test design' 2
     New-WordParagraph $document 'The test strategy spans pure rule tests, service/repository behavior, ViewModel integration, static import-layer analysis, machine-readable traceability, and pending manual system/UAT work. Test partitions cover unassessed versus zero score, 0/100 score bounds, whole-minute budgets, stale versus current preview receipts, session transition validity, ownership/adviser/self-review constraints, assistant consent/configuration/timeout/malformed content, and model artifact fallback.' 'Body Text'
-    New-WordParagraph $document 'For white-box focus, src/services/scheduler.py::plan_study is a pure allocation function with an approximate V(G)=5 control-flow basis: early invalid/empty behavior, ranked construction, positive-total fallback, allocation loop, and remainder distribution. Targeted tests cover empty/zero/positive cases and deterministic allocation. This is not a claim of formal basis-path coverage over the full system.' 'Body Text'
+    New-WordParagraph $document 'The plan_study graph abstracts each comprehension and the compound budget guard as single operations. Four decision nodes yield V(G) = 5 at that granularity. Appendix B and docs/testing/test-design.md identify the executed witnesses, and coverage.py measures Python branches separately.' 'Body Text'
+    Add-Figure $document (Join-Path $Root 'docs/srs/diagrams/scheduler-control-flow.png') 'Scheduler control flow from budget validation to exact whole-minute allocation.' 15
+    New-WordParagraph $document 'Basis paths are A B C for invalid budget, A B D E F for no topics, A B D E G I J L for no remainder, A B D E G I J K J L for positive weights with remainder, and A B D E G H I J K J L for zero total priority and equal weights.' 'Body Text'
     Add-Heading $document '5.2 Automated verification evidence' 2
     Add-TableCaption $document 12 'Commands and actual results from the 13 December 2026 documentation run'
     $testSummary = Get-Content -LiteralPath (Join-Path $Root 'docs\evidence\pytest.txt') |
@@ -390,7 +405,7 @@ try {
         @('coverage report and branch calculation', $branchSummary, 'docs/evidence/coverage.txt'),
         @('python tools/check_layers.py src', 'See the actual layer-check output.', 'docs/evidence/check_layers.txt'),
         @('python tools/trace_check.py requirements.csv test_cases.csv', 'See mapped cases and manual gates in the output.', 'docs/evidence/trace_check.txt'),
-        @('Scheduler benchmark (30 measured runs)', 'min 29.740 ms; median 34.739 ms; p95 37.815 ms; max 40.374 ms.', 'docs/evidence/scheduler-benchmark.md'),
+        @('Scheduler benchmark (30 measured runs)', 'Standalone p95 68.903 ms and max 95.662 ms. Under concurrent verification load, max 352.174 ms exceeded the 300 ms diagnostic target.', 'docs/evidence/scheduler-benchmark.md'),
         @('PM toolkit PERT/risk', 'Total TE 19.6 h; top-five reserve 26.2 h.', 'docs/evidence/pert.txt and risk.txt')
     ) @(145, 220, 100)
     New-WordParagraph $document 'Coverage was collected with one branch-aware coverage.py session. The evidence lists executed and possible branches for src/services and src/viewmodels separately from the combined statement and branch figure.' 'Body Text'
@@ -402,49 +417,54 @@ try {
         @('Keyboard-only operation', 'NOT RUN.', 'MST-03 result with observed focus/activation behavior.'),
         @('No-Python Windows package', 'NOT RUN.', 'MST-04 clean-machine install/start/smoke record.'),
         @('Representative UAT', 'NOT RUN.', 'Voluntary human task observations, build identity, actual findings.'),
-        @('Peer review', 'Not evidenced.', 'Independent teammate review on a shared branch/PR.'),
+        @('Peer review', 'PR #11 approved. PR #12 has no recorded review.', 'Review the documentation PR and follow up on the PR #12 baseline.'),
         @('Official IAS evidence', 'Not authored here.', 'Human team permitted records and official verification.')
     ) @(150, 130, 185)
     New-WordParagraph $document 'The pending sheets are in docs/testing/manual-system-tests.md, uat-task-sheet.md, and defect-log.md. They intentionally contain no fabricated participants, signatures, checkmarks, screenshots, timing, or approvals.' 'Body Text'
 
     # Conclusion
-    Add-PageBreak $document
     Add-Heading $document '6. Conclusions, Limitations, and Next Steps' 1
     New-WordParagraph $document 'StudyForge has a coherent repository-derived engineering baseline: a local desktop architecture, explicit service/repository boundaries, a nontrivial academic data model, testable pure scheduling, optional bounded AI integration, traceability, and reproducible ordinary checks. The test and static-analysis evidence supports the limited claim that the checked-in automated scope passed at this checkpoint.' 'Body Text'
-    New-WordParagraph $document 'The package must not be read as proof that the system is release-ready. The release blockers are concrete: keyboard-only accessibility and no-Python Windows package checks are not run; no UAT or independent peer-review record is present; and roster, combined-project declaration, organisational scenario, database/ML/LLM scope approval, and human IAS requirements require confirmation. No tags, submission, or production release are created by this document.' 'Body Text'
+    New-WordParagraph $document 'Release gates remain open for keyboard-only navigation, independent Windows acceptance, UAT, M2 self-review and official IAS evidence. The team must also verify the roster, combined declaration, IAS track, organizational scenario and scope approvals. The instructor still needs to confirm how ST3 applies to adviser actions and how Combined Guide Section 5.1 applies to audit ordering within a transaction.' 'Body Text'
     Add-Heading $document '6.1 Recommended next actions for the human team' 2
     Add-Bullet $document 'Confirm the four-member roster, combined declaration, organisational scenario, IAS track, and any approved database/ML/LLM scope change with the instructor.'
     Add-Bullet $document 'Complete and preserve the two NOT RUN manual gates, UAT, independent review, and permitted IAS records using real observations only.'
     Add-Bullet $document 'Run the approved regression/lint/package checks on the candidate release commit and reconcile evidence dates/commits.'
-    Add-Bullet $document 'Request explicit authority before merge, tag, push, publish, upload, or submit.'
+    Add-Heading $document 'Impact, Ethics, and Learning' 1
+    New-WordParagraph $document 'StudyForge gives learners a way to connect study activity to recorded assessments, deadlines and progress. The Dashboard summarizes risk and mastery from saved records. A learner can preview a plan and decide whether to save it. Advisers see submitted plans for assigned learners. The intended academic benefit is helping learners decide where to invest study time. Evidence of improved learning outcomes would require representative use and a separate evaluation. Current engineering evidence establishes that the tested workflows run on fictional records.' 'Body Text'
+    New-WordParagraph $document 'The risk predictor uses an OULAD-derived proxy and gives study suggestions. Differences between the benchmark and individual topics limit how far its estimates can be generalized. A risk estimate can direct attention to a topic. Advisers still need context about individual learners before drawing conclusions. The system distinguishes unassessed topics from scored attempts and makes the recommendation explanation visible. These design choices help learners question predictions and reduce the chance that a missing score is treated as a poor score.' 'Body Text'
+    New-WordParagraph $document 'Local SQLite storage limits the academic workflow to one installation. The optional Gemini feature sends selected learning inputs after consent. Academic planning works offline and provider errors have an explicit outcome. The demonstration should use fictional course records and a fictional profile image. Team members should omit credentials, key material and raw audit content from evidence. Key files and backups require restricted storage, and an institution would need its own policy before deploying the system with real records.' 'Body Text'
+    New-WordParagraph $document 'The collected regressions and responsive captures show how automated evidence helps isolate changes to confirmed state, error handling and package behavior. Human checks still matter for focus order, accessibility, comprehension and utility. The next evaluation should record what users actually do, where a task blocks them and which fixes are verified. Those observations belong with the tested build, alongside estimates and recorded effort, so the team can explain which engineering decisions held up in practice.' 'Body Text'
     Add-Heading $document 'References' 1
-    New-WordParagraph $document '[1] CS 3110 Capstone Manuscript Template, updated 10 December 2026, local course specification archive.' 'Bibliography'
-    New-WordParagraph $document '[2] SE1 / CS 3110 Capstone Final Project Instructions, local course specification archive.' 'Bibliography'
-    New-WordParagraph $document '[3] StudyForge concept paper and combined-project guide, local course specification archive.' 'Bibliography'
-    New-WordParagraph $document '[4] StudyForge source, tests, tool output, and documentation on the documentation-package branch (paths cited throughout).' 'Bibliography'
+    New-WordParagraph $document 'Camarines Sur Polytechnic Colleges. (2026a, December 10). CS 3110 capstone manuscript template [Course template].' 'Bibliography'
+    New-WordParagraph $document 'Camarines Sur Polytechnic Colleges. (2026b, December 13). SE1 capstone project final project instructions [Assignment brief].' 'Bibliography'
+    New-WordParagraph $document 'Camarines Sur Polytechnic Colleges. (2026c). Combined final project guide for CCCS 106 and CS 319 [Assignment guide].' 'Bibliography'
+    New-WordParagraph $document 'Kuzilek, J., Hlosta, M., & Zdrahal, Z. (2017). Open University Learning Analytics dataset. Scientific Data, 4, Article 170171. https://doi.org/10.1038/sdata.2017.171' 'Bibliography'
+    New-WordParagraph $document 'StudyForge team. (2026). StudyForge concept paper [Unpublished course manuscript].' 'Bibliography'
+    New-WordParagraph $document 'StudyForge team. (2026, December 13). StudyForge (Version 1.0.0 candidate, commit 8d9d888) [Computer software]. GitHub. https://github.com/Jiannxyz/Studyforge/tree/8d9d888' 'Bibliography'
 
     # Appendices
-    Add-PageBreak $document
     Add-Heading $document 'Appendix A. Requirement-to-design-to-code baseline' 1
-    New-WordParagraph $document 'This appendix mirrors the machine-readable requirement catalogue. It is a working baseline tied to the current repository; it is not substituted original elicitation evidence.' 'Body Text'
+    New-WordParagraph $document 'N-01 covers learner records and progress. N-02 covers prioritization, planning and study workflow. N-03 covers account ownership, oversight and recovery. N-04 covers consented AI learning assistance. N-05 covers quality and operational needs. The requirement IDs join this table to the verification rows in Appendix B.' 'Body Text'
     $appendixReqRows = foreach ($item in $requirements) {
-        @($item.req_id, $item.title, 'docs/srs/requirements.md', $item.code_ref)
+        @($item.req_id, $item.stakeholder_need, $item.design_ref, $item.code_ref)
     }
     Add-TableCaption $document 14 'Requirement appendix'
-    Add-Table $document @('ID', 'Title', 'Design reference', 'Code reference') $appendixReqRows @(75, 135, 120, 120)
+    Add-Table $document @('ID', 'Stakeholder need', 'Design reference', 'Code reference') $appendixReqRows @(85, 80, 130, 155)
     Add-Heading $document 'Appendix B. Requirement test case mapping' 1
     $testCases = Import-Csv (Join-Path $Root 'docs\testing\test_cases.csv')
     $testRows = foreach ($case in $testCases) {
         $evidencePointer = if ([string]::IsNullOrWhiteSpace($case.pytest_node)) {
             'Manual gate; see docs/testing/test_cases.csv'
         } else {
-            'Mapped automated node; see docs/testing/test_cases.csv'
+            ($case.pytest_node -split '::', 2)[1]
         }
         @($case.test_id, $case.req_ids, $case.status, $evidencePointer)
     }
     Add-TableCaption $document 15 'Test-case appendix'
     Add-Table $document @('Test ID', 'Requirement', 'Status', 'Evidence pointer') $testRows @(60, 95, 60, 235)
     Add-Heading $document 'Appendix C. Reproducibility commands' 1
+    New-WordParagraph $document 'The M2 issue register is available at https://github.com/Jiannxyz/Studyforge/issues?q=is%3Aissue+label%3Aself-review. No labelled team self-review issues were available when audited.' 'Body Text'
     New-WordParagraph $document 'From the repository root, use the configured virtual environment and run:' 'Body Text'
     foreach ($command in @(
         'python -m ruff check .',
@@ -453,7 +473,7 @@ try {
         'python tools/trace_check.py docs/testing/requirements.csv docs/testing/test_cases.csv',
         'python tools/pm_toolkit.py pert docs/planning/pert.csv',
         'python tools/pm_toolkit.py risk docs/planning/risks.csv',
-        'powershell -NoProfile -ExecutionPolicy Bypass -File scripts/render_cs3110_diagrams.ps1'
+        'See the release notes for the Mermaid CLI diagram render command.'
     )) {
         New-WordParagraph $document $command 'Code'
     }
@@ -465,7 +485,7 @@ try {
     }
     $tocRange.Text = ''
     $tocRange.Collapse(1)
-    $toc = $document.TablesOfContents.Add($tocRange, $true, 1, 1)
+    $toc = $document.TablesOfContents.Add($tocRange, $true, 1, 2)
     $document.Repaginate()
     [void]$toc.Update()
     $document.Repaginate()

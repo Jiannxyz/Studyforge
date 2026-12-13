@@ -1,9 +1,25 @@
 flowchart LR
-  Student[Student] --> Records[Manage courses topics and assessments]
-  Student --> Plan[Generate save and submit study plan]
-  Student --> Session[Complete or reschedule study session]
-  Student --> AI[Request consented AI learning assistance]
-  Student --> Preferences[Set preferences and undo eligible change]
-  Adviser[Academic Adviser] --> Review[Review assigned submitted plan]
-  Administrator[Administrator] --> Accounts[Manage accounts roles and registration]
-  Auditor[Auditor] --> Audit[Read audit events and verify integrity]
+  Student["«actor»<br/>Student"]
+  Adviser["«actor»<br/>Academic Adviser"]
+  Administrator["«actor»<br/>Administrator"]
+  Auditor["«actor»<br/>Auditor"]
+  subgraph StudyForge["StudyForge"]
+    Records([UC-01 Record assessment])
+    Plan([UC-02 Generate and complete study plan])
+    AI([UC-03 Complete AI-assisted practice])
+    Review([UC-04 Submit and review study plan])
+    Profile([UC-05 Manage own profile picture])
+    Accounts([Manage accounts and registration])
+    Audit([Verify audit integrity])
+  end
+  Student --- Records
+  Student --- Plan
+  Student --- AI
+  Student --- Review
+  Student --- Profile
+  Adviser --- Review
+  Administrator --- Accounts
+  Administrator --- Profile
+  Adviser --- Profile
+  Auditor --- Profile
+  Auditor --- Audit

@@ -1,0 +1,14 @@
+flowchart TD
+  A([A Enter]) --> B{"B Whole nonnegative integer budget?"}
+  B -- No --> C([C Raise ValueError])
+  B -- Yes --> D["D Rank topics"]
+  D --> E{"E Any topics?"}
+  E -- No --> F([F Return empty list])
+  E -- Yes --> G{"G Positive total priority?"}
+  G -- No --> H["H Assign equal weights"]
+  H --> I["I Floor shares and order remainders"]
+  G -- Yes --> I
+  I --> J{"J Any remainder minutes left?"}
+  J -- Yes --> K["K Add one minute to next topic"]
+  K --> J
+  J -- No --> L([L Return ranked allocations])

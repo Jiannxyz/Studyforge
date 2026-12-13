@@ -19,8 +19,12 @@ The first planned release is 1.0.0.
 - CS 3110 layer and traceability checks with project-specific engineering reference data.
 - Dashboard DataTable for the computed risk distribution of active topics, including unassessed topics.
 - CS 3110 manuscript and engineering package with updated verification evidence and a Windows candidate acceptance checklist.
+- Account-scoped local profile pictures with upload, replacement and removal in Settings.
 
 ### Changed
+
+- Refresh the workspace and dashboard while retaining the computed risk table. The workspace appearance selector saves the theme without replacing the study budget.
+- Reconcile the CS 3110 manuscript, diagrams, scan reports and evidence with application source `8d9d888`.
 
 - Apply the HTML-derived Flet design to entry and workspace screens.
 - Document the combined setup, integration options, local data, release workflow, and project license.

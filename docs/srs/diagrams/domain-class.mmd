@@ -5,9 +5,12 @@ classDiagram
   class StudySessionView { +int session_id +int topic_id +SessionStatus status +int planned_minutes }
   class PlanPreview { +str preview_ref +date plan_date +PlanAllocation[] allocations }
   class PreferencesView { +int daily_budget_minutes +Theme theme }
+  class ProfileViewModel { +load() +set_picture(picture) +remove_picture() }
+  class AccountsPort
   class TopicRecommendation { +float mastery_percent +LearningRisk risk +float priority }
   CourseView "1" --> "0..*" TopicRecord
   TopicRecord "1" --> "0..*" AssessmentResultView
   TopicRecord "1" --> "0..*" StudySessionView
   TopicRecord ..> TopicRecommendation : produces
   PlanPreview "1" --> "0..*" PlanAllocation
+  ProfileViewModel ..> AccountsPort : current account
