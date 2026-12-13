@@ -1,8 +1,10 @@
 # StudyForge requirements closure
 
+For current QA results see the [candidate and open decisions](../release/finalization-candidate.md). Older checkpoint counts below are historical.
+
 This register tracks the combined CCCS 106 and CS 319 requirements and the separate CS 3110 evidence. It is an engineering index. The tested baseline was `main` at `0ebfe13`. The closure branch adds logging, demo seeding, docstrings, project documentation, and the local checkers. A passing software check identifies observed behavior. Classroom acceptance, instructor decisions, and official IAS evidence remain separate.
 
-## Final work and temporary ownership
+## Historical assignments at the compliance checkpoint
 
 Jian reports an extended submission deadline of December 12, 2026 at 11:59 PM Philippine time. Jian temporarily owns frontend, ordinary QA, DevOps, packaging, and release preparation alongside backend work. The owner columns below record the original workstreams. Use this checklist for current responsibility.
 
@@ -51,7 +53,7 @@ Reconcile the separate QA and manuscript work before the final Windows build. [E
 | R7 | `src/views/dashboard.py`, `src/viewmodels/dashboard.py` | A Flet `DataTable` shows On Track, Moderate Risk, High Risk and Unassessed counts and shares from active topics. A recorded zero counts as an assessment. [Browser screenshots](../../README.md#dashboard-screenshots) | Show the live table from the final Windows package | Christian | Verified locally |
 | R8 | `src/app_logging.py`, `src/services/llm_client.py`, `src/services/ai_learning.py`, `src/data/sqlite_connection.py` | Logging regression tests check safe messages, categories and rotation. Existing view and service tests exercise validation. | Observe a handled failure and its safe log entry in the final package | Jian, Victoria | Verified locally |
 | R9 | `src/security/authentication.py`, `src/security/keys.py`, `.gitignore` | Password, session and key safeguards have automated coverage. Git path and credential-pattern checks are clear. | Review the final source ZIP, binary, screenshots and recordings | Jian, Victoria | Partial evidence |
-| R10 | `tests/`, `docs/evidence/` | Headless pytest and coverage results. New cases cover logging, seeding and checker behavior. | Victoria reviews CI on the final commit | Victoria | Verified locally |
+| R10 | [Tests](../evidence/pytest.txt) and [module coverage](../evidence/coverage.txt) | 380 passing tests at `905716c`. The pytest-cov evidence separately reports ViewModels, repositories and the full data layer. | Recheck the final revision | Victoria, Jian | Verified on candidate |
 | R11 | `.github/workflows/ci.yml` | Local Ruff and baseline CI passed. [Baseline CI](https://github.com/Jiannxyz/Studyforge/actions/runs/48760582341) | Green CI on reviewed final `main` | Victoria | Baseline verified |
 | R12 | [Windows candidate](../release/finalization-candidate.md#windows-x64-acceptance) | Current Windows x64 ZIP and SHA-256 verified. The extracted executable initialized isolated storage on the development host. | Verify on a separate Windows machine without Python | Victoria | Partial evidence |
 | R13 | `src/app_info.py`, `pyproject.toml`, `CHANGELOG.md` | Source and documented build use 1.0.0. The changelog describes current unreleased work. | Publish reviewed tag, checksums and GitHub release | Victoria, Jian | Pending release |
@@ -83,27 +85,27 @@ Reconcile the separate QA and manuscript work before the final Windows build. [E
 | S4, G4 | `src/security/authorization.py`, `src/data/authorization_repository.py` | Four stored roles and 18 permissions. Direct service matrix exercises each pair. | Approve and record the matrix in the team design | Jian, team | Implemented |
 | S5, G5 | `src/security/protected_operations.py`, `src/services/production_academic.py` | Direct service tests cover scope, ownership, distinct submitter/reviewer, and denial | Team records official evidence | Jian, team | Implemented |
 | S6, G7 | `src/security/audit.py`, `src/security/audit_checkpoint.py` | Regressions cover authenticated entries, sealed history and the first identifiable bad entry. PR #10 integrated the diagnostic. | Team documents scope and performs official verification, including PT09 | Jian, team | Implemented |
-| S7 | `src/security/keys.py`, `src/security/accounts.py` | Tests cover encrypted names, masked retrieval and startup failure on missing or mismatched keys | Team classifies fields and records the local key-file risk | Jian, team | Partial evidence |
+| S7 | `src/security/keys.py`, `src/security/accounts.py` | Tests cover encrypted names, masked retrieval and startup failure on missing or mismatched keys | Review the [field classification and local key-file risk](../security_design.md#field-classification) | Jian, team | Partial evidence |
 | S8 | `src/data/`, `src/app_logging.py`, `src/services/application_errors.py` | Validation, parameter binding, fail-closed startup and generic error tests | Team runs the required formal verification on the submitted build | Jian, Victoria | Implemented |
-| S9 | `src/security/recovery.py`, `src/recovery_cli.py` | Existing backup tests verify restored data, audit and keys with a disposable installation | Record RTO, RPO and actual restoration evidence | Jian, team | Implemented |
+| S9 | `src/security/recovery.py`, `src/recovery_cli.py` | Existing backup tests verify restored data, audit and keys with a disposable installation | Confirm [proposed objectives](../bia_and_recovery.md) and time the complete team exercise | Jian, team | Implemented |
 | T, G8 | `tests/test_production_hardening.py`, `tests/test_authentication.py` | Automated four-role-by-18-permission direct service matrix and negative cases | Team records gate evidence and reconciles source references in formal documents | Victoria, team | Automated checks exist |
 | PT01–PT10, peer exchange | Existing application tests and team process | Local regressions cover several failure categories | Human-authored tests and evidence, authorized peer exchange and retests | Victoria, team | Classroom evidence pending |
 | Scans | [Bandit](../../security/bandit_report.txt), [pip-audit](../../security/pip_audit.txt) | Bandit reported one low-severity B105 on the password guidance string. pip-audit found no known advisories in the pinned requirements. | Team reviews the finding and confirms the reports apply to the release commit | Victoria | Reports generated |
 
 ### IAS team deliverables
 
-The original files were absent from the inspected repository and supplied reference folder. The owners below need the team's actual work and evidence.
+The eight AI-assisted working files below are for review. Preserve the genuine observations and confirm the instructor exception before submission. The team must supply its own official verification, decisions and signed records.
 
 | Required path | Existing project reference | Team-authored evidence still needed |
 | --- | --- | --- |
-| `docs/rbac_gate_check.md` | G1–G8 rows above and existing security regressions | Actual gate outcomes and recording references |
-| `docs/security_design.md` | [Layer ADR](../architecture/adr/0001-combined-layer-dependencies.md) and current identity/service code | Approved scenario, access model, traceability and field classification |
-| `docs/threat_model_and_risks.md` | `src/security/keys.py` and README local-data behavior | Trust boundaries, STRIDE, scored risks and local key-file treatment |
-| `docs/policy_and_compliance.md` | Account policy and permission behavior in README | Actual team policies and privacy compliance mapping |
-| `docs/bia_and_recovery.md` | README recovery and `tests/test_production_hardening.py` | Team BIA, recovery objectives and actual restoration evidence |
-| `docs/test_and_pentest_report.md` | Existing test suite and local scan summary | Complete formal cases, peer findings, fixes and retests |
-| `docs/dev_log.md` | Repository history | At least eight authentic dated development entries |
-| `docs/contribution_and_ai_statement.md` | Assigned responsibilities and verified commits | Actual contribution details, instructor approval record and AI-use disclosures |
+| [rbac_gate_check.md](../rbac_gate_check.md) | G1–G8 rows above and existing security regressions | Actual gate outcomes and recording references |
+| [security_design.md](../security_design.md) | [Layer ADR](../architecture/adr/0001-combined-layer-dependencies.md) and current identity/service code | Approved scenario, access model, traceability and field classification |
+| [threat_model_and_risks.md](../threat_model_and_risks.md) | `src/security/keys.py` and README local-data behavior | Trust boundaries, STRIDE, scored risks and local key-file treatment |
+| [policy_and_compliance.md](../policy_and_compliance.md) | Account policy and permission behavior in README | Actual team policies and privacy compliance mapping |
+| [bia_and_recovery.md](../bia_and_recovery.md) | README recovery and `tests/test_production_hardening.py` | Team BIA, recovery objectives and actual restoration evidence |
+| [test_and_pentest_report.md](../test_and_pentest_report.md) | Existing test suite and local scan summary | Complete formal cases, peer findings, fixes and retests |
+| [dev_log.md](../dev_log.md) | Repository history | At least eight authentic dated development entries |
+| [contribution_and_ai_statement.md](../contribution_and_ai_statement.md) | Assigned responsibilities and verified commits | Actual contribution details, instructor approval record and AI-use disclosures |
 
 ## CS 3110 and submission gates
 

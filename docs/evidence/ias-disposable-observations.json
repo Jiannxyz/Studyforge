@@ -1,0 +1,69 @@
+{
+  "tested_application_commit": "8d9d888a68a0a340cf16b8adfb590257d0a03374",
+  "local_date": "2026-12-13",
+  "environment": "Windows x64, Python 3.14.7, production services on disposable fictional SQLite",
+  "observed": {
+    "observed_role_grants": {
+      "Academic Adviser": [
+        "advising:read",
+        "study_plan:review"
+      ],
+      "Administrator": [
+        "account:manage",
+        "assessment:read",
+        "assessment:write",
+        "course:read",
+        "course:write",
+        "dashboard:read",
+        "preferences:read",
+        "preferences:write",
+        "role:assign",
+        "session:read",
+        "session:write",
+        "topic:read",
+        "topic:write",
+        "undo:apply",
+        "undo:read"
+      ],
+      "Auditor": [
+        "audit:read"
+      ],
+      "Student": [
+        "assessment:read",
+        "assessment:write",
+        "course:read",
+        "course:write",
+        "dashboard:read",
+        "preferences:read",
+        "preferences:write",
+        "session:read",
+        "session:write",
+        "topic:read",
+        "topic:write",
+        "undo:apply",
+        "undo:read"
+      ]
+    },
+    "catalog_permissions_count": 18,
+    "catalog_grants_count": 31,
+    "intact_auditor_status": "verified",
+    "intact_verified_entries": 9,
+    "intact_first_invalid_entry_id": null,
+    "authorized_backup_seconds": 0.592,
+    "verified_restore_seconds": 0.212,
+    "restore_integrity": "ok",
+    "restore_foreign_key_violations": 0,
+    "restore_session_count": 0,
+    "restored_key_file_present": false,
+    "observed_fictional_row_counts_before": {
+      "courses": 1,
+      "topics": 1
+    },
+    "observed_fictional_row_counts_after": {
+      "courses": 1,
+      "topics": 1
+    },
+    "before_selected_fields_sha256": "318e9e0bb580156b4d45812dcbd4948bd91bc01a2a455e49d0d47848889b1f66",
+    "after_selected_fields_sha256": "318e9e0bb580156b4d45812dcbd4948bd91bc01a2a455e49d0d47848889b1f66"
+  }
+}

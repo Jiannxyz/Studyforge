@@ -15,4 +15,4 @@ The PERT input was prepared on December 13, 2026 for the remaining documented fi
 | 2026-12-13 | Gemini is optional and bounded; its client maps network and timeout errors safely. | R-05 is mitigated for local use but live provider availability remains external. |
 | 2026-12-13 | The model card documents OULAD proxy-data and topic-level generalization limits. | R-06 remains accepted with a displayed fallback and limitation. |
 | 2026-12-13 | The current manuscript must be tied to a later reviewed release tag. | R-07 remains open until final review, tag, and archive inspection. |
-| 2026-12-13 | The CS 319 instructions reserve IAS documents and recordings to the human team. | R-08 remains open; this package does not create or claim those records. |
+| 2026-12-13 | The CS 319 instructions reserve IAS documents and recordings to the human team. | R-08 remains open. Review the [AI disclosure](../contribution_and_ai_statement.md) and verify the scope of permission before using the working files. |
