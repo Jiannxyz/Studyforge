@@ -1,0 +1,6 @@
+classDiagram
+  class LLMClient { <<Protocol>> +generate(prompt schema) }
+  class GeminiClient { +generate(prompt schema) }
+  class ProductionAIStudy { +generate(request) }
+  ProductionAIStudy --> LLMClient : depends on
+  GeminiClient ..|> LLMClient : adapts provider HTTP/JSON

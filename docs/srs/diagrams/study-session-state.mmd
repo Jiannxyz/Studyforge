@@ -1,0 +1,9 @@
+stateDiagram-v2
+  [*] --> planned
+  planned --> in_progress: start on or after scheduled local day
+  planned --> missed: mark missed on or after scheduled local day
+  in_progress --> completed: valid actual minutes
+  in_progress --> missed: mark missed
+  missed --> planned: reschedule creates linked replacement
+  completed --> [*]
+  missed --> [*]

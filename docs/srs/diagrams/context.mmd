@@ -1,0 +1,8 @@
+flowchart LR
+  Student[Student] -->|academic records and study requests| StudyForge[StudyForge local desktop application]
+  Adviser[Academic Adviser] -->|review submitted plan| StudyForge
+  Administrator[Administrator] -->|account and role administration| StudyForge
+  Auditor[Auditor] -->|read audit and verify integrity| StudyForge
+  StudyForge -->|consented topic and learning input over HTTPS| Gemini[Google Gemini API]
+  StudyForge -->|local persistence| SQLite[(SQLite installation database)]
+  StudyForge -->|local inference| Model[Bundled risk-model artifact]

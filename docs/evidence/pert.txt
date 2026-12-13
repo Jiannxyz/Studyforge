@@ -1,0 +1,7 @@
+﻿Reconcile manuscript and traceability TE=   4.33  SD= 1.00
+Render and inspect final DOCX and PDF TE=   2.17  SD= 0.50
+Complete keyboard-only accessibility check TE=   2.17  SD= 0.50
+Complete independent Windows package check TE=   3.25  SD= 0.75
+Collect three representative UAT sessions TE=   4.33  SD= 1.00
+Obtain team approval and peer review TE=   3.33  SD= 1.00
+Total TE = 19.6, SD = 2.02, about 95% within 22.9

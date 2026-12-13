@@ -1,0 +1,12 @@
+flowchart TB
+  Student[Student / Adviser / Administrator / Auditor]
+  App[StudyForge desktop process\nFlet views + ViewModels + services]
+  DB[(Per-installation SQLite database)]
+  Keys[Installation key file\noutside database]
+  Model[Bundled local risk model]
+  Gemini[Gemini HTTPS API\noptional]
+  Student --> App
+  App --> DB
+  App --> Keys
+  App --> Model
+  App -->|explicit consent only| Gemini

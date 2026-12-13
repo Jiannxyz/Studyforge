@@ -1,0 +1,16 @@
+sequenceDiagram
+  actor Student
+  participant View as Flet View
+  participant VM as Assessment ViewModel
+  participant Service as Academic Service
+  participant Gate as Protected Operations
+  participant Repo as SQLite Repository
+  Student->>View: Enter attempt and save
+  View->>VM: create draft
+  VM->>Service: record assessment
+  Service->>Gate: require assessment:write and topic scope
+  Gate->>Repo: transaction save attempt
+  Repo-->>Gate: saved attempt
+  Gate-->>Service: receipt
+  Service-->>VM: receipt
+  VM-->>View: confirmed state and refresh notification

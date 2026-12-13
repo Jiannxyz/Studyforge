@@ -1,0 +1,12 @@
+flowchart TD
+  Start([Start]) --> Rank[Rank authorized topic evidence]
+  Rank --> Preview[Generate read-only plan preview]
+  Preview --> Current{Preview current?}
+  Current -- No --> Rank
+  Current -- Yes --> Save[Confirm and save plan]
+  Save --> Submit[Student submits saved plan]
+  Submit --> Scope{Assigned adviser?}
+  Scope -- No --> Deny[Reject review]
+  Scope -- Yes --> Review[Adviser records decision]
+  Review --> End([End])
+  Deny --> End

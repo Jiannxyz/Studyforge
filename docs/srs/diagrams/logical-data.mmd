@@ -1,0 +1,19 @@
+erDiagram
+  USERS ||--o{ USER_ROLES : has
+  ROLES ||--o{ USER_ROLES : grants
+  ROLES ||--o{ ROLE_PERMISSIONS : grants
+  PERMISSIONS ||--o{ ROLE_PERMISSIONS : contains
+  USERS ||--o{ COURSES : owns
+  COURSES ||--o{ TOPICS : contains
+  TOPICS ||--o{ ASSESSMENT_RESULTS : has
+  TOPICS ||--o{ STUDY_SESSIONS : has
+  USERS ||--|| STUDY_PREFERENCES : sets
+  USERS ||--o{ ACADEMIC_UNDO : performs
+  USERS ||--o{ PLAN_SUBMISSIONS : authors
+  PLAN_SUBMISSIONS ||--o{ SUBMITTED_PLAN_SESSIONS : snapshots
+  STUDY_SESSIONS ||--o{ SUBMITTED_PLAN_SESSIONS : included
+  USERS ||--o{ AI_RESPONSE_CACHE : owns
+  TOPICS ||--o{ AI_RESPONSE_CACHE : caches
+  USERS ||--o{ SECURITY_AUDIT : acts_in
+  USERS ||--o{ ADVISER_ASSIGNMENTS : adviser
+  USERS ||--o{ ADVISER_ASSIGNMENTS : learner

@@ -1,0 +1,10 @@
+flowchart TD
+  Start([Start]) --> Select[Select authorized topic]
+  Select --> Draft[Enter assessment fields]
+  Draft --> Valid{Fields valid?}
+  Valid -- No --> Error[Show validation feedback]
+  Error --> Draft
+  Valid -- Yes --> Save[Service authorizes and saves attempt]
+  Save --> Changed[Publish confirmed change]
+  Changed --> Refresh[Refresh history dashboard and plan state]
+  Refresh --> End([End])
