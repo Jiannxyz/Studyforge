@@ -222,7 +222,7 @@ Accounts and records belong to one SQLite installation. ML benchmark performance
 
 ## Software Engineering (CS 3110)
 
-The [manuscript DOCX](docs/CS3110_AASA_Capstone_Manuscript.docx) and [PDF](docs/CS3110_AASA_Capstone_Manuscript.pdf) accompany the [requirements matrix](docs/testing/requirements.csv), [test case links](docs/testing/test_cases.csv) and [engineering evidence](docs/evidence/). Reconciliation with the approved SRS and original labs, the actual M2 self-review, representative UAT and the recording remain team deliverables. [M2 self-review issue filter](https://github.com/Jiannxyz/Studyforge/issues?q=is%3Aissue+label%3Aself-review)
+The [candidate manuscript DOCX](docs/CS3110_AASA_Capstone_Manuscript.docx) accompanies the [requirements matrix](docs/testing/requirements.csv), [test case links](docs/testing/test_cases.csv) and [engineering evidence](docs/evidence/). The [previous PDF export](docs/CS3110_AASA_Capstone_Manuscript.pdf) remains available while the candidate PDF is pending. Reconciliation with the approved SRS and original labs, actual M2 self-review, representative UAT and the recording remain team deliverables. [M2 self-review issue filter](https://github.com/Jiannxyz/Studyforge/issues?q=is%3Aissue+label%3Aself-review)
 
 ```text
 python -m coverage run --branch -m pytest -q --no-cov > docs/evidence/pytest.txt

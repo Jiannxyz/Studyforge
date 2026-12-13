@@ -1,15 +1,16 @@
 param(
-    [string]$Root = (Split-Path -Parent $PSScriptRoot)
+    [Parameter(Mandatory = $true)]
+    [string]$TemplatePath,
+    [string]$Root = (Split-Path -Parent $PSScriptRoot),
+    [string]$OutputDirectory = (Join-Path $Root 'docs')
 )
 
 $ErrorActionPreference = 'Stop'
-$template = 'C:\Users\Jian\Documents\Personal Project\Project_Specifications-Instruction\CS3110_Capstone_Manuscript_Template_updated_2026-12-10 (1).docx'
-$output = Join-Path $Root 'docs\CS3110_AASA_Capstone_Manuscript.docx'
-$pdf = Join-Path $Root 'docs\CS3110_AASA_Capstone_Manuscript.pdf'
+$template = (Resolve-Path -LiteralPath $TemplatePath).Path
+$output = Join-Path $OutputDirectory 'CS3110_AASA_Capstone_Manuscript.docx'
+$pdf = Join-Path $OutputDirectory 'CS3110_AASA_Capstone_Manuscript.pdf'
 
-if (-not (Test-Path $template)) {
-    throw "Official template is unavailable: $template"
-}
+New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 if ((Test-Path $output) -or (Test-Path $pdf)) {
     throw 'Final manuscript output already exists. Inspect or archive it before rebuilding.'
 }
@@ -135,14 +136,6 @@ function Add-Bullet {
     $range.InsertParagraphAfter()
 }
 
-function Insert-TocField {
-    param([object]$Document, [string]$FieldCode)
-    $end = $Document.Content.End - 1
-    $range = $Document.Range($end, $end)
-    [void]$range.Fields.Add($range, -1, $FieldCode)
-    $range.InsertParagraphAfter()
-}
-
 $word = $null
 $document = $null
 try {
@@ -174,40 +167,39 @@ try {
     }
 
     # Cover page
+    New-WordParagraph $document 'CAMARINES SUR POLYTECHNIC COLLEGES' 'Body Text' 1 -Bold
+    New-WordParagraph $document 'College of Computer Studies' 'Body Text' 1
+    New-WordParagraph $document 'Bachelor of Science in Computer Science' 'Body Text' 1
     New-WordParagraph $document 'StudyForge' 'Title' 1
     New-WordParagraph $document 'A Secure AI-Assisted Adaptive Learning and Study Optimization Platform for Higher Education' 'Subtitle' 1
     New-WordParagraph $document '' 'Body Text' 1
     New-WordParagraph $document 'CS 3110 Final Capstone Manuscript and Complete Engineering Package' 'Heading 2' 1
-    New-WordParagraph $document 'Version 1.0.0 - documentation package candidate' 'Body Text' 1
-    New-WordParagraph $document '13 December 2026 (Philippine time)' 'Body Text' 1
+    New-WordParagraph $document 'Version 1.0.0 candidate | Release tag pending | 13 December 2026' 'Body Text' 1
+    New-WordParagraph $document 'First Semester, AY 2026-2027' 'Body Text' 1
     New-WordParagraph $document '' 'Body Text' 1
-    New-WordParagraph $document 'Names listed in the submitted concept paper, subject to final roster/declaration confirmation:' 'Body Text' 1
-    New-WordParagraph $document 'Christian Enzo Sta. Cruz | Jian Alvarez | Victoria Casey Alano | Arvin Opiana' 'Body Text' 1
+    New-WordParagraph $document 'Team name and roster approval pending' 'Body Text' 1
+    New-WordParagraph $document 'Christian Enzo Sta. Cruz | Academic frontend' 'Body Text' 1
+    New-WordParagraph $document 'Jian Alvarez | Technical lead and backend' 'Body Text' 1
+    New-WordParagraph $document 'Victoria Casey Alano | QA and release engineering' 'Body Text' 1
+    New-WordParagraph $document 'Arvin Opiana | Planner and account frontend' 'Body Text' 1
     New-WordParagraph $document '' 'Body Text' 1
-    New-WordParagraph $document 'Document status: repository-derived engineering manuscript. It records verified automated evidence and open human validation gates; it is not a completed UAT, IAS, peer-review, approval, or release-submission record.' 'Body Text' 1
+    New-WordParagraph $document 'Course Instructor Tiffany Lyn O. Pandes, MSc.' 'Body Text' 1
     Add-PageBreak $document
 
     Add-Heading $document 'Document control and integrity note' 1
-    New-WordParagraph $document 'This package is generated from the official 10 December 2026 CS 3110 manuscript template and the checked-in StudyForge implementation. The reference template SHA-256 and layout distillation are retained in docs/evidence/cs3110-template-distillation.md. The controlling final-project file contains historical internal dates; this manuscript uses the current requested 13 December 2026 deadline context without representing an unverified approval as fact.' 'Body Text'
+    New-WordParagraph $document 'This package uses the official 10 December 2026 CS 3110 manuscript template and the revised brief dated 13 December 2026. The brief lists 13 December 2026 at 11:59 PM for CS 3110. The reference template checksum and layout notes are in docs/evidence/cs3110-template-distillation.md.' 'Body Text'
     New-WordParagraph $document 'The repository has real automated evidence but lacks original elicitation notes, completed UAT records, keyboard-only accessibility validation, a clean Windows-without-Python package run, documented peer review, and several course/governance confirmations. These gaps are visible throughout this document and must be closed by the human team before any final submission claim.' 'Body Text'
     Add-Heading $document 'Abstract' 1
-    New-WordParagraph $document 'StudyForge is a local-first Flet desktop study-planning application for higher education. It lets authorised local users manage courses, topics, assessment attempts, study-session workflows, schedules, preferences, undo, adviser plan review, and optional AI learning assistance. The implemented architecture separates Flet views, Flet-free ViewModels, services, repositories, SQLite persistence, a bundled learning-risk predictor, and an optional Gemini adapter. The design protects session/account operations through service boundaries, supports offline academic work, preserves missed-session history and stale-plan rejection, and makes scheduling calculations testable as pure logic. At the documented checkpoint, the full ordinary regression suite reports 360 passing tests; static layer analysis finds no violations; and 39 baseline requirements are structurally traced to tests. Two manual release requirements remain not run: keyboard-only accessibility and an independent Windows package without Python. This distinction is intentional: no human evidence, acceptance, or institutional approval is fabricated.' 'Body Text'
+    New-WordParagraph $document 'Students may have difficulty deciding what to study next when course records, deadlines and assessment results live in separate places. StudyForge is a local-first Flet desktop application for higher-education study planning. Authorized users manage courses, topics, assessment attempts, study sessions, preferences and personalized schedules. Advisers review assigned learners’ plans, and Auditors inspect audit integrity. The architecture separates Flet views, Flet-free ViewModels, protected application services, repositories and local SQLite persistence. A bundled score-based risk predictor informs the planner, and the optional consent-based Gemini adapter supports four learning activities. The application keeps academic workflows available offline and offers explicit plan saving and persistent Undo. The engineering evidence records the full test suite, measured branch coverage in services and ViewModels, and architecture and traceability checks. The integrated PT09 diagnostic reports the first identifiable audit failure through authorized entry points. The extracted release candidate initialized fresh storage on the development host. Official IAS verification, representative UAT, keyboard-only validation and independent Windows acceptance remain pending.' 'Body Text'
     Add-Heading $document 'Keywords' 2
     New-WordParagraph $document 'adaptive study planning; MVVM; SQLite; Flet; traceability; optional generative AI; local-first desktop application' 'Body Text'
+    Add-Heading $document 'Document revision history' 1
+    Add-Table $document @('Version', 'Date', 'Summary') @('1.0.0 candidate', '13 December 2026', 'Reconciled the manuscript with the integrated PT09 revision and refreshed engineering evidence.') @(96, 94, 260)
     Add-PageBreak $document
 
-    Add-Heading $document 'Table of contents' 1
-    New-WordParagraph $document 'The PDF footer provides the final page number. This contents list is intentionally static so the manuscript build remains deterministic under Word automation.' 'Body Text'
-    Add-Table $document @('Section', 'Included content') @(
-        @('Document control and integrity note', 'Evidence boundary, template provenance, and open gates.'),
-        @('1. Software Requirements Specification', 'Scope, requirements, use cases, data model.'),
-        @('2. Analysis and Detailed Design', 'Rules, workflows, activity, sequence, and state models.'),
-        @('3. Architecture and Design Rationale', 'C4/layer models, quality scenarios, contracts, patterns.'),
-        @('4. Project Management, Risk, and Release Controls', 'PERT, risks, configuration/release boundaries.'),
-        @('5. Testing and Quality Assurance', 'Strategy, white-box basis, real automated results, manual status.'),
-        @('6. Conclusions, Limitations, and Next Steps', 'Evidence-based close and human follow-up.'),
-        @('Appendices A-C', 'Requirement/code mapping, test mapping, and commands.')
-    ) @(190, 270)
+    New-WordParagraph $document 'Table of contents' 'Title'
+    $tocMarker = 'STUDYFORGE_TABLE_OF_CONTENTS'
+    New-WordParagraph $document $tocMarker 'Normal'
     Add-Heading $document 'List of figures' 1
     $figureRows = @(
         @('1', 'System context diagram'), @('2', 'StudyForge use-case diagram'), @('3', 'Logical data model / ERD'),
@@ -376,7 +368,7 @@ try {
     ) @(55, 235, 45, 120)
     New-WordParagraph $document 'The PM toolkit calculates a 26.2-hour contingency reserve for the top five risks. See docs/evidence/risk.txt; this is a planning aid, not a completed risk-treatment record.' 'Body Text'
     Add-Heading $document '4.3 Configuration, release, and rollback' 2
-    New-WordParagraph $document 'This package is prepared on branch docs/cs3110-final-package from commit 655cd27673ac512d2ba45634c0e794a860818c02, then extended by the documented package files. No release, push, merge, tag, or submission occurs as part of this documentation pass. The release gate requires a reviewed commit, source archive hygiene, actual package smoke evidence at 360/1280 pixels, a clean no-Python Windows run, resolved approval/UAT/IAS gates, and explicit authority before tagging. The combined guide v1.0.0 and ias-final tags are not created by this work.' 'Body Text'
+    New-WordParagraph $document 'This manuscript describes the application source at 4d94e22b6c8dae5012f91fd5fd87cd5dd22d12d0, integrated through PR #10 and carried unchanged onto the finalization branch. Release gates include genuine teammate review, source archive inspection, independent Windows acceptance, and the remaining UAT and IAS records. Release provenance and checksums are tracked in docs/release/finalization-candidate.md.' 'Body Text'
 
     # Testing
     Add-PageBreak $document
@@ -386,20 +378,27 @@ try {
     New-WordParagraph $document 'For white-box focus, src/services/scheduler.py::plan_study is a pure allocation function with an approximate V(G)=5 control-flow basis: early invalid/empty behavior, ranked construction, positive-total fallback, allocation loop, and remainder distribution. Targeted tests cover empty/zero/positive cases and deterministic allocation. This is not a claim of formal basis-path coverage over the full system.' 'Body Text'
     Add-Heading $document '5.2 Automated verification evidence' 2
     Add-TableCaption $document 12 'Commands and actual results from the 13 December 2026 documentation run'
+    $testSummary = Get-Content -LiteralPath (Join-Path $Root 'docs\evidence\pytest.txt') |
+        Where-Object { $_ -match '\d+ passed' } | Select-Object -Last 1
+    $branchSummary = Get-Content -LiteralPath (Join-Path $Root 'docs\evidence\coverage.txt') |
+        Where-Object { $_ -like 'Service and ViewModel branch coverage*' } | Select-Object -First 1
+    if (-not $testSummary -or -not $branchSummary) {
+        throw 'Fresh pytest and scoped branch coverage results are required for the manuscript.'
+    }
     Add-Table $document @('Command/check', 'Observed result', 'Evidence') @(
-        @('python -m pytest -q', '360 passed in 83.89 s on Windows / Python 3.14.7.', 'docs/evidence/pytest.txt'),
-        @('pytest-cov configured with --cov=src --cov-branch', '82% combined line/branch coverage over all src in this run.', 'docs/evidence/pytest.txt'),
-        @('python tools/check_layers.py src', 'Analyzed 67 application-layer files; 0 violations.', 'docs/evidence/check_layers.txt'),
-        @('python tools/trace_check.py requirements.csv test_cases.csv', '39/39 requirements mapped; 37 PASS and 2 NOT RUN; no orphans.', 'docs/evidence/trace_check.txt'),
+        @('coverage run --branch -m pytest', $testSummary, 'docs/evidence/pytest.txt'),
+        @('coverage report and branch calculation', $branchSummary, 'docs/evidence/coverage.txt'),
+        @('python tools/check_layers.py src', 'See the actual layer-check output.', 'docs/evidence/check_layers.txt'),
+        @('python tools/trace_check.py requirements.csv test_cases.csv', 'See mapped cases and manual gates in the output.', 'docs/evidence/trace_check.txt'),
         @('Scheduler benchmark (30 measured runs)', 'min 29.740 ms; median 34.739 ms; p95 37.815 ms; max 40.374 ms.', 'docs/evidence/scheduler-benchmark.md'),
         @('PM toolkit PERT/risk', 'Total TE 19.6 h; top-five reserve 26.2 h.', 'docs/evidence/pert.txt and risk.txt')
     ) @(145, 220, 100)
-    New-WordParagraph $document 'The coverage file generated by an outer coverage wrapper reports No data to report because pytest-cov owns the configured coverage session; the actual configured coverage table is preserved in pytest.txt. The report therefore cites pytest.txt, not the empty wrapper output, and does not overstate scoped coverage.' 'Body Text'
+    New-WordParagraph $document 'Coverage was collected with one branch-aware coverage.py session. The evidence lists executed and possible branches for src/services and src/viewmodels separately from the combined statement and branch figure.' 'Body Text'
     Add-Heading $document '5.3 Traceability and manual validation status' 2
-    New-WordParagraph $document 'Every baseline requirement has a mapped test case. The trace checker reports 100.0% requirement test coverage and 100.0% pass rate for executed cases, with REQ-NF-USAB-02 and REQ-NF-PORT-01 correctly reported as not yet passing. Full machine-readable mapping is retained in docs/testing/requirements.csv and docs/testing/test_cases.csv.' 'Body Text'
+    New-WordParagraph $document 'The machine-readable traceability matrix links the current baseline to automated cases and manual gates. REQ-NF-USAB-02 and REQ-NF-PORT-01 require pending manual evidence. The PT09 diagnostic is integrated and covered by automated regressions. The official IAS outcome remains for the human team to record.' 'Body Text'
     Add-TableCaption $document 13 'Manual/UAT verification status'
     Add-Table $document @('Area', 'Current status', 'Required completion evidence') @(
-        @('360/1280 responsive flow', 'Pending manual validation; automated responsive case is mapped.', 'Real device/window observation and record.'),
+        @('360/1280 responsive flow', 'Independent manual acceptance pending.', 'See current browser evidence and native package gates in the release candidate notes.'),
         @('Keyboard-only operation', 'NOT RUN.', 'MST-03 result with observed focus/activation behavior.'),
         @('No-Python Windows package', 'NOT RUN.', 'MST-04 clean-machine install/start/smoke record.'),
         @('Representative UAT', 'NOT RUN.', 'Voluntary human task observations, build identity, actual findings.'),
@@ -460,9 +459,19 @@ try {
     }
     New-WordParagraph $document 'The manuscript build itself is reproducible with scripts/build_cs3110_manuscript.ps1, which refuses to overwrite an existing output. Rendered diagrams retain editable Mermaid sources next to their PNG forms.' 'Body Text'
 
-    # Page fields are evaluated by Word during fixed-format export. Avoid
-    # programmatic field walks, which can loop through linked Word stories.
+    $tocRange = $document.Content.Duplicate
+    if (-not $tocRange.Find.Execute($tocMarker)) {
+        throw 'The table of contents placeholder was not found.'
+    }
+    $tocRange.Text = ''
+    $tocRange.Collapse(1)
+    $toc = $document.TablesOfContents.Add($tocRange, $true, 1, 1)
+    $document.Repaginate()
+    [void]$toc.Update()
+    $document.Repaginate()
+    [void]$toc.UpdatePageNumbers()
     $document.Save()
+    $document.ExportAsFixedFormat($pdf, 17)
 }
 finally {
     if ($null -ne $document) {

@@ -53,7 +53,7 @@ Bandit 1.9.4 reported one low-severity, medium-confidence B105 at `src/views/acc
 
 ## CS 3110 manuscript and academic evidence
 
-The manuscript uses the December 10 Word template and the revised December 13 brief. The engineering package includes the SRS, requirements and test CSVs, UML source and figures, planning inputs, checker tools and reproducible output. The team still needs to reconcile the manuscript with the approved SRS and laboratory artifacts, provide the actual M2 self-review, verify effort records and complete representative UAT with at least three users. A keyboard-only check and an independent Windows check remain open. [Manuscript DOCX](../CS3110_AASA_Capstone_Manuscript.docx) · [PDF](../CS3110_AASA_Capstone_Manuscript.pdf) · [CS 3110 release plan](cs3110-release-plan.md)
+The manuscript uses the December 10 Word template and the revised December 13 brief. The engineering package includes the SRS, requirements and test CSVs, UML source and figures, planning inputs, checker tools and reproducible output. The current DOCX has verified pagination and updated results. The previous PDF remains available while the current PDF export is pending. The team still needs to reconcile the manuscript with the approved SRS and laboratory artifacts, provide the actual M2 self-review, verify effort records and complete representative UAT with at least three users. A keyboard-only check and an independent Windows check remain open. [Candidate DOCX](../CS3110_AASA_Capstone_Manuscript.docx) · [Previous PDF](../CS3110_AASA_Capstone_Manuscript.pdf) · [CS 3110 release plan](cs3110-release-plan.md)
 
 ## Windows x64 acceptance
 
