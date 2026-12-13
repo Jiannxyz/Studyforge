@@ -37,7 +37,6 @@ _LEARNING_ROUTES = frozenset(
 )
 _SIDEBAR_WIDTH = 216
 _SIDEBAR_COLLAPSED_WIDTH = 74
-_SIDEBAR_INK = "#F2FCF8"
 _APPEARANCE_CHOICES: tuple[tuple[Theme, str, ft.IconData], ...] = (
     ("light", "Light mode", ft.Icons.LIGHT_MODE_OUTLINED),
     ("dark", "Dark mode", ft.Icons.DARK_MODE_OUTLINED),
@@ -134,8 +133,8 @@ class WorkspaceShell:
             ft.Icons.CHEVRON_LEFT_ROUNDED,
             key="sidebar-toggle",
             tooltip="Collapse navigation",
-            icon_color=_SIDEBAR_INK,
-            bgcolor=ft.Colors.with_opacity(0.14, ft.Colors.WHITE),
+            icon_color=ft.Colors.PRIMARY,
+            bgcolor=ft.Colors.with_opacity(0.28, ft.Colors.SURFACE_BRIGHT),
             width=34,
             height=34,
             padding=0,
@@ -144,15 +143,15 @@ class WorkspaceShell:
         self._sidebar_header = ft.Row(
             [
                 ft.Container(
-                    brand("crest", light_ink=True, size=25),
-                    width=38,
-                    height=38,
-                    alignment=ft.Alignment.CENTER,
-                    border=glass_border(),
-                    border_radius=19,
-                    bgcolor=ft.Colors.with_opacity(0.16, ft.Colors.WHITE),
+                    ft.Row(
+                        [brand("crest", light_ink=True, size=25), self._sidebar_wordmark],
+                        spacing=6,
+                        tight=True,
+                    ),
+                    padding=ft.Padding.symmetric(horizontal=8, vertical=6),
+                    bgcolor=BRAND_SURFACE,
+                    border_radius=16,
                 ),
-                self._sidebar_wordmark,
                 self._sidebar_toggle,
             ],
             spacing=7,
@@ -176,10 +175,14 @@ class WorkspaceShell:
             gradient=ft.LinearGradient(
                 begin=ft.Alignment.TOP_LEFT,
                 end=ft.Alignment.BOTTOM_RIGHT,
-                colors=["#08675A", "#0D504A", "#10292E"],
-                stops=[0.0, 0.54, 1.0],
+                colors=[
+                    ft.Colors.with_opacity(0.82, ft.Colors.SURFACE_CONTAINER_LOWEST),
+                    ft.Colors.with_opacity(0.74, ft.Colors.PRIMARY_CONTAINER),
+                    ft.Colors.with_opacity(0.60, ft.Colors.TERTIARY_CONTAINER),
+                ],
+                stops=[0.0, 0.52, 1.0],
             ),
-            border=glass_border("#77BFAF"),
+            border=glass_border(),
             border_radius=22,
             padding=11,
         )
@@ -555,12 +558,17 @@ class WorkspaceShell:
         if self._sidebar_collapsed:
             if self._wide_menu.controls:
                 self._wide_menu.controls.append(
-                    ft.Divider(height=12, color=ft.Colors.with_opacity(0.25, ft.Colors.WHITE))
+                    ft.Divider(height=12, color=ft.Colors.OUTLINE_VARIANT)
                 )
         else:
             self._wide_menu.controls.append(
                 ft.Container(
-                    ft.Text(title, size=12, weight=ft.FontWeight.W_700, color="#C9EEE4"),
+                    ft.Text(
+                        title,
+                        size=12,
+                        weight=ft.FontWeight.W_700,
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                    ),
                     padding=ft.Padding.only(left=10, top=6, bottom=2),
                 )
             )
@@ -568,19 +576,22 @@ class WorkspaceShell:
 
     def _sidebar_destination(self, route: Route) -> ft.Control:
         active = route is self._active
-        color = "#133C37" if active else _SIDEBAR_INK
-        background = "#E5F6EE" if active else ft.Colors.with_opacity(0.08, ft.Colors.WHITE)
-        hovered = "#F3FFFA" if active else ft.Colors.with_opacity(0.14, ft.Colors.WHITE)
+        background = (
+            ft.Colors.PRIMARY if active else ft.Colors.with_opacity(0.28, ft.Colors.SURFACE_BRIGHT)
+        )
+        hovered = (
+            ft.Colors.PRIMARY if active else ft.Colors.with_opacity(0.48, ft.Colors.SURFACE_BRIGHT)
+        )
         tooltip = f"{route.label} (current page)" if active else route.label
         style = ft.ButtonStyle(
             shape=ft.RoundedRectangleBorder(radius=14),
             padding=ft.Padding.symmetric(horizontal=13, vertical=8),
             alignment=ft.Alignment.CENTER if self._sidebar_collapsed else ft.Alignment.CENTER_LEFT,
-            color=color,
-            icon_color=color,
+            color=ft.Colors.ON_PRIMARY if active else ft.Colors.ON_SURFACE,
+            icon_color=ft.Colors.ON_PRIMARY if active else ft.Colors.PRIMARY,
             bgcolor={ft.ControlState.DEFAULT: background, ft.ControlState.HOVERED: hovered},
             text_style=ft.TextStyle(font_family=DISPLAY, size=13, weight=ft.FontWeight.W_600),
-            side={ft.ControlState.FOCUSED: ft.BorderSide(2, "#8CE5CE")},
+            side={ft.ControlState.FOCUSED: ft.BorderSide(2, ft.Colors.OUTLINE)},
         )
 
         def select(_: ft.ControlEvent) -> None:
