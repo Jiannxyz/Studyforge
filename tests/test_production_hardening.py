@@ -75,6 +75,41 @@ def sign_in(database, username, password):
     return desktop
 
 
+def test_concurrent_retakes_append_to_the_same_assessment_and_preserve_undo(installation):
+    database, _, _ = installation
+    _, password = add_account(installation, "sample-retakes", "Student")
+    workspace = sign_in(database, "sample-retakes", password).accounts.workspace_services()
+    peer = sign_in(database, "sample-retakes", password).accounts.workspace_services()
+    course = workspace.courses.create_course(CourseDraft(code="RT", name="Retakes")).record
+    topic = workspace.topics.create_topic(course.course_id, TopicDraft(title="Practice")).record
+    day = date.today()
+    first = workspace.assessments.record_assessment_result(
+        topic.topic_id,
+        AssessmentResultDraft(assessment_name="Quiz", attempted_on=day, score_percent=50),
+    ).record
+    archived = workspace.assessments.record_assessment_result(
+        topic.topic_id,
+        AssessmentResultDraft(
+            assessment_name="QUIZ", attempted_on=day, score_percent=60, attempt_no=2
+        ),
+    ).record
+    receipt = workspace.assessments.delete_assessment_result(archived.result_id)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [
+            pool.submit(service.assessments.record_retake, first.result_id, day, grade)
+            for service, grade in ((workspace, 70), (peer, 80))
+        ]
+        retakes = [job.result().record for job in jobs]
+
+    assert {row.attempt_no for row in retakes} == {3, 4}
+    assert len({first.result_id, archived.result_id, *(row.result_id for row in retakes)}) == 4
+    workspace.undo.undo(receipt.undo_id)
+    assert {
+        row.attempt_no for row in workspace.assessments.list_assessment_results(topic.topic_id)
+    } == {1, 2, 3, 4}
+
+
 def test_admin_account_projection_encryption_and_revocation(installation):
     database, admin, confirmation = installation
     user_id, password = add_account(installation, "sample-student", "Student")

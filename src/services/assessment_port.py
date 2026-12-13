@@ -1,5 +1,6 @@
 """Assessment operations consumed by the Assessments ViewModel."""
 
+from datetime import date
 from typing import Protocol
 
 from services.academic_contracts import (
@@ -33,6 +34,12 @@ class AssessmentService(Protocol):
         self, result_id: int, draft: AssessmentResultDraft
     ) -> Saved[AssessmentResultView]:
         """Correct the existing attempt and return the persisted result."""
+        ...
+
+    def record_retake(
+        self, result_id: int, attempted_on: date, score_percent: float
+    ) -> Saved[AssessmentResultView]:
+        """Record the next attempt for the selected assessment."""
         ...
 
     def delete_assessment_result(self, result_id: int) -> DeleteReceipt:
