@@ -1,40 +1,41 @@
-req_id,description,title,design_ref,code_ref
-REQ-F-001,When no administrator exists StudyForge shall offer first-run administrator provisioning.,First-run administrator provisioning,docs/srs/requirements.md,src/security/accounts.py
-REQ-F-002,StudyForge shall open a protected workspace only after successful sign-in and shall revoke access on sign-out.,Sign-in and sign-out,docs/srs/requirements.md,src/security/authentication.py
-REQ-F-003,An authorized student shall create find update and remove only their own courses.,Course management,docs/srs/requirements.md,src/services/production_academic.py
-REQ-F-004,An authorized student shall manage topics in their own active courses with difficulty and an optional assessment date.,Topic management,docs/srs/requirements.md,src/services/production_academic.py
-REQ-F-005,StudyForge shall record a percentage assessment attempt against an authorized topic using an explicit local date.,Assessment recording,docs/srs/requirements.md,src/services/production_academic.py
-REQ-F-006,StudyForge shall retain each retake as a separate attempt and shall preserve an attempt identifier when it is corrected.,Retakes and corrections,docs/srs/requirements.md,src/services/production_academic.py
-REQ-F-007,StudyForge shall derive dashboard metrics from active stored academic records after confirmed changes.,Dashboard analytics,docs/srs/requirements.md,src/viewmodels/dashboard.py
-REQ-F-008,StudyForge shall classify available score history as On Track Moderate Risk or High Risk and identify the prediction source.,Local learning-risk prediction,docs/srs/requirements.md,src/ml/predictor.py
-REQ-F-009,StudyForge shall rank eligible topics using mastery deadline difficulty and review evidence and shall expose the ranking explanation.,Adaptive priority,docs/srs/requirements.md,src/services/learning_engine.py
-REQ-F-010,StudyForge shall create a read-only whole-minute study-plan preview that does not exceed the requested available time.,Plan preview,docs/srs/requirements.md,src/services/planning_adapter.py
-REQ-F-011,StudyForge shall save a plan only after explicit confirmation of a current preview and shall reject a stale preview.,Plan confirmation and staleness,docs/srs/requirements.md,src/services/production_academic.py
-REQ-F-012,StudyForge shall permit only defined transitions among planned in-progress completed and missed study-session states.,Study-session transitions,docs/srs/requirements.md,src/services/academic_workflow.py
-REQ-F-013,When rescheduling a missed session StudyForge shall retain the missed record and link one replacement planned session.,Missed-session rescheduling,docs/srs/requirements.md,src/services/production_academic.py
-REQ-F-014,StudyForge shall persist an authorized user's daily study budget and theme preference across restart.,Persistent preferences,docs/srs/requirements.md,src/viewmodels/settings.py
-REQ-F-015,StudyForge shall restore an eligible academic change after restart without rewriting the audit history.,Persistent undo,docs/srs/requirements.md,src/services/production_academic.py
-REQ-F-016,StudyForge shall allow only an assigned Academic Adviser to review a learner's submitted plan snapshot.,Adviser plan review,docs/srs/requirements.md,src/services/production_academic.py
-REQ-F-017,StudyForge shall allow an authorized Administrator to provision and manage local accounts and role assignments.,Account administration,docs/srs/requirements.md,src/security/accounts.py
-REQ-F-018,StudyForge shall allow an authorized Auditor to inspect audit entries and obtain an integrity-verification result.,Audit review,docs/srs/requirements.md,src/security/audit.py
-REQ-F-019,With explicit consent StudyForge shall generate a bounded multiple-choice practice quiz for an authorized topic.,AI practice quiz,docs/srs/requirements.md,src/services/ai_learning.py
-REQ-F-020,With explicit consent StudyForge shall generate a structured explanation for an authorized topic.,AI topic explanation,docs/srs/requirements.md,src/services/ai_learning.py
-REQ-F-021,With explicit consent StudyForge shall generate a structured summary of learner-supplied study material.,AI material summary,docs/srs/requirements.md,src/services/ai_learning.py
-REQ-F-022,With explicit consent StudyForge shall return constructive ungraded feedback for a learner-supplied practice answer.,AI answer feedback,docs/srs/requirements.md,src/services/ai_learning.py
-REQ-F-023,StudyForge shall retain the latest validated AI response by account topic and task with its original fetch time.,AI response cache,docs/srs/requirements.md,src/data/ai_repository.py
-REQ-F-024,StudyForge shall save a locally scored AI practice result as an assessment only after the learner explicitly confirms it.,Explicit practice-result saving,docs/srs/requirements.md,src/viewmodels/ai_assistant.py
-REQ-F-025,StudyForge shall allow an authorized local backup and restoration to a separate verified installation.,Backup and restoration,docs/srs/requirements.md,src/security/recovery.py
-REQ-NF-PERF-01,The local scheduler shall finish the documented warmed 200-topic planning benchmark within its stated measured condition.,Local scheduling responsiveness,docs/srs/requirements.md,src/services/scheduler.py
-REQ-NF-PERF-02,An AI generation attempt shall apply a 25-second outer timeout and shall return a safe timeout outcome.,Provider timeout handling,docs/srs/requirements.md,src/services/llm_client.py
-REQ-NF-USAB-01,StudyForge shall preserve the active route and entered course draft when the desktop layout changes between 360 and 1280 logical pixels.,Responsive layout preservation,docs/srs/requirements.md,src/views/shell.py
-REQ-NF-USAB-02,A keyboard-only user shall complete the four documented core flows with visible focus and without a pointer dependency.,Keyboard accessibility review,docs/srs/requirements.md,src/views/shell.py
-REQ-NF-IF-01,The AI provider request shall contain explicit consent and only the selected topic title and task-relevant educational input.,External data-interface scope,docs/srs/requirements.md,src/services/ai_learning.py
-REQ-NF-DATA-01,SQLite writes shall enforce referential integrity and shall roll back a failed transaction.,Local data integrity,docs/srs/requirements.md,src/data/sqlite_connection.py
-REQ-NF-RELY-01,A failure during plan batch save shall leave no partial saved plan.,Atomic plan persistence,docs/srs/requirements.md,src/services/production_academic.py
-REQ-NF-AVAIL-01,Without a configured AI provider StudyForge shall keep its local academic functions available and shall report that new generation is unavailable before transmission.,Local-first availability,docs/srs/requirements.md,src/services/llm_client.py
-REQ-NF-MAINT-01,Production ViewModels shall use service contracts and shall not import Flet or direct data-access modules.,Layer maintainability,docs/srs/requirements.md,src/viewmodels/app_state.py
-REQ-NF-PORT-01,The approved Windows package shall start without a separate Python installation.,Windows portability,docs/srs/requirements.md,src/main.py
-REQ-NF-SEC-01,StudyForge shall enforce its password policy protected password hashes and bounded sign-in attempts.,Authentication protection,docs/srs/requirements.md,src/security/authentication.py
-REQ-NF-SEC-02,Protected operations shall require a currently authorized role and applicable ownership or adviser scope.,Authorization and scope,docs/srs/requirements.md,src/security/authorization.py
-REQ-NF-SEC-03,Confidential account fields and saved AI content shall use the configured protected local storage.,Data protection at rest,docs/srs/requirements.md,src/security/keys.py
-REQ-NF-SEC-04,Authorized audit verification shall report the first identifiable invalid or missing entry with a safe failure category.,Audit integrity,docs/srs/requirements.md,src/security/audit.py
+req_id,description,title,design_ref,code_ref,stakeholder_need
+REQ-F-001,When no administrator exists StudyForge shall offer first-run administrator provisioning.,First-run administrator provisioning,docs/srs/requirements.md,src/security/accounts.py,N-03
+REQ-F-002,StudyForge shall open a protected workspace only after successful sign-in and shall revoke access on sign-out.,Sign-in and sign-out,docs/srs/requirements.md,src/security/authentication.py,N-03
+REQ-F-003,An authorized student shall create find update and remove only their own courses.,Course management,docs/srs/requirements.md,src/services/production_academic.py,N-01
+REQ-F-004,An authorized student shall manage topics in their own active courses with difficulty and an optional assessment date.,Topic management,docs/srs/requirements.md,src/services/production_academic.py,N-01
+REQ-F-005,StudyForge shall record a percentage assessment attempt against an authorized topic using an explicit local date.,Assessment recording,docs/srs/requirements.md,src/services/production_academic.py,N-01
+REQ-F-006,StudyForge shall retain each retake as a separate attempt and shall preserve an attempt identifier when it is corrected.,Retakes and corrections,docs/srs/requirements.md,src/services/production_academic.py,N-01
+REQ-F-007,StudyForge shall derive dashboard metrics from active stored academic records after confirmed changes.,Dashboard analytics,docs/srs/requirements.md,src/viewmodels/dashboard.py,N-01
+REQ-F-008,StudyForge shall classify available score history as On Track Moderate Risk or High Risk and identify the prediction source.,Local learning-risk prediction,docs/srs/requirements.md,src/ml/predictor.py,N-02
+REQ-F-009,StudyForge shall rank eligible topics using mastery deadline difficulty and review evidence and shall expose the ranking explanation.,Adaptive priority,docs/srs/requirements.md,src/services/learning_engine.py,N-02
+REQ-F-010,StudyForge shall create a read-only whole-minute study-plan preview that does not exceed the requested available time.,Plan preview,docs/srs/requirements.md,src/services/planning_adapter.py,N-02
+REQ-F-011,StudyForge shall save a plan only after explicit confirmation of a current preview and shall reject a stale preview.,Plan confirmation and staleness,docs/srs/requirements.md,src/services/production_academic.py,N-02
+REQ-F-012,StudyForge shall permit only defined transitions among planned in-progress completed and missed study-session states.,Study-session transitions,docs/srs/requirements.md,src/services/academic_workflow.py,N-02
+REQ-F-013,When rescheduling a missed session StudyForge shall retain the missed record and link one replacement planned session.,Missed-session rescheduling,docs/srs/requirements.md,src/services/production_academic.py,N-02
+REQ-F-014,StudyForge shall persist an authorized user's daily study budget and theme preference across restart.,Persistent preferences,docs/srs/requirements.md,src/viewmodels/settings.py,N-02
+REQ-F-015,StudyForge shall restore an eligible academic change after restart without rewriting the audit history.,Persistent undo,docs/srs/requirements.md,src/services/production_academic.py,N-02
+REQ-F-016,StudyForge shall allow only an assigned Academic Adviser to review a learner's submitted plan snapshot.,Adviser plan review,docs/srs/requirements.md,src/services/production_academic.py,N-03
+REQ-F-017,StudyForge shall allow an authorized Administrator to provision and manage local accounts and role assignments.,Account administration,docs/srs/requirements.md,src/security/accounts.py,N-03
+REQ-F-018,StudyForge shall allow an authorized Auditor to inspect audit entries and obtain an integrity-verification result.,Audit review,docs/srs/requirements.md,src/security/audit.py,N-03
+REQ-F-019,With explicit consent StudyForge shall generate a bounded multiple-choice practice quiz for an authorized topic.,AI practice quiz,docs/srs/requirements.md,src/services/ai_learning.py,N-04
+REQ-F-020,With explicit consent StudyForge shall generate a structured explanation for an authorized topic.,AI topic explanation,docs/srs/requirements.md,src/services/ai_learning.py,N-04
+REQ-F-021,With explicit consent StudyForge shall generate a structured summary of learner-supplied study material.,AI material summary,docs/srs/requirements.md,src/services/ai_learning.py,N-04
+REQ-F-022,With explicit consent StudyForge shall return constructive ungraded feedback for a learner-supplied practice answer.,AI answer feedback,docs/srs/requirements.md,src/services/ai_learning.py,N-04
+REQ-F-023,StudyForge shall retain the latest validated AI response by account topic and task with its original fetch time.,AI response cache,docs/srs/requirements.md,src/data/ai_repository.py,N-04
+REQ-F-024,StudyForge shall save a locally scored AI practice result as an assessment only after the learner explicitly confirms it.,Explicit practice-result saving,docs/srs/requirements.md,src/viewmodels/ai_assistant.py,N-04
+REQ-F-025,StudyForge shall allow an authorized local backup and restoration to a separate verified installation.,Backup and restoration,docs/srs/requirements.md,src/security/recovery.py,N-03
+REQ-F-026,A signed-in account shall be able to add replace or remove its own profile picture from Settings.,Local profile picture,docs/srs/requirements.md,src/viewmodels/profile.py,N-03
+REQ-NF-PERF-01,The local scheduler shall complete each of 30 measured allocations of 200 synthetic topics within 300 ms after 10 warm-up runs on the documented Windows environment without concurrent verification jobs.,Local scheduling responsiveness,docs/srs/requirements.md,src/services/scheduler.py,N-05
+REQ-NF-PERF-02,An AI generation attempt shall apply a 25-second outer timeout and shall return a safe timeout outcome.,Provider timeout handling,docs/srs/requirements.md,src/services/llm_client.py,N-05
+REQ-NF-USAB-01,StudyForge shall preserve the active route and entered course draft when the desktop layout changes between 360 and 1280 logical pixels.,Responsive layout preservation,docs/srs/requirements.md,src/views/shell.py,N-05
+REQ-NF-USAB-02,A keyboard-only user shall complete the four documented core flows with visible focus and without a pointer dependency.,Keyboard accessibility review,docs/srs/requirements.md,src/views/shell.py,N-05
+REQ-NF-IF-01,The AI provider request shall contain explicit consent and only the selected topic title and task-relevant educational input.,External data-interface scope,docs/srs/requirements.md,src/services/ai_learning.py,N-05
+REQ-NF-DATA-01,SQLite writes shall enforce referential integrity and shall roll back a failed transaction.,Local data integrity,docs/srs/requirements.md,src/data/sqlite_connection.py,N-05
+REQ-NF-RELY-01,A failure during plan batch save shall leave no partial saved plan.,Atomic plan persistence,docs/srs/requirements.md,src/services/production_academic.py,N-05
+REQ-NF-AVAIL-01,Without a configured AI provider StudyForge shall keep its local academic functions available and shall report that new generation is unavailable before transmission.,Local-first availability,docs/srs/requirements.md,src/services/llm_client.py,N-05
+REQ-NF-MAINT-01,Production ViewModels shall use service contracts and shall not import Flet or direct data-access modules.,Layer maintainability,docs/srs/requirements.md,src/viewmodels/app_state.py,N-05
+REQ-NF-PORT-01,The approved Windows package shall start without a separate Python installation.,Windows portability,docs/srs/requirements.md,src/main.py,N-05
+REQ-NF-SEC-01,StudyForge shall enforce its password policy protected password hashes and bounded sign-in attempts.,Authentication protection,docs/srs/requirements.md,src/security/authentication.py,N-03
+REQ-NF-SEC-02,Protected operations shall require a currently authorized role and applicable ownership or adviser scope.,Authorization and scope,docs/srs/requirements.md,src/security/authorization.py,N-03
+REQ-NF-SEC-03,Confidential account fields profile pictures and saved AI content shall use configured protected local storage.,Data protection at rest,docs/srs/requirements.md,src/security/keys.py,N-03
+REQ-NF-SEC-04,Authorized audit verification shall report the first identifiable invalid or missing entry with a safe failure category.,Audit integrity,docs/srs/requirements.md,src/security/audit.py,N-03

@@ -1,14 +1,14 @@
 # Scheduler benchmark
 
-Tested source commit: `655cd27673ac512d2ba45634c0e794a860818c02`.
+Tested application source `8d9d888a68a0a340cf16b8adfb590257d0a03374`.
 
-On December 13, 2026, the local `plan_study()` function was measured in the package worktree on Windows with Python 3.14.7. The fixture supplied 200 `TopicInput` records with three synthetic scores each and a 120-minute budget. After 10 warm-up calls, 30 timed calls produced the following elapsed times:
+On December 13, 2026, the local `plan_study()` function was measured on Windows x64 with Python 3.14.7. The fixture supplied 200 `TopicInput` records with three synthetic scores each and a 120-minute budget. After 10 warm-up calls, 30 timed calls in the standalone rerun produced these elapsed times.
 
 | Measure | Result |
 | --- | ---: |
-| Minimum | 29.740 ms |
-| Median | 34.739 ms |
-| p95, inclusive quantile | 37.815 ms |
-| Maximum | 40.374 ms |
+| Minimum | 34.326 ms |
+| Median | 42.232 ms |
+| p95, inclusive quantile | 68.903 ms |
+| Maximum | 95.662 ms |
 
-This is a local synthetic diagnostic, not a concurrent-user or end-to-end desktop measurement. `REQ-NF-PERF-01` uses the measured condition and a 300 ms proposed acceptance target; the benchmark satisfies that target on this environment.
+The standalone rerun met the 300 ms diagnostic target. The same run performed alongside test and documentation jobs reached a 352.174 ms maximum and 233.059 ms p95. The result under contention remains outside the target. These figures measure local allocation only. Production desktop latency and concurrent-user performance have not been verified.

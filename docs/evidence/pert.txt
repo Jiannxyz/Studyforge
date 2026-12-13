@@ -1,4 +1,6 @@
-python tools/pm_toolkit.py pert docs/planning/pert.csv
+Application source: 8d9d888a68a0a340cf16b8adfb590257d0a03374
+Environment: Windows x64, Python 3.14.7
+Command: python tools/pm_toolkit.py pert docs/planning/pert.csv
 
 Reconcile manuscript and traceability TE=   4.33  SD= 1.00
 Render and inspect final DOCX and PDF TE=   2.17  SD= 0.50

@@ -39,3 +39,13 @@
 - **Alternate and exception flows:** An unassigned adviser, unauthenticated caller, or student attempting self-review is denied through the service boundary. Revoked access stops subsequent review actions.
 - **Postconditions:** The submission keeps its original snapshot and the recorded review decision is auditable.
 - **Diagram and verification:** `activity-plan-review.png`; TC-011, TC-016, TC-037, and TC-039.
+
+Whether ST3 also requires withdrawing a submitted plan or amending a recorded review remains pending instructor clarification.
+
+## UC-05: Manage a local profile picture
+
+- **Actor and precondition.** A signed-in account opens its own Settings.
+- **Main flow.** The account selects a supported image. The profile ViewModel sends the image to the account service. After validation and storage, Settings and the workspace display the saved picture.
+- **Alternate flows.** Cancelling the picker leaves the existing picture in place. An invalid image produces feedback and preserves the saved picture. The account can explicitly remove the picture.
+- **Postcondition.** The saved picture returns after sign-in. Removing it restores the initials display. Other accounts continue to see their own picture or initials.
+- **Verification.** REQ-F-026 and REQ-NF-SEC-03, mapped to TC-041.

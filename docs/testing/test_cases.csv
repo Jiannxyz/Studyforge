@@ -39,3 +39,4 @@ TC-037,REQ-NF-SEC-02,PASS,tests/test_production_hardening.py::test_all_four_role
 TC-038,REQ-NF-SEC-03,PASS,tests/test_production_hardening.py::test_admin_account_projection_encryption_and_revocation
 TC-039,REQ-NF-SEC-04,PASS,tests/test_authentication.py::test_real_audit_writer_signs_auth_activity_and_detects_edits
 TC-040,REQ-NF-SEC-04,PASS,tests/test_production_security.py::test_auditor_reports_checkpoint_failure_with_only_supported_details
+TC-041,REQ-F-026;REQ-NF-SEC-03,PASS,tests/test_production_security.py::test_production_desktop_profile_picture_roundtrip

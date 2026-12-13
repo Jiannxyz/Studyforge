@@ -1,6 +1,6 @@
 # StudyForge final SRS requirements baseline
 
-This working baseline describes the application source at `4d94e22b6c8dae5012f91fd5fd87cd5dd22d12d0` carried forward on the finalization branch. It reconciles the supplied concept paper with the observed local-first implementation. Instructor confirmation of the roster, combined declaration, and scope decisions remains outstanding.
+This working baseline describes the application at `8d9d888a68a0a340cf16b8adfb590257d0a03374`. It reconciles the supplied concept paper with the observed local-first implementation. Instructor confirmation of the roster, combined declaration and scope decisions remains outstanding.
 
 The authoritative machine-readable trace set is `docs/testing/requirements.csv` and `docs/testing/test_cases.csv`. Every requirement below has a unique identifier, one singular shall statement, a source anchor, fit criterion, verification method, and current status in the manuscript. `PASS` in the trace CSV means the named regression passed in the current evidence run; `NOT RUN` identifies a human verification that cannot be fabricated.
 
@@ -14,14 +14,14 @@ The authoritative machine-readable trace set is `docs/testing/requirements.csv` 
 | REQ-F-004 | Topic management with difficulty and deadline | Must | Implemented; automated regression. |
 | REQ-F-005 | Assessment recording | Must | Implemented; automated regression. |
 | REQ-F-006 | Retakes and corrections | Must | Implemented; automated regression. |
-| REQ-F-007 | Derived dashboard analytics | Must | Implemented; automated regression. |
+| REQ-F-007 | Derived dashboard analytics | Must | Implemented. The redesigned dashboard retains the computed risk DataTable. |
 | REQ-F-008 | Local learning-risk prediction | Should | Implemented; benchmark limitation documented. |
 | REQ-F-009 | Explainable adaptive priority | Must | Implemented; automated regression. |
 | REQ-F-010 | Read-only plan preview | Must | Implemented; automated regression. |
 | REQ-F-011 | Current-preview confirmation and stale-plan rejection | Must | Implemented; automated regression. |
 | REQ-F-012 | Four-state study-session transitions | Must | Implemented; automated regression. |
 | REQ-F-013 | Missed-session rescheduling with retained history | Must | Implemented; automated regression. |
-| REQ-F-014 | Persistent preferences | Must | Implemented; automated regression. |
+| REQ-F-014 | Persistent preferences | Must | The workspace appearance selector persists theme changes and preserves the saved study budget. |
 | REQ-F-015 | Persistent undo | Must | Implemented; automated regression. |
 | REQ-F-016 | Assigned-adviser plan review | Must | Implemented; automated regression. |
 | REQ-F-017 | Administrator account management | Must | Implemented; automated regression. |
@@ -33,6 +33,7 @@ The authoritative machine-readable trace set is `docs/testing/requirements.csv` 
 | REQ-F-023 | Encrypted AI response cache | Should | Implemented; automated regression. |
 | REQ-F-024 | Explicit AI practice-result saving | Should | Implemented; automated regression. |
 | REQ-F-025 | Authorized local backup and restore | Must | Implemented; automated regression. |
+| REQ-F-026 | Manage the signed-in account's local profile picture | Should | Settings supports upload, replacement and removal. TC-041 covers persistence, protected storage, isolation and removal. |
 
 ## Nonfunctional requirements
 
@@ -50,7 +51,7 @@ The authoritative machine-readable trace set is `docs/testing/requirements.csv` 
 | REQ-NF-PORT-01 | Portability: standalone Windows package | Must | Packaging/clean-machine human verification pending; no PASS is claimed. |
 | REQ-NF-SEC-01 | Security: authentication | Must | Implemented and automated regression. |
 | REQ-NF-SEC-02 | Security: authorization and scope | Must | Implemented and automated regression. |
-| REQ-NF-SEC-03 | Security: encrypted sensitive local data | Must | Implemented and automated regression. |
+| REQ-NF-SEC-03 | Security: encrypted sensitive local data | Must | Includes local profile pictures. TC-038 and TC-041 cover protected storage. |
 | REQ-NF-SEC-04 | Report the first identifiable invalid or missing audit entry with a safe failure category | Must | Integrated and regression-tested. Official PT09 remains pending. |
 
 ## Deferred and explicitly limited scope

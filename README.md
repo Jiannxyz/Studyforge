@@ -91,8 +91,8 @@ The R7 Dashboard table shows the risk distribution and percentage of all active 
 
 | Width | Light theme | Dark theme |
 | --- | --- | --- |
-| 360 px | [Dashboard table](docs/screenshots/modern-dashboard-360-light.png) | [Dashboard table](docs/screenshots/modern-dashboard-360-dark.png) |
-| 1280 px | [Dashboard and study priorities](docs/screenshots/modern-dashboard-1280-light.png) | [Dashboard and study priorities](docs/screenshots/modern-dashboard-1280-dark.png) |
+| 360 px | [Dashboard table](docs/screenshots/finalization/dashboard-360-light.png) | [Dashboard table](docs/screenshots/finalization/dashboard-360-dark.png) |
+| 1280 px | [Dashboard and study priorities](docs/screenshots/finalization/dashboard-1280-light.png) | [Dashboard and study priorities](docs/screenshots/finalization/dashboard-1280-dark.png) |
 
 The account avatar opens shortcuts to Settings and About. The risk chips filter the priority queue, and the DataTable continues to show totals for all active topics. [Open profile menu](docs/screenshots/modern-profile-1280-dark.png)
 
@@ -189,7 +189,7 @@ The data layer uses parameterized SQL and foreign keys. The security boundary ch
 
 ## Build, install and report issues
 
-The standalone Windows x64 candidate is built and checksummed. Independent acceptance on a machine without Python and publication of the final release are pending. [Candidate provenance and acceptance checklist](docs/release/finalization-candidate.md) · [GitHub Releases](https://github.com/Jiannxyz/Studyforge/releases)
+The standalone Windows x64 candidate is built from `8d9d888` and checksummed. Independent acceptance on a machine without Python and publication of the final release are pending. [Provenance and acceptance checklist](docs/release/finalization-candidate.md) · [Prepared release commands](docs/release/final-release-commands.md) · [GitHub Releases](https://github.com/Jiannxyz/Studyforge/releases)
 
 From the repository root in Windows PowerShell with the project environment active:
 
@@ -212,17 +212,17 @@ Use scoped feature branches and Conventional Commits. A change is ready when the
 
 StudyForge source is available under the [MIT License](LICENSE). Third-party assets and dependencies retain their respective terms. Flet is Apache-2.0, HTTPX is BSD-3-Clause, argon2-cffi is MIT, and cryptography is dual-licensed under Apache-2.0 or BSD-3-Clause. Development and measurement use pytest, pytest-cov and Ruff under MIT, and coverage.py under Apache-2.0. Other pinned dependencies retain their own upstream terms.
 
-Inter, Montserrat, and Merriweather carry the SIL Open Font License 1.1 in [the bundled font notices](src/assets/fonts). The crest and wordmark entered the repository with Christian's design system. Record their original source and reuse terms in the final credits. Gemini is supplied by Google. The model uses the CC BY 4.0 Open University Learning Analytics Dataset by Kuzilek, Hlosta and Zdrahal. Training-only tooling is described separately. [OULAD attribution and model limits](docs/ml/model-card.md) · [Gemini API terms](https://ai.google.dev/gemini-api/terms)
+Inter, Montserrat, and Merriweather carry the SIL Open Font License 1.1. The crest and wordmark entered the repository with Christian's design system. The planner illustration entered with PR #12. The original sources and reuse terms for those project images await team confirmation. Gemini is supplied by Google. The model uses the CC BY 4.0 Open University Learning Analytics Dataset by Kuzilek, Hlosta and Zdrahal. [Font notices](src/assets/fonts) · [OULAD attribution and model limits](docs/ml/model-card.md) · [Gemini API terms](https://ai.google.dev/gemini-api/terms)
 
 The team records actual authorship, instructor-approved use and AI assistance in `docs/contribution_and_ai_statement.md`. Its availability is tracked in the [IAS deliverables register](docs/testing/requirements-closure.md#ias-team-deliverables). The unlisted App Dev, IAS, and CS 3110 recordings are release-dependent. Add their actual links after tagging.
 
 ## Known limitations
 
-Accounts and records belong to one SQLite installation. ML benchmark performance is measured on OULAD, and its use is advisory. Offline AI use is limited to previously saved responses. Local key-file storage relies on access controls for the application data and keys. The final Windows build, full course evidence, and administrative approvals are pending. [Current requirement status](docs/testing/requirements-closure.md)
+Accounts, records and profile pictures belong to one SQLite installation. Model performance on OULAD informs an advisory feature. Offline AI use is limited to previously saved responses. Local key-file storage depends on access controls for the application data and keys. Independent Windows acceptance, course evidence and administrative approvals remain pending. [Current requirement status](docs/testing/requirements-closure.md)
 
 ## Software Engineering (CS 3110)
 
-The [candidate manuscript DOCX](docs/CS3110_AASA_Capstone_Manuscript.docx) and [verified PDF export](docs/CS3110_AASA_Capstone_Manuscript.pdf) accompany the [requirements matrix](docs/testing/requirements.csv), [test case links](docs/testing/test_cases.csv) and [engineering evidence](docs/evidence/). Reconciliation with the approved SRS and original labs, actual M2 self-review, representative UAT and the recording remain team deliverables. [M2 self-review issue filter](https://github.com/Jiannxyz/Studyforge/issues?q=is%3Aissue+label%3Aself-review)
+The candidate manuscript and engineering evidence describe application source `8d9d888`. The approved SRS and original laboratory reconciliation, actual M2 issues, effort comparison, representative UAT and the timestamped recording remain team deliverables. [Manuscript DOCX](docs/CS3110_AASA_Capstone_Manuscript.docx) · [Manuscript PDF](docs/CS3110_AASA_Capstone_Manuscript.pdf) · [Final checklist](docs/testing/cs3110-compliance-review.md) · [Engineering evidence](docs/evidence/) · [M2 issue filter](https://github.com/Jiannxyz/Studyforge/issues?q=is%3Aissue+label%3Aself-review)
 
 ```text
 python -m coverage run --branch -m pytest -q --no-cov > docs/evidence/pytest.txt

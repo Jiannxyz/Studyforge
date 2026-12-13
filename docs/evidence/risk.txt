@@ -1,4 +1,6 @@
-python tools/pm_toolkit.py risk docs/planning/risks.csv
+Application source: 8d9d888a68a0a340cf16b8adfb590257d0a03374
+Environment: Windows x64, Python 3.14.7
+Command: python tools/pm_toolkit.py risk docs/planning/risks.csv
 
 ID    Score   RE(h)  Risk
 R-08     25     8.0  Required human IAS records cannot be authored by automation [integrity]

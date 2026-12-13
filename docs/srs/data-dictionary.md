@@ -6,14 +6,14 @@ This dictionary is derived from the checked-in SQLite DDL in
 `src/data/identity_schema.sql` and `src/data/schema.sql` on the documentation
 branch. It describes the implemented local desktop schema, not a hosted or
 multi-campus deployment. IDs are positive integer surrogate keys unless a
-table explicitly uses a composite or text key. Application repositories are
-the only intended database access point.
+table explicitly uses a composite or text key. The [column inventory](sqlite-column-inventory.md) records every declared column, type, nullability, default and foreign key from an in-memory initialization of the two schema files. Application repositories own database access.
 
 ## Identity and access tables
 
 | Table | Purpose | Key fields and constraints |
 | --- | --- | --- |
 | `users` | Local account identity | `id` PK; unique case-insensitive `username`; password verifier, display name, active flag, creation/update timestamps. |
+| `account_profile_pictures` | Optional local picture for an account | `user_id` INTEGER PK/FK to `users.id` with cascading deletion. `protected_picture` stores a nonempty encrypted BLOB up to 3 MiB. Picture removal deletes the row. |
 | `roles` | Named RBAC role | `id` PK; unique case-insensitive `name`. |
 | `permissions` | Atomic permission vocabulary | `id` PK; unique nonblank `code`. |
 | `user_roles` | User-to-role assignment | Composite PK (`user_id`, `role_id`); both FK to identity tables. |

@@ -13,14 +13,19 @@
 
 ## White-box focus: `plan_study`
 
-`src/services/scheduler.py::plan_study` is a pure function selected for
-structural review because it implements the core allocation loop. Its current
-control-flow basis is approximately V(G)=5: empty/nonpositive budget return,
-ranked-topic construction, positive-total fallback, per-topic allocation, and
-remainder distribution. Tests exercise empty input, zero and positive budgets,
-ranked allocation, proportional amounts and deterministic totals. This is a
-code-reading basis for targeted tests, not a claim that every path across the
-whole application has formal basis-path coverage.
+`src/services/scheduler.py::plan_study` implements the core allocation. The
+[control-flow graph](../srs/diagrams/scheduler-control-flow.png) treats the
+budget guard as one decision and each comprehension as a single operation.
+Four decision nodes give V(G) = 5 at that level. Python branch coverage also
+reports control flow introduced by expressions and comprehensions.
+
+| Path | Graph nodes | Existing automated witness in `tests/test_scheduler.py` |
+| --- | --- | --- |
+| P1 | A B C | `test_invalid_budget_even_with_empty_topic_list[-1]` rejects a negative budget. |
+| P2 | A B D E F | `test_empty_and_single_topic_windows` returns an empty list for no topics. |
+| P3 | A B D E G I J L | The single-topic case in `test_empty_and_single_topic_windows` assigns the whole budget without a remainder. |
+| P4 | A B D E G I J K J L | `test_proportional_minutes_and_changed_inputs` exercises remainder assignment with positive priorities. |
+| P5 | A B D E G H I J K J L | `test_tied_remainders_use_rank_order_even_when_all_priorities_zero[100]` exercises equal weighting and remainder assignment. |
 
 ## Test case status convention
 

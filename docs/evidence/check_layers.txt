@@ -1,3 +1,5 @@
-python tools/check_layers.py src
+Application source: 8d9d888a68a0a340cf16b8adfb590257d0a03374
+Environment: Windows x64, Python 3.14.7
+Command: python tools/check_layers.py src
 
-Analyzed 67 application layer files. Violations: 0.
+Analyzed 69 application layer files. Violations: 0.

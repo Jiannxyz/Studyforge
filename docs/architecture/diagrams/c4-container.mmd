@@ -1,10 +1,10 @@
 flowchart TB
   Student[Student / Adviser / Administrator / Auditor]
-  App[StudyForge desktop process\nFlet views + ViewModels + services]
+  App["StudyForge desktop process<br/>Flet views, ViewModels and services"]
   DB[(Per-installation SQLite database)]
-  Keys[Installation key file\noutside database]
+  Keys["Installation key file<br/>outside database"]
   Model[Bundled local risk model]
-  Gemini[Gemini HTTPS API\noptional]
+  Gemini["Gemini HTTPS API<br/>optional"]
   Student --> App
   App --> DB
   App --> Keys

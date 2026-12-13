@@ -25,7 +25,18 @@ updated. Bracketed instructional prose and placeholder values are not retained
 as final findings. Pending human evidence is retained as a clearly labelled
 limitation rather than silently removed.
 
-The candidate DOCX was exported with LibreOffice 26.8.3 on Windows. The PDF has 24 pages and 14 rendered figures. All 15 table-of-contents entries agree with their PDF bookmarks. Pages 9 and 19 contain only the running header and footer.
+The AASA freeze manuscript was built from the original Word template and exported with LibreOffice 26.8.3.1 on Windows. The PDF has 27 pages and 15 rendered figures. All 38 contents entries match their exported PDF bookmarks. The visual review covered every page. The export contains zero empty pages and uses separate caption paragraphs below figures.
+
+The Word and LibreOffice page layouts can differ. The shipped DOCX retains native Word contents fields with results aligned to the delivered PDF. Update the entire table in Word after edits or repagination.
+
+Render the editable Mermaid files with the Mermaid CLI and a local browser. The freeze used Mermaid CLI 12.2.0. Generate the Word candidate with the supplied template and a fresh output directory.
+
+```powershell
+./scripts/render_cs3110_diagrams.ps1 -MermaidCli $mermaidCli -BrowserPath $browserPath
+./scripts/build_cs3110_manuscript.ps1 -TemplatePath $referenceTemplate -OutputDirectory $draftDir
+```
+
+Export a first PDF with LibreOffice. In a documentation-only Python environment with PyMuPDF available, run `scripts/align_cs3110_contents.py` with the draft DOCX, draft PDF and a new DOCX path. Re-export the aligned DOCX, compare the contents pages against its PDF bookmarks and inspect each page before committing.
 
 ## Content mapping
 

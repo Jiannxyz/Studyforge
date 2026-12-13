@@ -1,6 +1,6 @@
 # CS 3110 release plan
 
-The intended application version is `1.0.0`. The manuscript package originated on `docs/cs3110-final-package` and is carried forward on `feat/final-release-candidate` with the application source from `4d94e22`. Final tags remain pending.
+The intended application version is `1.0.0`. The manuscript package originated on `docs/cs3110-final-package` and was reconciled to application source `8d9d888` on `docs/final-academic-freeze`. Final tags remain pending. [Prepared release commands](final-release-commands.md)
 
 ## Release controls
 

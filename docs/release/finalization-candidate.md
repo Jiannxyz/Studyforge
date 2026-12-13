@@ -1,6 +1,6 @@
 # StudyForge 1.0.0 release candidate
 
-The application source is the PT09-integrated tree from `4d94e22b6c8dae5012f91fd5fd87cd5dd22d12d0`. The Windows build used that same source and dependency inputs as recorded in `9962ad6bad4886ef795c829b30dee7c6a40efb80`. This candidate adds the CS 3110 engineering package, current evidence and scanner reports. The final release awaits review and course evidence. [PT09 integration PR](https://github.com/Jiannxyz/Studyforge/pull/10)
+Application source and Windows build input are `8d9d888a68a0a340cf16b8adfb590257d0a03374`. The freeze updates the documentation and evidence for PT09 and the newer workspace, settings and profile changes. The approved PR #11 carried an earlier evidence snapshot. PR #12 introduced the UI and profile changes and has zero submitted reviews. A focused follow-up review remains open. [PT09 PR](https://github.com/Jiannxyz/Studyforge/pull/10) · [PR #11](https://github.com/Jiannxyz/Studyforge/pull/11) · [PR #12](https://github.com/Jiannxyz/Studyforge/pull/12)
 
 ## Application acceptance
 
@@ -9,8 +9,8 @@ The application source is the PT09-integrated tree from `4d94e22b6c8dae5012f91fd
 | State Management (primary option) | Regression tests cover shared refresh, study-session transitions, persistent Undo, preferences and derived metrics. ST3 approval remains open for withdrawal of a submitted adviser plan or amendment of a recorded review. The existing flow preserves the submission and decision history. Confirm the required scope with the instructor before changing that workflow. |
 | Combined Guide §5.1 audit order | The service authorizes access before the repository operation. The successful mutation and its audit event commit together. Confirm whether the guide accepts a success event written after the mutation inside that transaction. |
 | API integration (additional option) | Automated cases cover all four tasks, consent and cache behavior with controlled responses. A current-revision live run requires the team's configured Gemini access. Repeat it with fictional records if the API option is demonstrated. |
-| Responsive source | The running Flet app was checked in a browser at 360 px and 1280 px in light and dark themes for Dashboard, Topics, Assessments, Planner, Study Sessions and the practice handoff. Windows acceptance and a human keyboard-only pass remain open. [360 px light](../screenshots/finalization/dashboard-360-light.png) · [360 px dark](../screenshots/finalization/dashboard-360-dark.png) · [1280 px light](../screenshots/finalization/dashboard-1280-light.png) · [1280 px dark](../screenshots/finalization/dashboard-1280-dark.png) |
-| Local automated verification | Python 3.12.10 and 3.14.7 each passed 370 tests. Service and ViewModel branch coverage was 81.35% on both. The architecture checker found zero violations across 67 files. The trace checker linked 39 requirements to 40 cases, with 38 passed and two human checks pending. |
+| Responsive source | At `8d9d888`, 24 browser captures cover six routes at 360 px and 1280 px in both themes. The four Dashboard images here are drawn from that run. Native Windows interaction and keyboard-only acceptance remain open. [360 px light](../screenshots/finalization/dashboard-360-light.png) · [360 px dark](../screenshots/finalization/dashboard-360-dark.png) · [1280 px light](../screenshots/finalization/dashboard-1280-light.png) · [1280 px dark](../screenshots/finalization/dashboard-1280-dark.png) |
+| Automated verification | The fresh local Python 3.14.7 coverage run and both hosted main jobs passed 371 tests. Local service and ViewModel branch coverage was 81.22% and combined production coverage was 88.06%. The layer checker found zero violations across 69 files. The trace checker mapped 40 requirements to 41 cases, with 39 passes and two manual checks pending. [Main CI](https://github.com/Jiannxyz/Studyforge/actions/runs/49095674892) |
 
 [Test output](../evidence/pytest.txt) · [Coverage](../evidence/coverage.txt) · [Layer checker](../evidence/check_layers.txt) · [Trace checker](../evidence/trace_check.txt)
 
@@ -31,8 +31,9 @@ Use the authorized disposable installation, the final candidate revision and fic
 | PT10 | Invalid values fail with safe validation messages and existing valid records are preserved. Record the scope applicable to the desktop release. |
 | Recovery and key handling | Restore to a fresh disposable directory, compare fictional records and audit integrity and record measured recovery time and data loss. Account for local key-file access risks, fail-closed key loss or mismatch and the local checkpoint's rollback limits. |
 | Peer exchange | Record actual scope, peer findings, fixes and retests. Record contributors' work and AI assistance accurately in the team's disclosure. |
+| Development log and disclosure | Gather the actual dated work entries, authors, related commits and required sign-offs. Reconcile disclosed AI uses with the instructor's approval and preserve the team-authored statement. |
 
-Engineering references include `tests/test_authentication.py`, `tests/test_production_hardening.py`, `tests/test_production_security.py`, `src/security/audit.py`, `src/security/audit_checkpoint.py`, `src/security/keys.py` and `src/recovery_cli.py`. The existing HMAC checkpoint authenticates a sealed history anchor. Freshness of events after that anchor and a coordinated rollback of local state remain limitations.
+Engineering references include `tests/test_authentication.py`, `tests/test_production_hardening.py::test_all_four_roles_against_all_eighteen_service_permissions`, and the checkpoint, revocation, backup and profile regressions in `tests/test_production_security.py`. Relevant production paths are `src/security/audit.py`, `src/security/audit_checkpoint.py`, `src/security/keys.py` and `src/recovery_cli.py`. The HMAC checkpoint authenticates a sealed history anchor. Freshness of events after that anchor and coordinated local rollback remain limitations. Follow CS 319 §15.3 and the documented instructor exception. The team authors the official IAS documents and conducts official verification.
 
 All eight team-authored IAS documents are pending in the candidate.
 
@@ -49,22 +50,23 @@ All eight team-authored IAS documents are pending in the candidate.
 
 ## Scan results
 
-Bandit 1.9.4 reported one low-severity, medium-confidence B105 at `src/views/accounts.py:27`. The literal is password guidance displayed in the form. The report retains the finding for team review. There were zero medium or high findings. pip-audit 2.10.1 found no known advisories in the pinned `requirements.txt`. [Bandit report](../../security/bandit_report.txt) · [Dependency report](../../security/pip_audit.txt)
+Bandit 1.9.4 reported one low-severity, medium-confidence B105 on the `_PASSWORD_GUIDANCE` literal in `src/views/accounts.py`. Its text is shown in account forms as guidance. It is a false positive for a hardcoded password. The report retains the finding and records zero medium or high findings. pip-audit 2.10.1 found no known advisories in the pinned `requirements.txt`. [Bandit report](../../security/bandit_report.txt) · [Dependency report](../../security/pip_audit.txt)
 
 ## CS 3110 manuscript and academic evidence
 
-The manuscript uses the December 10 Word template and the revised December 13 brief. The engineering package includes the SRS, requirements and test CSVs, UML source and figures, planning inputs, checker tools and reproducible output. The PDF was exported from the candidate DOCX with LibreOffice 26.8.3. It contains 24 pages, 14 rendered figures and 15 matching table-of-contents links. Pages 9 and 19 are section separators. The team still needs to reconcile the manuscript with the approved SRS and laboratory artifacts, provide the actual M2 self-review, verify effort records and complete representative UAT with at least three users. A keyboard-only check and an independent Windows check remain open. [Candidate DOCX](../CS3110_AASA_Capstone_Manuscript.docx) · [Candidate PDF](../CS3110_AASA_Capstone_Manuscript.pdf) · [CS 3110 release plan](cs3110-release-plan.md)
+The manuscript uses the December 10 Word template and the revised December 13 brief. It describes the archived application source and includes current engineering evidence. The team still needs the approved SRS and lab reconciliation, genuine M2 self-review, actual effort records and UAT with at least three representative users. [Candidate DOCX](../CS3110_AASA_Capstone_Manuscript.docx) · [Candidate PDF](../CS3110_AASA_Capstone_Manuscript.pdf) · [CS 3110 checklist](../testing/cs3110-compliance-review.md)
 
 ## Windows x64 acceptance
 
-`StudyForge-1.0.0-rc-windows-x64.zip` contains the Flet runtime, schema files, assets and trained model. Its SHA-256 is `8af31d3e510d4372a462ed52b20642e7fee85ce69f1ad46eba554a0a684a5bb8`. The ZIP and checksum manifest are local build artifacts. The extracted executable initialized a fresh database on the development host with Python absent from PATH. SQLite integrity and foreign-key checks passed. The fresh database contained four roles and zero user accounts.
+`dist/final-release-candidate/8d9d888/StudyForge-1.0.0-rc-main-8d9d888-windows-x64.zip` contains the Flet runtime, schemas, assets and trained model. Its SHA-256 is `10d91c12404ab7d2561409b60d1a6036fd564e7bd5fa9adb7ca4e2fdba3a1cdb`. The extracted executable initialized fresh SQLite on the development host using the bundled runtime. Integrity and foreign-key checks passed. The tested database held four roles and zero accounts before first-run setup. The freeze leaves executable inputs unchanged.
 
 - [ ] On a separate Windows x64 computer without Python, verify the ZIP against `SHA256SUMS.txt` with PowerShell `Get-FileHash -Algorithm SHA256`. Extract the entire `StudyForge/` folder.
 - [ ] Run `StudyForge.exe` with `_internal` beside it. Record Windows version, checksum, revision and first-run behavior.
 - [ ] Use fictional accounts. Verify first-run setup, sign-in, permission-appropriate workspaces, academic CRUD and search, a recommended plan, session transitions, preferences and persistent Undo after restart.
+- [ ] Try three ordinary invalid inputs, such as a blank course name, score of 101 and negative study budget. Record the friendly feedback and confirm each submission leaves existing records intact. From a student workspace verify that administrator-only actions are unavailable and no unrelated account data appears.
 - [ ] Check 360 px and 1280 px layouts in both themes, the computed R7 DataTable, and keyboard navigation. Capture genuine sanitized screenshots.
 - [ ] Verify the packaged model and offline academic workflow. If the secondary API option is demonstrated, use the authorized Gemini configuration, verify all four tasks and reopen a cached result offline.
-- [ ] Record failures, evidence and retest results before accepting the package.
+- [ ] For each task record tester, date, Windows edition/build, package hash, expected outcome, observed outcome and evidence link. Record failures and retests before accepting the package.
 
 ## Draft release notes
 
@@ -72,4 +74,4 @@ StudyForge 1.0.0 brings course and assessment tracking, mastery and risk estimat
 
 ## Release gate
 
-The current candidate is for teammate review. The four-member roster exception, declarations in both classrooms, Track A, organizational scenario, SDGs and crest provenance still require the team's evidence. After genuine review, green hosted CI, completed course evidence and independent Windows acceptance, the team can authorize tagging. Both `v1.0.0` and `ias-final` must point to the same reviewed commit with evidence included. Create the prescribed source ZIPs from that revision using `git archive` and the approved team name. Keep the Windows executable ZIP separate. Publish and submit after approval, and add actual Unlisted recording links through the allowed README-only post-tag update.
+The four-member roster exception, declarations in both classrooms, Track A, organizational scenario, SDGs and art provenance still require team evidence. Tagging awaits genuine review, green hosted CI, complete academic evidence and independent Windows acceptance. Use the [prepared release commands](final-release-commands.md) after approval.

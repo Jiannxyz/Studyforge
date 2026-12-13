@@ -1,4 +1,9 @@
-Run started:2026-12-13 09:31:57.276995+00:00
+Application source: 8d9d888a68a0a340cf16b8adfb590257d0a03374
+Environment: Windows x64, Python 3.14.7
+Bandit 1.9.4, including the freeze documentation helper. Excerpt trailing whitespace normalized.
+Command: python -m bandit -r . -x ./tests,./.venv,./build -f txt
+
+Run started:2026-12-13 10:46:04.011696+00:00
 
 Test results:
 >> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Use at least 12 characters and at most 1,024 UTF-8 bytes. Avoid commonly used passwords.'
@@ -15,7 +20,7 @@ Test results:
 --------------------------------------------------
 
 Code scanned:
-	Total lines of code: 12058
+	Total lines of code: 12929
 	Total lines skipped (#nosec): 0
 	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
 
