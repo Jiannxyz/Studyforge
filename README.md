@@ -206,7 +206,9 @@ Distribute the complete generated `StudyForge` directory. Recipients should comp
 
 Jian Alvarez leads backend, integration, the learning engine and AI. Christian Enzo Sta. Cruz implemented the Flet redesign and Student onboarding UI. Arvin Opiana was assigned planner, settings and account presentation. Victoria Casey Alano owns QA, CI, packaging and release verification. The team still needs to reconcile individual contributions and review evidence in its disclosure. [Backend integration PR](https://github.com/Jiannxyz/Studyforge/pull/3) · [Frontend redesign PR](https://github.com/Jiannxyz/Studyforge/pull/4) · [Student onboarding PR](https://github.com/Jiannxyz/Studyforge/pull/5)
 
-Use scoped feature branches and Conventional Commits. A change is ready when the intended workflow passes, Ruff and pytest are green, affected docs and evidence are current, and another team member has reviewed the pull request. Tag the verified release only after the package, submission documents and course evidence are ready.
+Jian temporarily covered frontend development, QA, CI, packaging and release preparation during teammate absences. Coordinate shared changes with the file owner and technical lead, and credit the people who performed the work. [Temporary responsibility record](https://github.com/Jiannxyz/Studyforge/commit/e30aeccb3244ad7bf683bc14d5534f92093f01e6)
+
+Use scoped feature branches and Conventional Commits. Before merging, another team member must review the pull request. Check that the intended workflow passes, Ruff and pytest are green, and affected docs and evidence are current. Tag the verified release only after the package, submission documents and course evidence are ready.
 
 ## Credits, license and AI disclosure
 
@@ -214,7 +216,9 @@ StudyForge source is available under the [MIT License](LICENSE). Third-party ass
 
 Inter, Montserrat, and Merriweather carry the SIL Open Font License 1.1. The crest and wordmark entered the repository with Christian's design system. The planner illustration entered with PR #12. The original sources and reuse terms for those project images await team confirmation. Gemini is supplied by Google. The model uses the CC BY 4.0 Open University Learning Analytics Dataset by Kuzilek, Hlosta and Zdrahal. [Font notices](src/assets/fonts) · [OULAD attribution and model limits](docs/ml/model-card.md) · [Gemini API terms](https://ai.google.dev/gemini-api/terms)
 
-The team records actual authorship, instructor-approved use and AI assistance in `docs/contribution_and_ai_statement.md`. Its availability is tracked in the [IAS deliverables register](docs/testing/requirements-closure.md#ias-team-deliverables). The unlisted App Dev, IAS, and CS 3110 recordings are release-dependent. Add their actual links after tagging.
+Jian reports private instructor approval for disclosed AI assistance with production security and service implementation and verification. The reported scope covers identity and account provisioning, password handling, sign-in and sessions, authorization, ownership and separation of duties, audit integrity, encryption and key handling. The team used AI assistance for the PT09 diagnostic, integration and regression checks. [Approval scope recorded by the team](https://github.com/Jiannxyz/Studyforge/commit/6d2b1ce6e0db23384622a76fbbc599876af1004b) · [PT09 engineering disclosure](docs/architecture/production-frontend-handoff.md)
+
+Under CS 319 §15.3 and the Combined Guide, the human team owns access policy decisions, official IAS verification, peer exchange, release evidence, IAS documents and recordings. Use fictional data and keep credentials, keys and personal records out of evidence. The team records actual authorship, approval evidence and AI use in `docs/contribution_and_ai_statement.md`. Its availability is tracked in the [IAS deliverables register](docs/testing/requirements-closure.md#ias-team-deliverables). Add the actual unlisted App Dev, IAS and CS 3110 recording links after tagging.
 
 ## Known limitations
 
