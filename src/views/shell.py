@@ -114,10 +114,20 @@ class WorkspaceShell:
         self.page.end_drawer = self._drawer
         self._desktop_header = self._header(compact=False)
         self._desktop_navigation = ft.Container(
-            self._wide_menu,
+            ft.Column(
+                [
+                    ft.Container(
+                        ft.Row([self._brand_mark()]),
+                        padding=ft.Padding.only(left=8, top=6, bottom=10),
+                    ),
+                    self._wide_menu,
+                ],
+                spacing=8,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            ),
             key="workspace-sidebar",
-            width=222,
-            bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
+            width=210,
+            bgcolor=ft.Colors.with_opacity(0.42, ft.Colors.SURFACE_CONTAINER_LOWEST),
             border=ft.Border(right=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
             padding=12,
         )
@@ -138,34 +148,46 @@ class WorkspaceShell:
             scroll=ft.ScrollMode.AUTO,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
-        self.control = ft.Column(
-            [
-                self._desktop_header,
-                self._compact_navigation,
-                ft.Row(
-                    [
-                        self._desktop_navigation,
-                        ft.Column(
-                            [
-                                ft.Container(
-                                    ft.Column([self._notice, self._busy, self._undo], spacing=4),
-                                    padding=ft.Padding.symmetric(horizontal=PADDING),
-                                ),
-                                self._viewport,
-                            ],
-                            expand=True,
-                            spacing=0,
-                            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-                        ),
-                    ],
-                    expand=True,
-                    spacing=0,
-                    vertical_alignment=ft.CrossAxisAlignment.STRETCH,
-                ),
-            ],
+        self._frame = ft.Container(
+            ft.Row(
+                [
+                    self._desktop_navigation,
+                    ft.Column(
+                        [
+                            self._desktop_header,
+                            self._compact_navigation,
+                            ft.Container(
+                                ft.Column([self._notice, self._busy, self._undo], spacing=4),
+                                padding=ft.Padding.symmetric(horizontal=PADDING),
+                            ),
+                            self._viewport,
+                        ],
+                        expand=True,
+                        spacing=0,
+                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                    ),
+                ],
+                spacing=0,
+                vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+            ),
+            bgcolor=ft.Colors.with_opacity(0.40, ft.Colors.SURFACE_CONTAINER_LOWEST),
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=24,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             expand=True,
-            spacing=0,
-            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+        self.control = ft.Container(
+            self._frame,
+            gradient=ft.LinearGradient(
+                begin=ft.Alignment.BOTTOM_LEFT,
+                end=ft.Alignment.TOP_RIGHT,
+                colors=[
+                    ft.Colors.SURFACE,
+                    ft.Colors.SURFACE_CONTAINER_HIGH,
+                    ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                ],
+            ),
+            expand=True,
         )
         self._unsubscribe = (
             workspace.state.subscribe(lambda _: self._refresh_view()),
@@ -176,27 +198,29 @@ class WorkspaceShell:
         self.resize()
         self.go(self._available()[0].key)
 
+    def _brand_mark(self) -> ft.Container:
+        return ft.Container(
+            ft.Row(
+                [
+                    brand("crest", light_ink=True, size=31),
+                    brand("wordmark", light_ink=True, size=12),
+                ],
+                spacing=7,
+                tight=True,
+            ),
+            padding=ft.Padding.symmetric(horizontal=9, vertical=6),
+            bgcolor=BRAND_SURFACE,
+            border_radius=RADIUS,
+        )
+
     def _header(self, *, compact: bool) -> ft.Container:
         return ft.Container(
             ft.Row(
                 [
-                    ft.Container(
-                        ft.Row(
-                            [
-                                brand("crest", light_ink=True, size=31),
-                                brand("wordmark", light_ink=True, size=12),
-                            ],
-                            spacing=7,
-                            tight=True,
-                        ),
-                        padding=ft.Padding.symmetric(horizontal=9, vertical=6),
-                        bgcolor=BRAND_SURFACE,
-                        border_radius=RADIUS,
-                    ),
+                    *([self._brand_mark()] if compact else []),
                     ft.Container(
                         None if compact else self._section_name,
                         expand=True,
-                        padding=ft.Padding.symmetric(horizontal=10),
                     ),
                     self._profile_menu(compact=compact),
                     *(
@@ -220,7 +244,7 @@ class WorkspaceShell:
                 ],
                 spacing=6,
             ),
-            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            bgcolor=ft.Colors.with_opacity(0.40, ft.Colors.SURFACE_CONTAINER_LOWEST),
             border=ft.Border(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
             padding=ft.Padding.symmetric(horizontal=PADDING, vertical=10),
         )
@@ -388,13 +412,9 @@ class WorkspaceShell:
                 tooltip=f"{route.label} (current page)" if route is self._active else route.label,
                 style=button_style(
                     alignment=ft.Alignment.CENTER_LEFT,
-                    color=ft.Colors.ON_SECONDARY_CONTAINER
-                    if route is self._active
-                    else ft.Colors.ON_SURFACE_VARIANT,
-                    bgcolor=ft.Colors.SECONDARY_CONTAINER if route is self._active else None,
-                    icon_color=ft.Colors.PRIMARY
-                    if route is self._active
-                    else ft.Colors.ON_SURFACE_VARIANT,
+                    color=ft.Colors.ON_PRIMARY if route is self._active else ft.Colors.ON_SURFACE,
+                    bgcolor=ft.Colors.PRIMARY if route is self._active else None,
+                    icon_color=ft.Colors.ON_PRIMARY if route is self._active else ft.Colors.PRIMARY,
                 ),
                 on_click=lambda _, key=route.key: self.run(lambda: self.go(key)),
             )
@@ -413,6 +433,8 @@ class WorkspaceShell:
         self._desktop_header.visible = not narrow
         self._desktop_navigation.visible = not narrow
         self._compact_navigation.visible = narrow
+        self.control.padding = 0 if narrow else GAP
+        self._frame.border_radius = 0 if narrow else 24
         self._compact_menu.width = max(0, width - 2 * PADDING) if narrow else None
 
     def watch(self, render: Callable[[], None]) -> None:
