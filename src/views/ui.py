@@ -7,6 +7,7 @@ from typing import Any, Protocol
 import flet as ft
 
 from ml.contracts import LearningRisk, RiskPrediction
+from services.academic_contracts import MasteryState
 from services.application_errors import ApplicationError
 
 GAP = 16
@@ -454,9 +455,10 @@ def prediction_evidence(prediction: RiskPrediction) -> ft.Column:
     return ft.Column(evidence, spacing=4)
 
 
-def mastery_meter(value: float | None) -> ft.Column:
+def mastery_meter(value: float | None, state: MasteryState | None = None) -> ft.Column:
     """Display the measured value next to its meter, including unassessed topics."""
-    controls: list[ft.Control] = [muted(f"Mastery · {percent(value)}")]
+    state_label = f" · {state.value}" if state is not None else ""
+    controls: list[ft.Control] = [muted(f"Mastery · {percent(value)}{state_label}")]
     if value is not None:
         controls.append(ft.ProgressBar(value=value / 100))
     return ft.Column(controls, spacing=5, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)

@@ -275,7 +275,7 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
                 section_title(f"{row.rank}. {row.topic_title}"),
                 actions(risk_badge(row.risk_level)),
                 muted(f"{row.course_name} · {row.priority_percent:.1f}% priority"),
-                mastery_meter(row.mastery_percent),
+                mastery_meter(row.mastery_percent, row.mastery_state),
                 ft.Text(row.explanation),
                 *([prediction_evidence(row.prediction)] if row.prediction else []),
             )

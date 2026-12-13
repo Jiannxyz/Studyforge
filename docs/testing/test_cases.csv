@@ -28,3 +28,8 @@ TC-26,OPS-01,tests/test_app_logging.py::test_sqlite_failure_gets_a_generic_log_e
 TC-27,OPS-01,tests/test_app_logging.py::test_operational_log_retains_two_bounded_backups
 TC-28,UI-07,tests/test_dashboard_viewmodel.py::test_risk_distribution_counts_unassessed_topics_and_refreshes
 TC-29,UI-07,tests/test_production_security.py::test_production_desktop_student_workflow_and_restart
+TC-30,LP-01,tests/test_production_hardening.py::test_learning_state_refreshes_after_completion_score_correction_delete_and_undo
+TC-31,LP-01,tests/test_planning_adapter.py::test_mastery_thresholds_distinguish_a_real_zero_from_missing
+TC-32,LP-02,tests/test_ai_assistant.py::test_planner_practice_opens_the_allocated_topic_without_sending_input
+TC-33,LP-03,tests/test_planning_adapter.py::test_review_changes_from_initial_learning_to_due_and_resets_with_activity
+TC-34,APP-02,tests/test_production_hardening.py::test_concurrent_retakes_append_to_the_same_assessment_and_preserve_undo

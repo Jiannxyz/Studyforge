@@ -4,11 +4,13 @@ from datetime import date
 
 import flet as ft
 
-from ml.contracts import LearningRisk
 from services.academic_contracts import (
+    ActivityRecommendation,
+    PlanAllocation,
     PlanSubmissionView,
     RankedTopic,
     SessionStatus,
+    StudyActivity,
     StudySessionView,
 )
 from services.application_errors import ApplicationError
@@ -62,32 +64,47 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
     submitted: list[PlanSubmissionView] = []
     submission_error: str | None = None
 
-    def recommendation(row: RankedTopic) -> ft.Container:
-        details = [
-            section_title(f"{row.rank}. {row.topic_title}"),
-            actions(risk_badge(row.risk_level)),
-            muted(f"{row.course_name} · {row.priority_percent:.1f}% priority"),
-            mastery_meter(row.mastery_percent),
-            ft.Text(row.explanation),
-        ]
-        if row.prediction is not None:
-            details.append(prediction_evidence(row.prediction))
+    def activity_details(
+        topic_id: int, activity: ActivityRecommendation | None
+    ) -> list[ft.Control]:
+        if activity is None:
+            return []
+        details: list[ft.Control] = [section_title(activity.kind.value), muted(activity.reason)]
         if (
-            workspace.ai is not None
+            activity.kind is StudyActivity.RETRIEVAL_PRACTICE
+            and workspace.ai is not None
             and ctx.permits("topic:read")
-            and row.risk_level == LearningRisk.HIGH
         ):
             details.append(
                 actions(
                     button(
                         "Practice this topic",
-                        lambda: ctx.run(
-                            lambda: ctx.go("ai", course_id=row.course_id, topic_id=row.topic_id)
-                        ),
+                        lambda: ctx.run(lambda: ctx.go("ai", topic_id=topic_id)),
                     )
                 )
             )
+        return details
+
+    def recommendation(row: RankedTopic) -> ft.Container:
+        details = [
+            section_title(f"{row.rank}. {row.topic_title}"),
+            actions(risk_badge(row.risk_level)),
+            muted(f"{row.course_name} · {row.priority_percent:.1f}% priority"),
+            mastery_meter(row.mastery_percent, row.mastery_state),
+            *activity_details(row.topic_id, row.activity),
+            ft.Text(row.explanation),
+        ]
+        if row.prediction is not None:
+            details.append(prediction_evidence(row.prediction))
         return risk_panel(row.risk_level, *details)
+
+    def allocation(row: PlanAllocation) -> ft.Container:
+        return panel(
+            section_title(row.topic_title),
+            muted(f"{row.allocated_minutes} min · {row.priority_percent:.1f}% priority"),
+            *activity_details(row.topic_id, row.activity),
+            ft.Text(row.explanation),
+        )
 
     def load_submissions() -> None:
         nonlocal submission_error
@@ -164,17 +181,7 @@ def build_planner_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.C
                         theme_style=ft.TextThemeStyle.TITLE_MEDIUM,
                     ),
                     *(
-                        [
-                            panel(
-                                section_title(row.topic_title),
-                                muted(
-                                    f"{row.allocated_minutes} min · "
-                                    f"{row.priority_percent:.1f}% priority"
-                                ),
-                                ft.Text(row.explanation),
-                            )
-                            for row in data.allocations
-                        ]
+                        [allocation(row) for row in data.allocations]
                         or [muted("No study time can be allocated for this plan.")]
                     ),
                     highlight=True,

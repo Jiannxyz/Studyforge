@@ -35,6 +35,11 @@ class TopicsViewModel:
         self.list_error: str | None = None
         self.detail_error: str | None = None
         self.save_error: str | None = None
+        self._unsubscribe_academic = (
+            academic_state.subscribe(self._refresh_learning_evidence)
+            if academic_state is not None
+            else None
+        )
         self._unsubscribe_undo = (
             academic_state.subscribe_undo_applied(self._refresh_after_undo)
             if academic_state is not None
@@ -42,9 +47,18 @@ class TopicsViewModel:
         )
 
     def close(self) -> None:
-        """Unsubscribe from undo refreshes when the topics view closes."""
+        """Unsubscribe from shared refreshes when the topics workspace closes."""
+        if self._unsubscribe_academic is not None:
+            self._unsubscribe_academic()
         if self._unsubscribe_undo is not None:
             self._unsubscribe_undo()
+
+    def _refresh_learning_evidence(self, change: AcademicChange) -> None:
+        if change in (AcademicChange.ASSESSMENTS_CHANGED, AcademicChange.STUDY_SESSIONS_CHANGED):
+            if self.course_id is not None:
+                self.load_topics(self.course_id, self.search)
+            if self.selected_topic is not None:
+                self.load_topic(self.selected_topic.topic_id)
 
     def _refresh_after_undo(self, receipt: UndoReceipt) -> None:
         evidence_changed = receipt.affects(UndoEntity.ASSESSMENT_RESULT) or receipt.affects(

@@ -35,6 +35,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
         ((str(key), f"{row.title} · {course}") for key, (course, row) in vm.topics.items()),
         value=str(selected) if selected is not None else None,
     )
+    topic_caption = muted("")
     learning_context = ft.Column(spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
     topic_context = panel(
         section_title("Learning context", ft.Icons.INSIGHTS_OUTLINED), learning_context
@@ -71,14 +72,20 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
         task = vm.task
         result = vm.result
         learning_context.controls = []
+        topic_caption.value = ""
         if vm.topic_id in vm.topics:
-            _, record = vm.topics[vm.topic_id]
+            course, record = vm.topics[vm.topic_id]
+            topic_caption.value = f"{record.title} · {course}"
             learning_context.controls.extend(
-                [actions(risk_badge(record.risk_level)), mastery_meter(record.mastery_percent)]
+                [
+                    actions(risk_badge(record.risk_level)),
+                    mastery_meter(record.mastery_percent, record.mastery_state),
+                ]
             )
             if record.prediction is not None:
                 learning_context.controls.append(prediction_evidence(record.prediction))
         topic_context.visible = bool(learning_context.controls)
+        topic_caption.visible = topic_context.visible
         material.visible = task in (AITask.QUIZ, AITask.EXPLAIN, AITask.SUMMARIZE)
         question.visible = task == AITask.EXPLAIN
         practice.visible = answer.visible = task == AITask.FEEDBACK
@@ -255,6 +262,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
                     panel(
                         section_title("Task setup", ft.Icons.TUNE),
                         topic,
+                        topic_caption,
                         *(
                             [muted("Add a study topic before using the assistant.")]
                             if not vm.topics

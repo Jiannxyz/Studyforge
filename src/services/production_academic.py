@@ -104,6 +104,7 @@ def _topic_view(topic: TopicRecord, ranked: RankedTopic) -> TopicView:
         mastery_percent=ranked.mastery_percent,
         risk_level=ranked.risk_level,
         prediction=ranked.prediction,
+        mastery_state=ranked.mastery_state,
     )
 
 

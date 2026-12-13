@@ -39,6 +39,32 @@ class SessionStatus(StrEnum):
     MISSED = "missed"
 
 
+class MasteryState(StrEnum):
+    """A topic's progress classification from its current learning evidence."""
+
+    NOT_STARTED = "Not Started"
+    LEARNING = "Learning"
+    WEAK = "Weak"
+    DEVELOPING = "Developing"
+    MASTERED = "Mastered"
+
+
+class StudyActivity(StrEnum):
+    """The suggested use of a topic's allocated study time."""
+
+    CONCEPT_REVIEW = "Concept review"
+    RETRIEVAL_PRACTICE = "Retrieval practice"
+    DISTRIBUTED_REVIEW = "Distributed review"
+
+
+@dataclass(frozen=True)
+class ActivityRecommendation:
+    """A study activity and the evidence supporting its selection."""
+
+    kind: StudyActivity
+    reason: str
+
+
 @dataclass(frozen=True, kw_only=True)
 class CourseDraft:
     """Editable course information."""
@@ -100,6 +126,7 @@ class TopicView(TopicRecord):
     mastery_percent: float | None
     risk_level: LearningRisk
     prediction: RiskPrediction | None = None
+    mastery_state: MasteryState | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -240,6 +267,8 @@ class RankedTopic:
     last_session_missed: bool
     explanation: str
     prediction: RiskPrediction | None = None
+    mastery_state: MasteryState | None = None
+    activity: ActivityRecommendation | None = None
 
 
 @dataclass(frozen=True)
@@ -251,6 +280,7 @@ class PlanAllocation:
     allocated_minutes: int
     priority_percent: float
     explanation: str
+    activity: ActivityRecommendation | None = None
 
 
 @dataclass(frozen=True)

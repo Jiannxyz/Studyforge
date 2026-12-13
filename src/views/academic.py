@@ -189,7 +189,10 @@ def build_topics_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.Co
         details = []
         if record is not None:
             details.extend(
-                [actions(risk_badge(record.risk_level)), mastery_meter(record.mastery_percent)]
+                [
+                    actions(risk_badge(record.risk_level)),
+                    mastery_meter(record.mastery_percent, record.mastery_state),
+                ]
             )
             if record.prediction is not None:
                 details.append(prediction_evidence(record.prediction))
@@ -264,7 +267,7 @@ def build_topics_view(ctx: ScreenContext, workspace: AcademicWorkspace) -> ft.Co
                         f"Difficulty {record.difficulty}/5 · "
                         f"Deadline {record.next_assessment_on or 'not set'}",
                     ),
-                    mastery_meter(record.mastery_percent),
+                    mastery_meter(record.mastery_percent, record.mastery_state),
                     *([prediction_evidence(record.prediction)] if record.prediction else []),
                     actions(*commands),
                 )
