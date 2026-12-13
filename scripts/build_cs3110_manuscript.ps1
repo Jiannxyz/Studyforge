@@ -97,7 +97,7 @@ function Add-Table {
 }
 
 function Add-Caption {
-    param([object]$Document, [string]$Kind, [int]$Number, [string]$Text)
+    param([object]$Document, [string]$Kind, [string]$Number, [string]$Text)
     New-WordParagraph -Document $Document -Text "$Kind $Number. $Text" -Style 'Caption' -Alignment 1
 }
 
@@ -106,7 +106,8 @@ function Add-Figure {
         [object]$Document,
         [string]$Path,
         [string]$Caption,
-        [int]$Number
+        [string]$Number,
+        [int]$Width = 438
     )
     if (-not (Test-Path $Path)) {
         throw "Expected figure is unavailable: $Path"
@@ -116,7 +117,7 @@ function Add-Figure {
     $range = $Document.Range($end, $end)
     $shape = $range.InlineShapes.AddPicture($Path, $false, $true)
     $shape.LockAspectRatio = $true
-    $shape.Width = 438
+    $shape.Width = $Width
     if ($shape.Height -gt 465) {
         $shape.Height = 465
     }
@@ -193,13 +194,13 @@ try {
     New-WordParagraph $document 'This package uses the official 10 December 2026 CS 3110 manuscript template and the revised brief dated 13 December 2026. The brief lists 13 December 2026 at 11:59 PM for CS 3110. The reference template checksum and layout notes are in docs/evidence/cs3110-template-distillation.md.' 'Body Text'
     New-WordParagraph $document 'The team still needs the original elicitation notes, actual UAT records, keyboard-only validation, independent Windows acceptance and outstanding course approvals. GitHub recorded Christian''s approval on PR #11. The later UI and profile changes in PR #12 have no submitted review.' 'Body Text'
     Add-Heading $document 'Abstract' 1
-    New-WordParagraph $document 'Students may have difficulty deciding what to study next when course records, deadlines and assessment results live in separate places. StudyForge is a local-first Flet desktop application for higher-education study planning. Authorized users manage courses, topics, assessment attempts, study sessions, preferences and personalized schedules. Advisers review plans submitted by assigned learners, and Auditors inspect audit integrity. The architecture separates Flet views, Flet-free ViewModels, protected services and SQLite repositories. A bundled risk predictor informs the planner, and the consent-based Gemini adapter supports four optional learning activities. Core planning works offline and supports explicit plan saving and persistent Undo. The updated workspace preserves the computed dashboard DataTable and supports local profile picture management. The application at 8d9d888 passed 371 regressions on Python 3.12 and 3.14. The local evidence records measured branch coverage for services and ViewModels, zero layer violations and two manual traceability checks awaiting execution. The integrated PT09 diagnostic identifies the first supported integrity failure through authorized interfaces. The extracted Windows package initialized clean storage on the development host. Official IAS verification, representative user acceptance testing, keyboard-only validation and independent Windows acceptance remain pending.' 'Body Text'
+    New-WordParagraph $document 'Students may have difficulty deciding what to study next when course records, deadlines and assessment results live in separate places. StudyForge is a local-first Flet desktop application for higher-education study planning. Authorized users manage courses, topics, assessment attempts, study sessions, preferences and personalized schedules. Advisers review plans submitted by assigned learners, and Auditors inspect audit integrity. The architecture separates Flet views, Flet-free ViewModels, protected services and SQLite repositories. A bundled risk predictor informs the planner, and the consent-based Gemini adapter supports four optional learning activities. Core planning works offline and supports explicit plan saving and persistent Undo. The updated workspace preserves the computed dashboard DataTable and supports local profile picture management. The suite at 905716c passed 380 regressions on Python 3.12 and 3.14. The local evidence records measured branch coverage for services and ViewModels, zero layer violations and two manual traceability checks awaiting execution. The integrated PT09 diagnostic identifies the first supported integrity failure through authorized interfaces. The extracted Windows package initialized clean storage on the development host. Official IAS verification, representative user acceptance testing, keyboard-only validation and independent Windows acceptance remain pending.' 'Body Text'
     Add-Heading $document 'Keywords' 2
     New-WordParagraph $document 'adaptive study planning; MVVM; SQLite; Flet; traceability; optional generative AI; local-first desktop application' 'Body Text'
     Add-Heading $document 'Document revision history' 1
     Add-Table $document @('Version', 'Date', 'Summary') @(
         @('1.0.0 manuscript candidate', '13 December 2026', 'PR #11 integrated engineering evidence and the PT09 baseline.'),
-        @('1.0.0 academic freeze draft', '13 December 2026', 'Reconciled the manuscript with application source 8d9d888 and reran engineering checks.')
+        @('1.0.0 academic freeze draft', '13 December 2026', 'Updated the 8d9d888 evidence, profile diagrams and consent criteria.')
     ) @(105, 100, 245)
     New-WordParagraph $document 'Table of contents' 'Title' -NewPage
     $tocMarker = 'STUDYFORGE_TABLE_OF_CONTENTS'
@@ -209,7 +210,7 @@ try {
     Add-Heading $document 'List of figures' 1
     $figureRows = @(
         @('1', 'System context diagram'), @('2', 'StudyForge use-case diagram'), @('3', 'Logical data model / ERD'),
-        @('4', 'Domain UML class diagram'), @('5', 'Record-assessment activity'), @('6', 'Plan submission and adviser-review activity'),
+        @('4', 'Domain classes and profile sequence'), @('5', 'Record-assessment activity'), @('6', 'Plan submission and adviser-review activity'),
         @('7', 'Assessment-recording sequence'), @('8', 'AI-learning request and cache sequence'), @('9', 'Study-session state machine'),
         @('10', 'C4 container diagram'), @('11', 'Layer dependency diagram'), @('12', 'Observer pattern diagram'),
         @('13', 'Adapter pattern diagram'), @('14', 'Facade pattern diagram'),
@@ -275,6 +276,8 @@ try {
     foreach ($line in (Get-Content (Join-Path $Root 'docs/srs/use-cases.md') -Encoding UTF8)) {
         if ($line.StartsWith('## ')) {
             Add-Heading $document $line.Substring(3) 3
+        } elseif ($line.StartsWith('- **Diagram and verification.** [Profile sequence]')) {
+            New-WordParagraph $document 'Figure 4b traces REQ-F-026 and REQ-NF-SEC-03 to TC-041.' 'Body Text'
         } elseif ($line -and -not $line.StartsWith('# ')) {
             New-WordParagraph $document ($line -replace '^\s*-\s*','' -replace '\*\*|`','') 'Body Text'
         }
@@ -291,7 +294,8 @@ try {
         @('Planning/AI', 'saved_plans, submitted_saved_plans, ai_response_cache', 'Preview digest/receipt, submission link, scoped protected cache.')
     ) @(85, 200, 205)
     Add-Figure $document (Join-Path $Root 'docs\srs\diagrams\logical-data.png') 'Logical data groupings; detailed relational constraints remain in the SQLite DDL and data dictionary.' 3
-    Add-Figure $document (Join-Path $Root 'docs\srs\diagrams\domain-class.png') 'Domain-level presentation and planning model.' 4
+    Add-Figure $document (Join-Path $Root 'docs\srs\diagrams\domain-class.png') 'Academic data, planning and profile interfaces.' '4a' 384
+    Add-Figure $document (Join-Path $Root 'docs/srs/diagrams/sequence-profile.png') 'UC-05 preserves the saved picture if validation fails.' '4b' 377
 
     # Analysis/design
     Add-Heading $document '2. Analysis and Detailed Design' 1
@@ -381,7 +385,7 @@ try {
     ) @(55, 235, 45, 120)
     New-WordParagraph $document 'The PM toolkit calculates a 26.2-hour contingency reserve for the top five risks. See docs/evidence/risk.txt; this is a planning aid, not a completed risk-treatment record.' 'Body Text'
     Add-Heading $document '4.3 Configuration, release, and rollback' 2
-    New-WordParagraph $document 'This manuscript and its regression evidence describe application source 8d9d888a68a0a340cf16b8adfb590257d0a03374. PR #10 integrated PT09. PR #12 integrated the refreshed workspace, dashboard and profile functions. GitHub recorded no submitted review for PR #12. Christian approved PR #11, which integrated the preceding documentation candidate. The Windows x64 ZIP was built from 8d9d888. See docs/release/finalization-candidate.md for its hash and acceptance scope.' 'Body Text'
+    New-WordParagraph $document 'The tests at 905716c cover application source 8d9d888a68a0a340cf16b8adfb590257d0a03374. PR #10 integrated PT09. PR #12 integrated the refreshed workspace, dashboard and profile functions. GitHub recorded no submitted review for PR #12. Christian approved PR #11, which integrated the preceding documentation candidate. The Windows x64 ZIP was built from 8d9d888. See docs/release/finalization-candidate.md for its hash and acceptance scope.' 'Body Text'
     New-WordParagraph $document 'The PERT estimate predates this checkpoint. The team has yet to supply recorded actual hours for the same tasks. Effort variance and its causes remain unverified. The Git and PR timelines establish event order and dates.' 'Body Text'
 
     # Testing
@@ -464,7 +468,7 @@ try {
     Add-TableCaption $document 15 'Test-case appendix'
     Add-Table $document @('Test ID', 'Requirement', 'Status', 'Evidence pointer') $testRows @(60, 95, 60, 235)
     Add-Heading $document 'Appendix C. Reproducibility commands' 1
-    New-WordParagraph $document 'The M2 issue register is available at https://github.com/Jiannxyz/Studyforge/issues?q=is%3Aissue+label%3Aself-review. No labelled team self-review issues were available when audited.' 'Body Text'
+    New-WordParagraph $document 'Appendix C links to the team review at https://github.com/Jiannxyz/Studyforge/issues?q=is%3Aissue+label%3Aself-review. Team findings and dispositions are still due.' 'Body Text'
     New-WordParagraph $document 'From the repository root, use the configured virtual environment and run:' 'Body Text'
     foreach ($command in @(
         'python -m ruff check .',

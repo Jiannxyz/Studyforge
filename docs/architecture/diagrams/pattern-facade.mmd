@@ -1,11 +1,11 @@
 classDiagram
-  class DesktopLifecycle { +sign_in() +sign_out() }
+  class DesktopLifecycle { +open_workspace() +sign_out() }
   class AcademicWorkspace { +close() }
   class AcademicState
   class DashboardViewModel
   class PlannerViewModel
-  class AccountsPort { <<Protocol>> }
-  DesktopLifecycle --> AccountsPort : composes through
+  class DesktopAccounts { <<Protocol>> }
+  DesktopLifecycle --> DesktopAccounts : composes through
   DesktopLifecycle --> AcademicWorkspace : creates
   AcademicWorkspace *-- AcademicState
   AcademicWorkspace *-- DashboardViewModel

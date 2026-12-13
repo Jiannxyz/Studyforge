@@ -48,4 +48,4 @@ Whether ST3 also requires withdrawing a submitted plan or amending a recorded re
 - **Main flow.** The account selects a supported image. The profile ViewModel sends the image to the account service. After validation and storage, Settings and the workspace display the saved picture.
 - **Alternate flows.** Cancelling the picker leaves the existing picture in place. An invalid image produces feedback and preserves the saved picture. The account can explicitly remove the picture.
 - **Postcondition.** The saved picture returns after sign-in. Removing it restores the initials display. Other accounts continue to see their own picture or initials.
-- **Verification.** REQ-F-026 and REQ-NF-SEC-03, mapped to TC-041.
+- **Diagram and verification.** [Profile sequence](diagrams/sequence-profile.png) ([Mermaid source](diagrams/sequence-profile.mmd)), REQ-F-026 and REQ-NF-SEC-03, TC-041.

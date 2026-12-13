@@ -1,4 +1,5 @@
 Application source: 8d9d888a68a0a340cf16b8adfb590257d0a03374
+Test suite: 905716c0d64f5ae2248c6af656c9d7089dac524e
 Environment: Windows x64, Python 3.14.7
 Command: python tools/check_layers.py src
 

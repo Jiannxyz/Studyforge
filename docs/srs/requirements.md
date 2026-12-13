@@ -43,7 +43,7 @@ The authoritative machine-readable trace set is `docs/testing/requirements.csv` 
 | REQ-NF-PERF-02 | Performance: provider timeout handling | Must | Implemented and mock-tested. |
 | REQ-NF-USAB-01 | Usability: responsive layout preservation | Must | Automated source-view regression; final native package recheck remains pending. |
 | REQ-NF-USAB-02 | Usability: keyboard accessibility | Must | Human keyboard-only verification pending; no PASS is claimed. |
-| REQ-NF-IF-01 | Interface: consented external payload scope | Must | Implemented and mock-tested. |
+| REQ-NF-IF-01 | Consent before external transmission | Must | TC-030 verifies zero calls without consent. The local service sends the topic and task inputs after consent. The provider receives no consent flag. |
 | REQ-NF-DATA-01 | Data integrity | Must | Implemented and automated regression. |
 | REQ-NF-RELY-01 | Reliability: atomic plan save | Must | Implemented and automated regression. |
 | REQ-NF-AVAIL-01 | Availability: local-first operation without provider | Must | Implemented and automated regression. |

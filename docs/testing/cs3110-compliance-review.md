@@ -1,14 +1,14 @@
 # CS 3110 final checklist
 
-Source under review is `8d9d888a68a0a340cf16b8adfb590257d0a03374`. The revised December 13 brief sets the CS 3110 deadline at 11:59 PM Philippine time. This review applies §12.4 and the December 10 Word template.
+Source under review is `8d9d888a68a0a340cf16b8adfb590257d0a03374`. PR 14 expanded the regression suite to 380 cases at `905716c` without changing production files. The revised December 13 brief sets the CS 3110 deadline at 11:59 PM Philippine time. This review applies §12.4 and the December 10 Word template.
 
 | Requirement | Evidence and status |
 | --- | --- |
 | Front matter, abstract, revision history, contents and AI disclosure | Present in the editable manuscript. The technical lead confirmed AASA as the registered team name. The roster exception still requires confirmation. |
 | SRS scope, requirement quality and verification | The catalogue has 26 functional and 14 nonfunctional IDs, with verification mapped in the CSVs. Reconcile the as-built SRS against the approved course baseline and original elicitation records. |
-| Four full use cases | UC-01 to UC-04 cover assessment, planning, optional practice and assigned-adviser review. UC-05 covers the newer profile workflow. |
+| Four full use cases | UC-01 to UC-04 cover assessment, planning, optional practice and assigned-adviser review. UC-05 covers the profile workflow and links to the [save and removal sequence](../srs/diagrams/sequence-profile.png). |
 | Performance, usability, security and other attributes | Two performance requirements, two usability requirements and four security requirements are stated. Keyboard-only completion and independent Windows acceptance are open. The scheduler evidence records the observed performance under the measured conditions. |
-| Use case, class, activity, sequence and state models | Editable sources and rendered images cover the use-case view, class model, two activity models, two sequence models and study-session states. The data model includes local profile photos. |
+| Use case, class, activity, sequence and state models | Editable sources and rendered images cover the use-case view, class model, two activity models, three sequence models and study-session states. The data model includes local profile photos. |
 | RTM and verification | Five stakeholder need groups link to 40 requirements and 41 test cases. The checker records 39 passing cases and two `NOT RUN` cases. |
 | C4 context, containers, layers and GoF patterns | Context and container views, layer boundaries and the Observer, Adapter and Facade mappings reference existing application components. The architecture check reports zero violations across 69 files. |
 | Black-box and white-box verification | Partition and boundary cases are documented. The scheduler graph and its five abstract basis paths reference executed regression cases. |
