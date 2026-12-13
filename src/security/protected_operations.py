@@ -73,29 +73,63 @@ class ProtectedOperations:
         audit_target: tuple[str, int] | None = None,
     ) -> T:
         """Validate permissions and scope before reading or changing business data."""
+        return self._run(
+            lambda connection: self.authorization.require(connection, self._token, permission),
+            operation,
+            write=write,
+            scope=scope,
+            action=action or permission,
+            audit_target=audit_target,
+        )
+
+    def run_own_account[T](
+        self,
+        operation: Callable[[sqlite3.Connection, int], T],
+        *,
+        action: str,
+        write: bool = False,
+    ) -> T:
+        """Run a self-service operation using only the verified session's account ID."""
+        return self._run(
+            lambda connection: self.authorization.current_permissions(connection, self._token)[0],
+            operation,
+            write=write,
+            scope=None,
+            action=action,
+            audit_target=None,
+        )
+
+    def _run[T](
+        self,
+        identify: Callable[[sqlite3.Connection], int],
+        operation: Callable[[sqlite3.Connection, int], T],
+        *,
+        write: bool,
+        scope: tuple[str, int] | None,
+        action: str,
+        audit_target: tuple[str, int] | None,
+    ) -> T:
         actor = None
         try:
             with sqlite_transaction(self._database) as connection:
                 if write:
                     AuthorizationRepository(connection).reserve_write()
                     self._checkpoint.verify(connection, required=True)
-                actor = self.authorization.require(connection, self._token, permission)
+                actor = identify(connection)
                 if scope is not None:
                     self.authorization.require_owner(connection, actor, *scope)
                 result = operation(connection, actor)
                 if write:
-                    self._log(
-                        connection, action or permission, "success", actor, scope or audit_target
-                    )
+                    self._log(connection, action, "success", actor, scope or audit_target)
                 return result
         except (AuthorizationDenied, SessionUnavailableError) as denial:
             if actor is None and isinstance(denial, AuthorizationDenied):
                 actor = denial.actor
-            self._log_failed(action or permission, "denied", actor, scope or audit_target)
+            self._log_failed(action, "denied", actor, scope or audit_target)
             raise
         except (ConflictError, NotFoundError, ValidationError):
             if write:
-                self._log_failed(action or permission, "failure", actor, scope or audit_target)
+                self._log_failed(action, "failure", actor, scope or audit_target)
             raise
         except PersistenceError:
             logger.error("StudyForge could not complete a protected storage operation.")

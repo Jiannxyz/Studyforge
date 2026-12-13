@@ -18,6 +18,7 @@ from security.audit_checkpoint import CHECKPOINT_FILENAME, AuditCheckpoint
 from security.authentication import Authentication, SessionUnavailableError, hash_password
 from security.authorization import ROLE_GRANTS, AuthorizationDenied, compatible_roles
 from security.keys import InstallationKeys, load_installation_keys
+from security.profile_picture import validate_profile_picture
 from security.protected_operations import ProtectedOperations
 from security.recovery import create_archive
 from services.account_port import (
@@ -274,6 +275,33 @@ class ProductionAccounts:
     def current_permissions(self) -> frozenset[str]:
         """Read navigation hints from the same rules applied to service calls."""
         return self._access().current_permissions()
+
+    def profile_picture(self) -> bytes | None:
+        """Read the current account's picture after resolving its live session."""
+
+        def read(connection: sqlite3.Connection, actor: int) -> bytes | None:
+            stored = AccountRepository(connection).profile_picture(actor)
+            return self._keys.reveal_profile_picture(actor, stored) if stored is not None else None
+
+        return self._access().run_own_account(read, action="account.profile_picture_read")
+
+    def set_profile_picture(self, picture: bytes) -> None:
+        """Validate and encrypt the current account's new picture."""
+
+        def save(connection: sqlite3.Connection, actor: int) -> None:
+            validate_profile_picture(picture)
+            protected = self._keys.protect_profile_picture(actor, picture)
+            AccountRepository(connection).set_profile_picture(actor, protected)
+
+        self._access().run_own_account(save, action="account.profile_picture_set", write=True)
+
+    def remove_profile_picture(self) -> None:
+        """Remove the picture owned by the current session."""
+        self._access().run_own_account(
+            lambda connection, actor: AccountRepository(connection).remove_profile_picture(actor),
+            action="account.profile_picture_remove",
+            write=True,
+        )
 
     def sign_out(self) -> None:
         """Drop the local token and revoke it from SQLite."""

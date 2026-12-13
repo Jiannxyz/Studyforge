@@ -4,12 +4,15 @@ import asyncio
 from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass
+from pathlib import Path
 from threading import Lock
 
 import flet as ft
 
 from services.academic_contracts import PreferencesView, Theme
-from services.application_errors import ApplicationError
+from services.account_port import MAX_PROFILE_PICTURE_BYTES
+from services.application_errors import ApplicationError, ValidationError
+from viewmodels.profile import ProfileViewModel
 from views.ui import (
     BRAND_SURFACE,
     COMPACT_WIDTH,
@@ -24,7 +27,9 @@ from views.ui import (
     dropdown,
     glass_backdrop,
     glass_border,
+    muted,
     section_title,
+    show_form,
 )
 from workspace import AcademicWorkspace
 
@@ -59,6 +64,7 @@ class WorkspaceShell:
         routes: tuple[Route, ...],
         *,
         username: str,
+        profile: ProfileViewModel,
         permissions: frozenset[str],
         read_permissions: Callable[[], frozenset[str]],
         session_error: Callable[[ApplicationError], bool],
@@ -96,6 +102,10 @@ class WorkspaceShell:
         self._compact_menu.on_select = self._select
         self._username = username
         self._settings = workspace.settings
+        self._profile = profile
+        self._profile.load_picture()
+        self._picking_picture = False
+        self._profile_avatars: list[ft.CircleAvatar] = []
         self._profile_menus: dict[bool, ft.PopupMenuButton] = {}
         self._appearance_menus: list[ft.PopupMenuButton] = []
         self._section_name = ft.AnimatedSwitcher(
@@ -197,6 +207,10 @@ class WorkspaceShell:
         self._preferences_changed(self._settings.confirmed_preferences)
         self.resize()
         self.go(self._available()[0].key)
+        if self._profile.load_error:
+            self._notice.value = self._profile.load_error
+            self._notice.color = ft.Colors.ERROR
+            self._notice.visible = True
 
     def _brand_mark(self) -> ft.Container:
         return ft.Container(
@@ -277,11 +291,12 @@ class WorkspaceShell:
 
     def _profile_menu(self, *, compact: bool) -> ft.PopupMenuButton:
         avatar = ft.CircleAvatar(
-            content=ft.Text(self._username[:2].upper(), weight=ft.FontWeight.W_700),
+            content=self._profile_avatar_content(),
             radius=15,
             color=ft.Colors.ON_PRIMARY,
             bgcolor=ft.Colors.PRIMARY,
         )
+        self._profile_avatars.append(avatar)
         summary = ft.Row(
             [avatar]
             if compact
@@ -314,6 +329,72 @@ class WorkspaceShell:
         )
         self._profile_menus[compact] = menu
         return menu
+
+    def _profile_avatar_content(self) -> ft.Control:
+        initials = ft.Text(self._username[:2].upper(), weight=ft.FontWeight.W_700)
+        if self._profile.picture is None:
+            return initials
+        return ft.Image(
+            self._profile.picture,
+            width=30,
+            height=30,
+            cache_width=96,
+            fit=ft.BoxFit.COVER,
+            border_radius=15,
+            error_content=initials,
+            semantics_label="Profile picture",
+        )
+
+    async def _choose_profile_picture(self, _: ft.ControlEvent) -> None:
+        if self._closed or self._picking_picture:
+            return
+        self._picking_picture = True
+        try:
+            files = await ft.FilePicker().pick_files(
+                dialog_title="Choose a profile picture",
+                file_type=ft.FilePickerFileType.CUSTOM,
+                allowed_extensions=["png", "jpg", "jpeg"],
+            )
+        except (OSError, RuntimeError, ft.FletUnsupportedPlatformException):
+            if not self._closed:
+                self._notice.value = "The file picker could not be opened."
+                self._notice.color = ft.Colors.ERROR
+                self._notice.visible = True
+                self.page.update()
+            return
+        finally:
+            self._picking_picture = False
+        if files:
+            self.run(lambda: self._set_profile_picture(files[0]))
+
+    def _set_profile_picture(self, selected: ft.FilePickerFile) -> None:
+        if selected.path is None:
+            raise ValidationError("Choose a local image in the desktop app.")
+        if selected.size > MAX_PROFILE_PICTURE_BYTES:
+            raise ValidationError("Choose a profile picture no larger than 2 MB.")
+        try:
+            with Path(selected.path).open("rb") as image_file:
+                picture = image_file.read(MAX_PROFILE_PICTURE_BYTES + 1)
+        except OSError as error:
+            raise ValidationError("The selected image could not be opened.") from error
+        self._profile.set_picture(picture)
+        self._refresh_profile_picture()
+        self.notify("Profile picture saved.")
+
+    def _confirm_profile_picture_removal(self) -> None:
+        def remove() -> None:
+            self._profile.remove_picture()
+            self._refresh_profile_picture()
+            self.notify("Profile picture removed.")
+
+        show_form(
+            self,
+            "Remove profile picture?",
+            [muted("Your account will display your initials.")],
+            remove,
+            submit_label="Remove picture",
+            destructive=True,
+        )
 
     async def _open_menu(self, _: ft.ControlEvent) -> None:
         if not self._closed:
@@ -403,6 +484,14 @@ class WorkspaceShell:
         self._add_navigation_group(
             "Workspace", tuple(route for route in available if route.key not in _LEARNING_ROUTES)
         )
+        self._render_profile_menus(available)
+
+    def _refresh_profile_picture(self) -> None:
+        for avatar in self._profile_avatars:
+            avatar.content = self._profile_avatar_content()
+        self._render_profile_menus(self._available())
+
+    def _render_profile_menus(self, available: tuple[Route, ...]) -> None:
         for compact, menu in self._profile_menus.items():
             menu.items = [
                 ft.PopupMenuItem(
@@ -413,6 +502,21 @@ class WorkspaceShell:
                 for route in available
                 if route.key in {"settings", "about"}
             ]
+            menu.items.append(
+                ft.PopupMenuItem(
+                    content="Choose profile picture",
+                    icon=ft.Icons.IMAGE_OUTLINED,
+                    on_click=self._choose_profile_picture,
+                )
+            )
+            if self._profile.picture is not None or self._profile.load_error is not None:
+                menu.items.append(
+                    ft.PopupMenuItem(
+                        content="Remove profile picture",
+                        icon=ft.Icons.DELETE_OUTLINE,
+                        on_click=lambda _: self.run(self._confirm_profile_picture_removal),
+                    )
+                )
             if compact:
                 menu.items.append(
                     ft.PopupMenuItem(

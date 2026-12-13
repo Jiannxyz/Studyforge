@@ -1,5 +1,6 @@
 """Exercise concrete production account and academic services against disposable SQLite."""
 
+import asyncio
 import base64
 import os
 import secrets
@@ -7,7 +8,9 @@ import subprocess
 import sys
 from datetime import date, timedelta
 from pathlib import Path
+from struct import pack
 from unittest.mock import Mock
+from zlib import compress, crc32
 
 import flet as ft
 import pytest
@@ -460,7 +463,11 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     assert sidebar.visible
     profile = next(node for node in _walk(root) if node.key == "account-profile")
     assert "sample-student" in _texts(profile)
-    assert [item.content for item in profile.items] == ["Settings", "About"]
+    assert [item.content for item in profile.items] == [
+        "Settings",
+        "About",
+        "Choose profile picture",
+    ]
     appearance_menu = next(node for node in _walk(root) if node.key == "appearance")
     assert appearance_menu.visible
     assert [item.content for item in appearance_menu.items if item.checked] == [
@@ -474,7 +481,12 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     page.on_resize(None)
     assert not sidebar.visible and _find(root, ft.Dropdown, "Navigate").visible
     compact_profile = next(node for node in _walk(root) if node.key == "account-profile-compact")
-    assert [item.content for item in compact_profile.items] == ["Settings", "About", "Sign out"]
+    assert [item.content for item in compact_profile.items] == [
+        "Settings",
+        "About",
+        "Choose profile picture",
+        "Sign out",
+    ]
     _select(root, "Navigate", "courses", notify=True)
     _field(root, "Course code", "GUI-101")
     _field(root, "Course name", "Fictional study course")
@@ -565,6 +577,89 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     _click(root, "Sign out")
     assert "Sign in" in _texts(root)
     assert not any(isinstance(node, ft.DataTable) for node in _walk(root))
+
+
+def test_production_desktop_profile_picture_roundtrip(installation, administrator, monkeypatch):
+    def png_pixel(rgb: bytes) -> bytes:
+        def chunk(kind: bytes, data: bytes) -> bytes:
+            return pack(">I", len(data)) + kind + data + pack(">I", crc32(kind + data))
+
+        return b"\x89PNG\r\n\x1a\n" + b"".join(
+            [
+                chunk(b"IHDR", pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)),
+                chunk(b"IDAT", compress(b"\x00" + rgb)),
+                chunk(b"IEND", b""),
+            ]
+        )
+
+    def profile_menu(root, key="account-profile"):
+        return next(node for node in _walk(root) if node.key == key)
+
+    def profile_command(root, label):
+        return next(item for item in profile_menu(root).items if item.content == label).on_click
+
+    def avatar(root, key="account-profile"):
+        return next(
+            node for node in _walk(profile_menu(root, key)) if isinstance(node, ft.CircleAvatar)
+        )
+
+    admin, password = administrator
+    student_id, student_password = add_account(
+        admin.accounts, password, "picture-student", {"Student"}
+    )
+    # Simulate an existing installation created before the profile picture table.
+    with sqlite_transaction(installation) as connection:
+        connection.execute("DROP TABLE account_profile_pictures")
+    page, root, dialogs = _desktop(installation, monkeypatch)
+    _sign_in_view(root, "picture-student", student_password)
+    assert isinstance(avatar(root).content, ft.Text)
+    selected_file = installation.parent / "fictional-picture.png"
+
+    async def pick_files(self, **_):
+        return [
+            ft.FilePickerFile(
+                id=1,
+                name=selected_file.name,
+                size=selected_file.stat().st_size,
+                path=str(selected_file),
+            )
+        ]
+
+    monkeypatch.setattr(ft.FilePicker, "pick_files", pick_files)
+    original = png_pixel(b"\x20\x80\xa0")
+    selected_file.write_bytes(original)
+    asyncio.run(profile_command(root, "Choose profile picture")(None))
+    assert avatar(root).content.src == original
+    assert avatar(root, "account-profile-compact").content.src == original
+
+    selected_file.write_bytes(b"not a picture")
+    asyncio.run(profile_command(root, "Choose profile picture")(None))
+    assert "Choose a valid still PNG or JPEG image." in _texts(root)
+    assert avatar(root).content.src == original
+
+    replacement = png_pixel(b"\x70\x40\x80")
+    selected_file.write_bytes(replacement)
+    asyncio.run(profile_command(root, "Choose profile picture")(None))
+    assert avatar(root).content.src == replacement
+    with sqlite_transaction(installation) as connection:
+        stored = connection.execute(
+            "SELECT protected_picture FROM account_profile_pictures WHERE user_id = ?",
+            (student_id,),
+        ).fetchone()[0]
+        assert replacement not in stored
+    assert admin.accounts.profile_picture() is None
+    page.on_disconnect(None)
+
+    page, root, dialogs = _desktop(installation, monkeypatch)
+    _sign_in_view(root, "picture-student", student_password)
+    assert avatar(root).content.src == replacement
+    profile_command(root, "Remove profile picture")(None)
+    _click(dialogs[-1], "Remove picture")
+    assert isinstance(avatar(root).content, ft.Text)
+    assert "Remove profile picture" not in {item.content for item in profile_menu(root).items}
+    page.on_disconnect(None)
+    reopened = sign_in(installation, "picture-student", student_password)
+    assert reopened.accounts.profile_picture() is None
 
 
 def test_production_desktop_adviser_and_auditor_routes(installation, administrator, monkeypatch):

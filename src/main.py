@@ -10,6 +10,7 @@ from security.authentication import SessionUnavailableError
 from services.application_errors import ApplicationError
 from services.course_port import CourseService
 from viewmodels.courses import CoursesViewModel
+from viewmodels.profile import ProfileViewModel
 from views.about import build_about_view
 from views.academic import build_assessments_view, build_topics_view
 from views.accounts import build_account_view
@@ -215,6 +216,7 @@ def main(page: ft.Page, *, account_factory: AccountFactory | None = None) -> Non
                 workspace,
                 routes,
                 username=username,
+                profile=ProfileViewModel(accounts),
                 permissions=permissions,
                 read_permissions=accounts.current_permissions,
                 session_error=session_error,

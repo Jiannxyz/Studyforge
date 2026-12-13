@@ -131,6 +131,31 @@ class AccountRepository:
             (encrypted_name, user_id),
         )
 
+    def profile_picture(self, user_id: int) -> bytes | None:
+        """Read the encrypted picture for the account resolved by the service."""
+        row = self._connection.execute(
+            "SELECT protected_picture FROM account_profile_pictures WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+        return row[0] if row else None
+
+    def set_profile_picture(self, user_id: int, protected_picture: bytes) -> None:
+        """Place or replace the account's encrypted picture atomically."""
+        self._connection.execute(
+            """
+            INSERT INTO account_profile_pictures (user_id, protected_picture)
+            VALUES (?, ?)
+            ON CONFLICT (user_id) DO UPDATE SET protected_picture = excluded.protected_picture
+            """,
+            (user_id, protected_picture),
+        )
+
+    def remove_profile_picture(self, user_id: int) -> None:
+        """Remove the picture for the account resolved by the service."""
+        self._connection.execute(
+            "DELETE FROM account_profile_pictures WHERE user_id = ?", (user_id,)
+        )
+
     def create(self, username: str, encrypted_name: str, password_hash: str) -> int:
         """Persist an active account with validated credentials."""
         return self._connection.execute(
