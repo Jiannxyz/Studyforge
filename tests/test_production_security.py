@@ -384,6 +384,16 @@ def _click(root, label):
     action.on_click(None)
 
 
+def _account_menu(root, *, compact=False):
+    key = "account-profile-compact" if compact else "account-profile"
+    return next(node for node in _walk(root) if node.key == key)
+
+
+def _account_action(root, label, *, compact=False):
+    menu = _account_menu(root, compact=compact)
+    return next(item for item in menu.items if item.content == label).on_click
+
+
 def _field(root, label, value):
     _find(root, ft.TextField, label).value = value
 
@@ -454,7 +464,7 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     _sign_in_view(root, "test-admin", password)
     _click(root, "Accounts")
     _create_account_view(root, dialogs, "sample-student", student_password, password, "Student")
-    _click(root, "Sign out")
+    _account_action(root, "Sign out")(None)
     _sign_in_view(root, "sample-student", student_password)
     with pytest.raises(AssertionError, match="Missing"):
         _find(root, ft.TextButton, "Accounts")
@@ -472,12 +482,14 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     assert sidebar_toggle.tooltip == "Expand navigation"
     sidebar_toggle.on_click(None)
     assert sidebar.width == expanded_width
-    profile = next(node for node in _walk(root) if node.key == "account-profile")
+    profile = _account_menu(root)
     assert "sample-student" in _texts(profile)
+    assert "Sign out" not in _texts(root)
     assert [item.content for item in profile.items] == [
         "Settings",
         "About",
         "Choose profile picture",
+        "Sign out",
     ]
     appearance_menu = next(node for node in _walk(root) if node.key == "appearance")
     assert appearance_menu.visible
@@ -491,7 +503,7 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     page.width = 360
     page.on_resize(None)
     assert not sidebar.visible and _find(root, ft.Dropdown, "Navigate").visible
-    compact_profile = next(node for node in _walk(root) if node.key == "account-profile-compact")
+    compact_profile = _account_menu(root, compact=True)
     assert [item.content for item in compact_profile.items] == [
         "Settings",
         "About",
@@ -576,7 +588,8 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     _click(_card(root, "Fictional quiz"), "Delete")
     _click(dialogs[-1], "Delete")
     assert "Fictional quiz" not in _texts(root)
-    page.on_disconnect(None)
+    _account_action(root, "Sign out", compact=True)(None)
+    assert "Sign in" in _texts(root)
 
     page, root, dialogs = _desktop(installation, monkeypatch)
     _sign_in_view(root, "sample-student", student_password)
@@ -588,7 +601,7 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
     _click(dialogs[-1], "Restore")
     _click(root, "Assessments")
     assert "Fictional quiz" in _texts(root)
-    _click(root, "Sign out")
+    _account_action(root, "Sign out")(None)
     assert "Sign in" in _texts(root)
     assert not any(isinstance(node, ft.DataTable) for node in _walk(root))
 
@@ -606,15 +619,11 @@ def test_production_desktop_profile_picture_roundtrip(installation, administrato
             ]
         )
 
-    def profile_menu(root, key="account-profile"):
-        return next(node for node in _walk(root) if node.key == key)
-
-    def profile_command(root, label):
-        return next(item for item in profile_menu(root).items if item.content == label).on_click
-
-    def avatar(root, key="account-profile"):
+    def avatar(root, *, compact=False):
         return next(
-            node for node in _walk(profile_menu(root, key)) if isinstance(node, ft.CircleAvatar)
+            node
+            for node in _walk(_account_menu(root, compact=compact))
+            if isinstance(node, ft.CircleAvatar)
         )
 
     admin, password = administrator
@@ -626,7 +635,12 @@ def test_production_desktop_profile_picture_roundtrip(installation, administrato
         connection.execute("DROP TABLE account_profile_pictures")
     page, root, dialogs = _desktop(installation, monkeypatch)
     _sign_in_view(root, "picture-student", student_password)
+    _click(root, "Settings")
     assert isinstance(avatar(root).content, ft.Text)
+    preview = next(node for node in _walk(root) if node.key == "settings-profile-avatar")
+    remove = _find(root, ft.TextButton, "Remove profile picture")
+    assert isinstance(preview.content, ft.Text) and remove.disabled
+    _field(root, "Daily study budget (minutes)", "37")
     selected_file = installation.parent / "fictional-picture.png"
 
     async def pick_files(self, **_):
@@ -642,18 +656,21 @@ def test_production_desktop_profile_picture_roundtrip(installation, administrato
     monkeypatch.setattr(ft.FilePicker, "pick_files", pick_files)
     original = png_pixel(b"\x20\x80\xa0")
     selected_file.write_bytes(original)
-    asyncio.run(profile_command(root, "Choose profile picture")(None))
+    asyncio.run(_find(root, ft.Button, "Add profile picture").on_click(None))
+    assert preview.content.src == original and not remove.disabled
     assert avatar(root).content.src == original
-    assert avatar(root, "account-profile-compact").content.src == original
+    assert avatar(root, compact=True).content.src == original
+    assert _find(root, ft.TextField, "Daily study budget (minutes)").value == "37"
 
     selected_file.write_bytes(b"not a picture")
-    asyncio.run(profile_command(root, "Choose profile picture")(None))
+    asyncio.run(_account_action(root, "Choose profile picture")(None))
     assert "Choose a valid still PNG or JPEG image." in _texts(root)
     assert avatar(root).content.src == original
 
     replacement = png_pixel(b"\x70\x40\x80")
     selected_file.write_bytes(replacement)
-    asyncio.run(profile_command(root, "Choose profile picture")(None))
+    asyncio.run(_find(root, ft.Button, "Change profile picture").on_click(None))
+    assert preview.content.src == replacement
     assert avatar(root).content.src == replacement
     with sqlite_transaction(installation) as connection:
         stored = connection.execute(
@@ -667,10 +684,14 @@ def test_production_desktop_profile_picture_roundtrip(installation, administrato
     page, root, dialogs = _desktop(installation, monkeypatch)
     _sign_in_view(root, "picture-student", student_password)
     assert avatar(root).content.src == replacement
-    profile_command(root, "Remove profile picture")(None)
+    _click(root, "Settings")
+    preview = next(node for node in _walk(root) if node.key == "settings-profile-avatar")
+    assert preview.content.src == replacement
+    _click(root, "Remove profile picture")
     _click(dialogs[-1], "Remove picture")
-    assert isinstance(avatar(root).content, ft.Text)
-    assert "Remove profile picture" not in {item.content for item in profile_menu(root).items}
+    assert isinstance(preview.content, ft.Text) and isinstance(avatar(root).content, ft.Text)
+    assert _find(root, ft.TextButton, "Remove profile picture").disabled
+    assert "Remove profile picture" not in {item.content for item in _account_menu(root).items}
     page.on_disconnect(None)
     reopened = sign_in(installation, "picture-student", student_password)
     assert reopened.accounts.profile_picture() is None
@@ -701,14 +722,14 @@ def test_production_desktop_adviser_and_auditor_routes(installation, administrat
     _click(root, "Accept plan")
     _click(dialogs[-1], "Accept plan")
     assert "Accepted" in _texts(root)
-    _click(root, "Sign out")
+    _account_action(root, "Sign out")(None)
     _sign_in_view(root, "sample-auditor", auditor_password)
     _click(root, "Verify integrity")
     assert "Audit integrity verified." in _texts(root)
     for label in ("Accounts", "Courses", "Academic advising"):
         with pytest.raises(AssertionError, match="Missing"):
             _find(root, ft.TextButton, label)
-    _click(root, "Sign out")
+    _account_action(root, "Sign out")(None)
 
 
 def test_production_desktop_admin_confidential_profile_and_account_state(
@@ -741,7 +762,7 @@ def test_production_desktop_admin_confidential_profile_and_account_state(
     _click(_card(root, "sample-profile"), "Deactivate")
     _field(dialogs[-1], "Your administrator password", password)
     _click(dialogs[-1], "Deactivate")
-    _click(root, "Sign out")
+    _account_action(root, "Sign out")(None)
     _sign_in_view(root, "sample-profile", student_password)
     assert "Sign in" in _texts(root) and "Dashboard" not in _texts(root)
 
@@ -755,7 +776,7 @@ def test_production_desktop_admin_confidential_profile_and_account_state(
     _field(dialogs[-1], "New account password", new_password)
     _field(dialogs[-1], "Your administrator password", password)
     _click(dialogs[-1], "Reset password")
-    _click(root, "Sign out")
+    _account_action(root, "Sign out")(None)
     _sign_in_view(root, "sample-profile", new_password)
     assert "Dashboard" in _texts(root)
-    _click(root, "Sign out")
+    _account_action(root, "Sign out")(None)

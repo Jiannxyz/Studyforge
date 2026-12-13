@@ -22,12 +22,13 @@ from views.ui import (
     QUICK_MOTION_MS,
     RADIUS,
     ScreenContext,
+    actions,
     brand,
-    button,
     dropdown,
     glass_backdrop,
     glass_border,
     muted,
+    panel,
     section_title,
     show_form,
 )
@@ -123,14 +124,14 @@ class WorkspaceShell:
         self._profile.load_picture()
         self._picking_picture = False
         self._profile_avatars: list[ft.CircleAvatar] = []
-        self._profile_menus: dict[bool, ft.PopupMenuButton] = {}
+        self._profile_menus: list[ft.PopupMenuButton] = []
+        self._redraw_profile_picture: Callable[[], None] | None = None
         self._appearance_menus: list[ft.PopupMenuButton] = []
         self._drawer_header = ft.Container(
             ft.Column(
                 [
                     section_title("Workspace"),
                     ft.Text(username, selectable=True),
-                    ft.TextButton("Sign out", icon=ft.Icons.LOGOUT, on_click=self._drawer_sign_out),
                 ],
                 spacing=8,
             ),
@@ -287,13 +288,6 @@ class WorkspaceShell:
                     self._profile_menu(compact=compact),
                     *(
                         [
-                            button("Sign out", self.close_session, icon=ft.Icons.LOGOUT),
-                        ]
-                        if not compact
-                        else []
-                    ),
-                    *(
-                        [
                             ft.IconButton(
                                 ft.Icons.MENU_ROUNDED,
                                 tooltip="Open workspace navigation",
@@ -374,23 +368,57 @@ class WorkspaceShell:
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             menu_position=ft.PopupMenuPosition.UNDER,
         )
-        self._profile_menus[compact] = menu
+        self._profile_menus.append(menu)
         return menu
 
-    def _profile_avatar_content(self) -> ft.Control:
-        initials = ft.Text(self._username[:2].upper(), weight=ft.FontWeight.W_700)
+    def _profile_avatar_content(self, size: int = 30) -> ft.Control:
+        initials = ft.Text(self._username[:2].upper(), size=size // 2, weight=ft.FontWeight.W_700)
         if self._profile.picture is None:
             return initials
         return ft.Image(
             self._profile.picture,
-            width=30,
-            height=30,
+            width=size,
+            height=size,
             cache_width=96,
             fit=ft.BoxFit.COVER,
-            border_radius=15,
+            border_radius=size // 2,
             error_content=initials,
             semantics_label="Profile picture",
         )
+
+    def profile_picture_panel(self) -> ft.Container:
+        """Show the current picture and its account actions in Settings."""
+        avatar = ft.CircleAvatar(
+            key="settings-profile-avatar",
+            radius=24,
+            color=ft.Colors.ON_PRIMARY,
+            bgcolor=ft.Colors.PRIMARY,
+        )
+        choose = ft.Button(icon=ft.Icons.IMAGE_OUTLINED, on_click=self._choose_profile_picture)
+        remove = ft.TextButton(
+            "Remove profile picture",
+            icon=ft.Icons.DELETE_OUTLINE,
+            on_click=lambda _: self.run(self._confirm_profile_picture_removal),
+        )
+
+        def redraw() -> None:
+            avatar.content = self._profile_avatar_content(size=48)
+            choose.content = (
+                "Add profile picture" if self._profile.picture is None else "Change profile picture"
+            )
+            remove.disabled = not self._can_remove_picture()
+
+        redraw()
+        self._redraw_profile_picture = redraw
+        return panel(
+            section_title("Profile picture", ft.Icons.ACCOUNT_CIRCLE_OUTLINED),
+            ft.Row([avatar, ft.Text(self._username, expand=True)], spacing=12),
+            muted("PNG or JPEG, up to 2 MB."),
+            actions(choose, remove),
+        )
+
+    def _can_remove_picture(self) -> bool:
+        return self._profile.picture is not None or self._profile.load_error is not None
 
     async def _choose_profile_picture(self, _: ft.ControlEvent) -> None:
         if self._closed or self._picking_picture:
@@ -455,10 +483,6 @@ class WorkspaceShell:
         await self.page.close_end_drawer()
         self.run(lambda: self.go(routes[index].key, animate=True))
 
-    async def _drawer_sign_out(self, _: ft.ControlEvent) -> None:
-        await self.page.close_end_drawer()
-        self.close_session()
-
     def permits(self, permission: str) -> bool:
         """Indicate whether the account should see an action."""
         return permission in self._permissions
@@ -491,6 +515,7 @@ class WorkspaceShell:
         animate = animate and destination is not self._active
         self._active = destination
         self._redraw = None
+        self._redraw_profile_picture = None
         self._notice.visible = False
         _, _, tint = _ROUTE_ACCENTS.get(destination.key, _TEAL_ACCENT)
         self._page_surface.gradient = (
@@ -552,10 +577,12 @@ class WorkspaceShell:
     def _refresh_profile_picture(self) -> None:
         for avatar in self._profile_avatars:
             avatar.content = self._profile_avatar_content()
+        if self._redraw_profile_picture is not None:
+            self._redraw_profile_picture()
         self._render_profile_menus(self._available())
 
     def _render_profile_menus(self, available: tuple[Route, ...]) -> None:
-        for compact, menu in self._profile_menus.items():
+        for menu in self._profile_menus:
             menu.items = [
                 ft.PopupMenuItem(
                     content=route.label,
@@ -572,7 +599,7 @@ class WorkspaceShell:
                     on_click=self._choose_profile_picture,
                 )
             )
-            if self._profile.picture is not None or self._profile.load_error is not None:
+            if self._can_remove_picture():
                 menu.items.append(
                     ft.PopupMenuItem(
                         content="Remove profile picture",
@@ -580,14 +607,13 @@ class WorkspaceShell:
                         on_click=lambda _: self.run(self._confirm_profile_picture_removal),
                     )
                 )
-            if compact:
-                menu.items.append(
-                    ft.PopupMenuItem(
-                        content="Sign out",
-                        icon=ft.Icons.LOGOUT,
-                        on_click=lambda _: self.close_session(),
-                    )
+            menu.items.append(
+                ft.PopupMenuItem(
+                    content="Sign out",
+                    icon=ft.Icons.LOGOUT,
+                    on_click=lambda _: self.close_session(),
                 )
+            )
 
     def _add_navigation_group(self, title: str, routes: tuple[Route, ...]) -> None:
         if not routes:
@@ -804,6 +830,7 @@ class WorkspaceShell:
             self._monitor.cancel()
             self._monitor = None
         self._redraw = None
+        self._redraw_profile_picture = None
         self._routes = ()
         self._active = None
         self.course_id = self.topic_id = None

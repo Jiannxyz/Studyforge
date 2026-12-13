@@ -54,6 +54,10 @@ class ScreenContext(Protocol):
         """Show brief feedback in the active workspace."""
         ...
 
+    def profile_picture_panel(self) -> ft.Container:
+        """Build the signed-in account's profile picture controls for Settings."""
+        ...
+
 
 def apply_theme(page: ft.Page, choice: str = "system") -> None:
     """Apply the selected theme using a shared semantic color palette."""

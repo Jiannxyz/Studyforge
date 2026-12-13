@@ -74,16 +74,26 @@ def build_settings_view(ctx: ScreenContext, vm: SettingsViewModel) -> ft.Column:
             button("Save preferences", lambda: ctx.run(save), primary=True),
             button("Reset form to defaults", lambda: ctx.run(reset)),
         ]
+    picture = ctx.profile_picture_panel()
+    picture.col = {"xs": 12, "md": 5}
     return ft.Column(
         [
             heading("Settings"),
-            panel(
-                section_title("Study preferences", ft.Icons.TUNE),
-                budget,
-                appearance,
-                muted("Set a budget from 0 to 1,440 minutes. Save to apply your changes."),
-                error,
-                actions(*controls),
+            ft.ResponsiveRow(
+                [
+                    panel(
+                        section_title("Study preferences", ft.Icons.TUNE),
+                        budget,
+                        appearance,
+                        muted("Set a budget from 0 to 1,440 minutes. Save to apply your changes."),
+                        error,
+                        actions(*controls),
+                        col={"xs": 12, "md": 7},
+                    ),
+                    picture,
+                ],
+                spacing=GAP,
+                run_spacing=GAP,
             ),
         ],
         spacing=GAP,
