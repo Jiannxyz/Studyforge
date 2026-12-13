@@ -2,7 +2,7 @@
 
 ## Reference
 
-- Source: `C:\Users\Jian\Documents\Personal Project\Project_Specifications-Instruction\CS3110_Capstone_Manuscript_Template_updated_2026-12-10 (1).docx`
+- Source supplied with the course: `CS3110_Capstone_Manuscript_Template_updated_2026-12-10 (1).docx`
 - SHA-256: `8DA113C12EFE9E3E27988B2E224B30D208C72EC60B2FD5E9888FBB5A371AD847`
 - Inspected on: 13 December 2026, Philippine time.
 

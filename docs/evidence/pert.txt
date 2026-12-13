@@ -1,4 +1,6 @@
-﻿Reconcile manuscript and traceability TE=   4.33  SD= 1.00
+python tools/pm_toolkit.py pert docs/planning/pert.csv
+
+Reconcile manuscript and traceability TE=   4.33  SD= 1.00
 Render and inspect final DOCX and PDF TE=   2.17  SD= 0.50
 Complete keyboard-only accessibility check TE=   2.17  SD= 0.50
 Complete independent Windows package check TE=   3.25  SD= 0.75

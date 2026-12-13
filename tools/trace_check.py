@@ -179,8 +179,7 @@ def _report(requirements: list[dict[str, str]], cases: list[dict[str, str]]) -> 
         row["test_id"]
         for row in cases
         if not (
-            {item.strip() for item in row["req_ids"].split(";") if item.strip()}
-            & linked.keys()
+            {item.strip() for item in row["req_ids"].split(";") if item.strip()} & linked.keys()
         )
     ]
     counts = Counter(row["status"].upper() for row in cases)

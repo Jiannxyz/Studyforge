@@ -41,7 +41,9 @@ COCOMO = {
 
 def read_csv(path):
     with open(path, newline="", encoding="utf-8") as handle:
-        return [{k.strip(): (v or "").strip() for k, v in row.items()} for row in csv.DictReader(handle)]
+        return [
+            {k.strip(): (v or "").strip() for k, v in row.items()} for row in csv.DictReader(handle)
+        ]
 
 
 def cmd_fp(path):
@@ -71,7 +73,7 @@ def cmd_cocomo(kloc, mode="organic"):
         raise ValueError(f"unknown mode '{mode}'; use organic, semi-detached, or embedded")
     a, b, c, d = COCOMO[mode]
     effort = a * float(kloc) ** b
-    duration = c * effort ** d
+    duration = c * effort**d
     print(f"Basic COCOMO ({mode}), {float(kloc):.2f} KLOC")
     print(f"Effort   = {effort:.2f} person-months ({effort * 152:,.0f} hours)")
     print(f"Duration = {duration:.2f} months, average staff = {effort / duration:.1f}")
@@ -88,13 +90,19 @@ def cmd_pert(path):
         total, variance = total + expected, variance + deviation**2
         print(f"{row['task']:<32} TE={expected:7.2f}  SD={deviation:5.2f}")
     total_deviation = math.sqrt(variance)
-    print(f"Total TE = {total:.1f}, SD = {total_deviation:.2f}, about 95% within {total + 1.645 * total_deviation:.1f}")
+    print(
+        f"Total TE = {total:.1f}, SD = {total_deviation:.2f}, about 95% within {total + 1.645 * total_deviation:.1f}"
+    )
 
 
 def cmd_cpm(path):
     rows = read_csv(path)
     tasks = {
-        row["id"]: (row["task"], float(row["days"]), [item.strip() for item in row["predecessors"].split(";") if item.strip()])
+        row["id"]: (
+            row["task"],
+            float(row["days"]),
+            [item.strip() for item in row["predecessors"].split(";") if item.strip()],
+        )
         for row in rows
     }
     for task_id, (_, _, predecessors) in tasks.items():
@@ -103,14 +111,23 @@ def cmd_cpm(path):
                 raise ValueError(f"task {task_id}: unknown predecessor {predecessor}")
     order, placed = [], set()
     while len(order) < len(tasks):
-        ready = [task_id for task_id in tasks if task_id not in placed and all(item in placed for item in tasks[task_id][2])]
+        ready = [
+            task_id
+            for task_id in tasks
+            if task_id not in placed and all(item in placed for item in tasks[task_id][2])
+        ]
         if not ready:
-            raise ValueError("dependency cycle among: " + ", ".join(task_id for task_id in tasks if task_id not in placed))
+            raise ValueError(
+                "dependency cycle among: "
+                + ", ".join(task_id for task_id in tasks if task_id not in placed)
+            )
         order.extend(ready)
         placed.update(ready)
     earliest_start, earliest_finish = {}, {}
     for task_id in order:
-        earliest_start[task_id] = max((earliest_finish[item] for item in tasks[task_id][2]), default=0.0)
+        earliest_start[task_id] = max(
+            (earliest_finish[item] for item in tasks[task_id][2]), default=0.0
+        )
         earliest_finish[task_id] = earliest_start[task_id] + tasks[task_id][1]
     end = max(earliest_finish.values())
     latest_start, latest_finish = {}, {}
@@ -122,8 +139,12 @@ def cmd_cpm(path):
     for task_id in order:
         slack = latest_start[task_id] - earliest_start[task_id]
         mark = "  *" if abs(slack) < 1e-9 else ""
-        print(f"{task_id:<5}{tasks[task_id][0]:<30}{tasks[task_id][1]:>5g}{earliest_start[task_id]:>6g}{earliest_finish[task_id]:>6g}{latest_start[task_id]:>6g}{latest_finish[task_id]:>6g}{slack:>7g}{mark}")
-    critical = [task_id for task_id in order if abs(latest_start[task_id] - earliest_start[task_id]) < 1e-9]
+        print(
+            f"{task_id:<5}{tasks[task_id][0]:<30}{tasks[task_id][1]:>5g}{earliest_start[task_id]:>6g}{earliest_finish[task_id]:>6g}{latest_start[task_id]:>6g}{latest_finish[task_id]:>6g}{slack:>7g}{mark}"
+        )
+    critical = [
+        task_id for task_id in order if abs(latest_start[task_id] - earliest_start[task_id]) < 1e-9
+    ]
     print(f"Critical path: {' -> '.join(critical)}; duration {end:g} days")
 
 
@@ -137,13 +158,23 @@ def cmd_risk(path):
     risks.sort(key=lambda risk: (-risk["p"] * risk["i"], -risk["re"]))
     print(f"{'ID':<5}{'Score':>6}{'RE(h)':>8}  Risk")
     for risk in risks:
-        print(f"{risk['id']:<5}{risk['p'] * risk['i']:>6}{risk['re']:>8.1f}  {risk['risk']} [{risk['category']}]")
+        print(
+            f"{risk['id']:<5}{risk['p'] * risk['i']:>6}{risk['re']:>8.1f}  {risk['risk']} [{risk['category']}]"
+        )
     print("\nHeat map (rows: probability 5..1, columns: impact 1..5)")
     for probability in range(5, 0, -1):
-        cells = [",".join(risk["id"] for risk in risks if risk["p"] == probability and risk["i"] == impact) or "." for impact in range(1, 6)]
+        cells = [
+            ",".join(
+                risk["id"] for risk in risks if risk["p"] == probability and risk["i"] == impact
+            )
+            or "."
+            for impact in range(1, 6)
+        ]
         print(f"  P{probability} |" + "|".join(f"{cell:^7}" for cell in cells) + "|")
     top = sorted(risks, key=lambda risk: -risk["re"])[:5]
-    print(f"\nContingency reserve (top {len(top)} by exposure): {sum(risk['re'] for risk in top):.1f} hours")
+    print(
+        f"\nContingency reserve (top {len(top)} by exposure): {sum(risk['re'] for risk in top):.1f} hours"
+    )
 
 
 def main(argv):
@@ -151,7 +182,9 @@ def main(argv):
         print(__doc__)
         return 2
     try:
-        {"fp": cmd_fp, "cocomo": cmd_cocomo, "pert": cmd_pert, "cpm": cmd_cpm, "risk": cmd_risk}[argv[1]](*argv[2:])
+        {"fp": cmd_fp, "cocomo": cmd_cocomo, "pert": cmd_pert, "cpm": cmd_cpm, "risk": cmd_risk}[
+            argv[1]
+        ](*argv[2:])
     except KeyError as error:
         print(f"ERROR: missing or unknown field {error}")
         return 1

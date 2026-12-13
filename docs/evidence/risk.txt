@@ -1,4 +1,6 @@
-﻿ID    Score   RE(h)  Risk
+python tools/pm_toolkit.py risk docs/planning/risks.csv
+
+ID    Score   RE(h)  Risk
 R-08     25     8.0  Required human IAS records cannot be authored by automation [integrity]
 R-03     25     5.6  Representative UAT and original elicitation records are unavailable [evidence]
 R-04     25     4.8  Four-member roster and combined-project declarations are not confirmed [governance]

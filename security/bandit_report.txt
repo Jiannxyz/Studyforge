@@ -1,0 +1,33 @@
+Run started:2026-12-13 09:31:57.276995+00:00
+
+Test results:
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'Use at least 12 characters and at most 1,024 UTF-8 bytes. Avoid commonly used passwords.'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: .\src\views\accounts.py:27:4
+26	_PASSWORD_GUIDANCE = (
+27	    "Use at least 12 characters and at most 1,024 UTF-8 bytes. Avoid commonly used passwords."
+28	)
+29
+30
+
+--------------------------------------------------
+
+Code scanned:
+	Total lines of code: 12058
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 1
+		Medium: 0
+		High: 0
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 1
+		High: 0
+Files skipped (0):

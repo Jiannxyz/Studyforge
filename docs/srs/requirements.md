@@ -1,6 +1,6 @@
 # StudyForge final SRS requirements baseline
 
-This working baseline describes the implementation at commit `655cd27673ac512d2ba45634c0e794a860818c02`. It reconciles the supplied concept paper with the observed local-first implementation. It is not evidence that the instructors approved the four-member roster, combined declaration, SQLite substitution, supervised ML scope, Gemini scope, or retention policy; those matters remain open in the manuscript appendices.
+This working baseline describes the application source at `4d94e22b6c8dae5012f91fd5fd87cd5dd22d12d0` carried forward on the finalization branch. It reconciles the supplied concept paper with the observed local-first implementation. Instructor confirmation of the roster, combined declaration, and scope decisions remains outstanding.
 
 The authoritative machine-readable trace set is `docs/testing/requirements.csv` and `docs/testing/test_cases.csv`. Every requirement below has a unique identifier, one singular shall statement, a source anchor, fit criterion, verification method, and current status in the manuscript. `PASS` in the trace CSV means the named regression passed in the current evidence run; `NOT RUN` identifies a human verification that cannot be fabricated.
 
@@ -51,7 +51,7 @@ The authoritative machine-readable trace set is `docs/testing/requirements.csv` 
 | REQ-NF-SEC-01 | Security: authentication | Must | Implemented and automated regression. |
 | REQ-NF-SEC-02 | Security: authorization and scope | Must | Implemented and automated regression. |
 | REQ-NF-SEC-03 | Security: encrypted sensitive local data | Must | Implemented and automated regression. |
-| REQ-NF-SEC-04 | Security: audit integrity | Must | Implemented and automated regression. |
+| REQ-NF-SEC-04 | Report the first identifiable invalid or missing audit entry with a safe failure category | Must | Integrated and regression-tested. Official PT09 remains pending. |
 
 ## Deferred and explicitly limited scope
 

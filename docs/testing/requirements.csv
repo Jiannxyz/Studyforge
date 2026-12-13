@@ -37,4 +37,4 @@ REQ-NF-PORT-01,The approved Windows package shall start without a separate Pytho
 REQ-NF-SEC-01,StudyForge shall enforce its password policy protected password hashes and bounded sign-in attempts.,Authentication protection,docs/srs/requirements.md,src/security/authentication.py
 REQ-NF-SEC-02,Protected operations shall require a currently authorized role and applicable ownership or adviser scope.,Authorization and scope,docs/srs/requirements.md,src/security/authorization.py
 REQ-NF-SEC-03,Confidential account fields and saved AI content shall use the configured protected local storage.,Data protection at rest,docs/srs/requirements.md,src/security/keys.py
-REQ-NF-SEC-04,Authorized audit operations shall report a verifiable audit-integrity outcome and detect tested tampering.,Audit integrity,docs/srs/requirements.md,src/security/audit_checkpoint.py
+REQ-NF-SEC-04,Authorized audit verification shall report the first identifiable invalid or missing entry with a safe failure category.,Audit integrity,docs/srs/requirements.md,src/security/audit.py
