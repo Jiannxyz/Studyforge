@@ -4,7 +4,12 @@ from datetime import UTC, datetime
 
 import flet as ft
 
-from services.account_port import AccountView, AuditEventView, DesktopAccounts
+from services.account_port import (
+    AccountView,
+    AuditEventView,
+    AuditVerificationStatus,
+    DesktopAccounts,
+)
 from services.application_errors import ApplicationError
 from views.ui import (
     GAP,
@@ -504,14 +509,13 @@ def build_audit_view(ctx: ScreenContext, accounts: DesktopAccounts) -> ft.Column
 
     def verify() -> None:
         try:
-            valid = accounts.verify_audit()
+            report = accounts.verify_audit_detailed()
         except ApplicationError as exc:
             valid = False
             integrity.value = f"Audit verification failed. {exc}"
         else:
-            integrity.value = (
-                "Audit integrity verified." if valid else "Audit integrity check failed."
-            )
+            valid = report.status is AuditVerificationStatus.VERIFIED
+            integrity.value = report.message
         integrity.color = ft.Colors.PRIMARY if valid else ft.Colors.ERROR
         integrity.visible = True
 

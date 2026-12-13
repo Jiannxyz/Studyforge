@@ -1,10 +1,13 @@
 """Exercise authentication against temporary SQLite and the real Argon2 verifier."""
 
 import secrets
+import sqlite3
+from dataclasses import replace
 from unittest.mock import Mock
 
 import pytest
 
+from data.audit_repository import AuditRepository
 from data.db import initialize_database
 from data.sqlite_connection import sqlite_transaction
 from security.audit import AuditLog
@@ -14,6 +17,7 @@ from security.authentication import (
     SignInError,
     hash_password,
 )
+from services.account_port import AuditFailure, AuditVerification, AuditVerificationStatus
 from services.application_errors import PersistenceError, ValidationError
 
 
@@ -146,6 +150,57 @@ def test_real_audit_writer_signs_auth_activity_and_detects_edits(account):
             (user_id, "sign_in", "success"),
             (user_id, "sign_out", "success"),
         ]
-        assert audit.verify_chain(connection)
+        assert audit.verify_chain(connection) is True
+        assert audit.verify_chain_detailed(connection) == AuditVerification(
+            status=AuditVerificationStatus.VERIFIED, verified_entries=3
+        )
         connection.execute("UPDATE security_audit SET outcome = 'failure' WHERE event_id = 2")
-        assert not audit.verify_chain(connection)
+        assert audit.verify_chain(connection) is False
+        assert audit.verify_chain_detailed(connection) == AuditVerification(
+            status=AuditVerificationStatus.INVALID,
+            first_invalid_entry_id=2,
+            reason=AuditFailure.ENTRY_INTEGRITY_MISMATCH,
+            verified_entries=1,
+        )
+
+
+@pytest.mark.parametrize(
+    ("case", "expected"),
+    [
+        ("missing", AuditFailure.MISSING_ENTRY),
+        ("link", AuditFailure.PREVIOUS_LINK_MISMATCH),
+        ("hmac", AuditFailure.ENTRY_INTEGRITY_MISMATCH),
+        ("unavailable", AuditFailure.VERIFICATION_UNAVAILABLE),
+    ],
+)
+def test_audit_diagnostic_reports_the_first_failure(account, monkeypatch, case, expected):
+    path, _, _, _, _, clock = account
+    audit = AuditLog(secrets.token_bytes(32), clock=clock)
+    with sqlite_transaction(path) as connection:
+        for _ in range(3):
+            audit.append(connection, action="fixture", outcome="success", actor_id=None)
+        first, second, third = AuditRepository(connection).in_order()
+
+        def read_fixture(_):
+            yield first
+            if case == "unavailable":
+                raise sqlite3.OperationalError("Fictional repository read failure.")
+            if case == "missing":
+                yield third
+            elif case == "link":
+                yield replace(second, previous_mac=bytes(32))
+                yield replace(third, outcome="failure")
+            else:
+                yield replace(second, outcome="failure")
+
+        monkeypatch.setattr(AuditRepository, "in_order", read_fixture)
+        report = audit.verify_chain_detailed(connection)
+        assert report.reason is expected
+        assert report.verified_entries == 1
+        if case == "unavailable":
+            assert report.status is AuditVerificationStatus.UNAVAILABLE
+            assert report.first_invalid_entry_id is None
+        else:
+            assert report.status is AuditVerificationStatus.INVALID
+            assert report.first_invalid_entry_id == 2
+        assert audit.verify_chain(connection) is False

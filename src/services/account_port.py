@@ -84,6 +84,61 @@ class AuditEventView:
     resource_id: int | None
 
 
+class AuditVerificationStatus(StrEnum):
+    """Overall outcome of a read-only audit check."""
+
+    VERIFIED = "verified"
+    INVALID = "invalid"
+    UNAVAILABLE = "unavailable"
+
+
+class AuditFailure(StrEnum):
+    """Safe categories without audit payloads or cryptographic material."""
+
+    MISSING_ENTRY = "missing_entry"
+    ENTRY_SEQUENCE_MISMATCH = "entry_sequence_mismatch"
+    PREVIOUS_LINK_MISMATCH = "previous_link_mismatch"
+    ENTRY_INTEGRITY_MISMATCH = "entry_integrity_mismatch"
+    CHECKPOINT_INTEGRITY_FAILURE = "checkpoint_integrity_failure"
+    CHECKPOINT_ENTRY_MISMATCH = "checkpoint_entry_mismatch"
+    CHECKPOINT_MISSING_HISTORY = "checkpoint_missing_history"
+    VERIFICATION_UNAVAILABLE = "verification_unavailable"
+
+
+_AUDIT_FAILURE_MESSAGES = {
+    AuditFailure.MISSING_ENTRY: "Missing audit record",
+    AuditFailure.ENTRY_SEQUENCE_MISMATCH: "Unexpected entry ID",
+    AuditFailure.PREVIOUS_LINK_MISMATCH: "Previous-entry link mismatch",
+    AuditFailure.ENTRY_INTEGRITY_MISMATCH: "Entry integrity mismatch",
+    AuditFailure.CHECKPOINT_INTEGRITY_FAILURE: "The audit checkpoint could not be authenticated",
+    AuditFailure.CHECKPOINT_ENTRY_MISMATCH: "Stored history differs from the audit checkpoint",
+    AuditFailure.CHECKPOINT_MISSING_HISTORY: "Missing sealed audit history",
+    AuditFailure.VERIFICATION_UNAVAILABLE: "Audit verification is unavailable",
+}
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AuditVerification:
+    """Return the first supported finding and the number of verified chain entries."""
+
+    status: AuditVerificationStatus
+    verified_entries: int
+    first_invalid_entry_id: int | None = None
+    reason: AuditFailure | None = None
+
+    @property
+    def message(self) -> str:
+        """Describe the outcome using fixed text and an identifiable entry ID."""
+        if self.status is AuditVerificationStatus.VERIFIED:
+            return "Audit integrity verified."
+        if self.reason is None:
+            return "Audit integrity check failed. Entry unknown."
+        detail = _AUDIT_FAILURE_MESSAGES[self.reason]
+        if self.first_invalid_entry_id is None:
+            return f"{detail}. Entry unknown."
+        return f"{detail} at entry #{self.first_invalid_entry_id}."
+
+
 class DesktopAccounts(Protocol):
     """Account operations enforced by the production security boundary."""
 
@@ -177,6 +232,10 @@ class DesktopAccounts(Protocol):
 
     def verify_audit(self) -> bool:
         """Verify the retained audit chain and the external checkpoint."""
+        ...
+
+    def verify_audit_detailed(self) -> AuditVerification:
+        """Report the authorized audit diagnosis without changing stored history."""
         ...
 
     def create_backup(self, destination: Path, *, confirmation: str) -> Path:

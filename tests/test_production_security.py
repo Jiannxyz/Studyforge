@@ -1,10 +1,12 @@
 """Exercise concrete production account and academic services against disposable SQLite."""
 
 import base64
+import json
 import os
 import secrets
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import Mock
@@ -12,10 +14,12 @@ from unittest.mock import Mock
 import flet as ft
 import pytest
 
+from data.audit_repository import AuditRepository
 from data.sqlite_connection import sqlite_transaction
 from desktop_lifecycle import DesktopLifecycle, DesktopPhase
 from main import production_main
 from security.accounts import build_accounts
+from security.audit_checkpoint import CHECKPOINT_FILENAME, AuditCheckpoint
 from security.authentication import SessionUnavailableError, SignInError
 from security.authorization import AuthorizationDenied
 from security.keys import AUDIT_KEY_ENV, FIELD_KEY_ENV, KEY_FILENAME
@@ -28,7 +32,13 @@ from services.academic_contracts import (
     SessionStatus,
     TopicDraft,
 )
-from services.application_errors import ConflictError, StalePlanError, ValidationError
+from services.account_port import AuditFailure, AuditVerificationStatus
+from services.application_errors import (
+    ConflictError,
+    PersistenceError,
+    StalePlanError,
+    ValidationError,
+)
 
 
 @pytest.fixture
@@ -129,6 +139,76 @@ def test_sealed_audit_checkpoint_detects_tail_deletion(installation, administrat
     restarted = start(installation)
     assert restarted.phase is DesktopPhase.STARTUP_FAILED
     assert "audit checkpoint" in restarted.error
+
+
+def test_audit_checkpoint_rejects_an_unreadable_document(installation):
+    checkpoint_path = installation.parent / "fixture-checkpoint.json"
+    checkpoint_path.write_text("not a JSON document", encoding="utf-8")
+    checkpoint = AuditCheckpoint(checkpoint_path, secrets.token_bytes(32), "fictional installation")
+    with sqlite_transaction(installation) as connection:
+        finding = checkpoint.find_failure(connection, required=True)
+        assert finding.reason is AuditFailure.CHECKPOINT_INTEGRITY_FAILURE
+        assert finding.missing_anchor_id is None
+        with pytest.raises(PersistenceError, match="checkpoint"):
+            checkpoint.verify(connection, required=True)
+
+
+@pytest.mark.parametrize(
+    ("failure", "expected"),
+    [
+        ("missing", AuditFailure.CHECKPOINT_MISSING_HISTORY),
+        ("sealed_suffix", AuditFailure.CHECKPOINT_MISSING_HISTORY),
+        ("mismatch", AuditFailure.CHECKPOINT_ENTRY_MISMATCH),
+        ("mismatch_with_bad_entry", AuditFailure.ENTRY_INTEGRITY_MISMATCH),
+    ],
+)
+def test_auditor_reports_checkpoint_failure_with_only_supported_details(
+    installation, administrator, monkeypatch, failure, expected
+):
+    admin, confirmation = administrator
+    _, password = add_account(admin.accounts, confirmation, "sample-auditor", {"Auditor"})
+    auditor = sign_in(installation, "sample-auditor", password)
+    with pytest.raises(AuthorizationDenied):
+        admin.accounts.verify_audit_detailed()
+
+    checkpoint = installation.parent / CHECKPOINT_FILENAME
+    before = checkpoint.read_bytes()
+    original_at = AuditRepository.at
+    original_in_order = AuditRepository.in_order
+    sealed_id = json.loads(before)["event_id"]
+
+    def unavailable_anchor(repository, event_id):
+        if failure in ("missing", "sealed_suffix"):
+            return None
+        entry = original_at(repository, event_id)
+        return replace(entry, event_mac=bytes(32))
+
+    def read_visible_entries(repository):
+        for row in original_in_order(repository):
+            if failure == "sealed_suffix" and row.event_id >= sealed_id:
+                return
+            if failure == "mismatch_with_bad_entry" and row.event_id == 1:
+                yield replace(row, action="fictional mismatch")
+            else:
+                yield row
+
+    monkeypatch.setattr(AuditRepository, "at", unavailable_anchor)
+    monkeypatch.setattr(AuditRepository, "in_order", read_visible_entries)
+    report = auditor.accounts.verify_audit_detailed()
+    assert report.status is AuditVerificationStatus.INVALID
+    assert report.reason is expected
+    if failure == "sealed_suffix":
+        assert report.first_invalid_entry_id == sealed_id
+        assert report.verified_entries == sealed_id - 1
+    elif failure == "mismatch_with_bad_entry":
+        assert report.first_invalid_entry_id == 1
+        assert report.verified_entries == 0
+    else:
+        assert report.first_invalid_entry_id is None
+        assert report.verified_entries > 0
+    assert checkpoint.read_bytes() == before
+    with pytest.raises(PersistenceError, match="checkpoint"):
+        auditor.accounts.verify_audit()
 
 
 def test_course_survives_process_restart_with_actual_accounts_and_services(
@@ -578,6 +658,16 @@ def test_production_desktop_adviser_and_auditor_routes(installation, administrat
     _sign_in_view(root, "sample-auditor", auditor_password)
     _click(root, "Verify integrity")
     assert "Audit integrity verified." in _texts(root)
+    read_entries = AuditRepository.in_order
+
+    def first_entry_mismatch(repository):
+        for row in read_entries(repository):
+            yield replace(row, action="fictional mismatch") if row.event_id == 1 else row
+
+    with monkeypatch.context() as patch:
+        patch.setattr(AuditRepository, "in_order", first_entry_mismatch)
+        _click(root, "Verify integrity")
+        assert "Entry integrity mismatch at entry #1." in _texts(root)
     for label in ("Accounts", "Courses", "Academic advising"):
         with pytest.raises(AssertionError, match="Missing"):
             _find(root, ft.TextButton, label)
