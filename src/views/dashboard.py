@@ -32,19 +32,6 @@ SECTION_GAP = 20
 HALF_WIDTH = {"xs": 12, "lg": 6}
 
 
-def _dashboard_panel(*controls: ft.Control, col: dict[str, int] | None = None) -> ft.Container:
-    """Use a lightly translucent surface above the workspace gradient."""
-    card = panel(*controls, col=col)
-    card.bgcolor = ft.Colors.with_opacity(0.94, ft.Colors.SURFACE_CONTAINER_LOWEST)
-    card.shadow = ft.BoxShadow(
-        color=ft.Colors.with_opacity(0.13, ft.Colors.SHADOW),
-        blur_radius=18,
-        spread_radius=-5,
-        offset=ft.Offset(0, 7),
-    )
-    return card
-
-
 def _icon_tile(icon: ft.IconData, accent: ft.Colors) -> ft.Container:
     """Give dashboard labels a consistent, color-coded leading icon."""
     return ft.Container(
@@ -52,7 +39,12 @@ def _icon_tile(icon: ft.IconData, accent: ft.Colors) -> ft.Container:
         width=36,
         height=36,
         alignment=ft.Alignment.CENTER,
-        bgcolor=ft.Colors.with_opacity(0.15, accent),
+        gradient=ft.LinearGradient(
+            begin=ft.Alignment.TOP_LEFT,
+            end=ft.Alignment.BOTTOM_RIGHT,
+            colors=[ft.Colors.with_opacity(0.24, accent), ft.Colors.with_opacity(0.09, accent)],
+        ),
+        border=ft.Border.all(1, ft.Colors.with_opacity(0.45, ft.Colors.SURFACE_BRIGHT)),
         border_radius=11,
     )
 
@@ -109,7 +101,7 @@ def _learning_progress(summary: DashboardSummary) -> ft.Container:
         width=108,
         height=108,
     )
-    return _dashboard_panel(
+    return panel(
         section_title("Learning progress", ft.Icons.INSIGHTS_ROUNDED),
         ft.Row(
             [
@@ -168,7 +160,7 @@ def _study_focus(ctx: ScreenContext, first: RankedTopic | None) -> ft.Container:
         spacing=12,
         col={"xs": 12, "sm": 8},
     )
-    card = _dashboard_panel(
+    card = panel(
         ft.ResponsiveRow(
             [
                 focus,
@@ -189,7 +181,11 @@ def _study_focus(ctx: ScreenContext, first: RankedTopic | None) -> ft.Container:
     card.gradient = ft.LinearGradient(
         begin=ft.Alignment.TOP_LEFT,
         end=ft.Alignment.BOTTOM_RIGHT,
-        colors=["#075659", "#176D76"],
+        colors=[
+            ft.Colors.with_opacity(0.96, "#12465D"),
+            ft.Colors.with_opacity(0.92, "#096A69"),
+            ft.Colors.with_opacity(0.94, "#31597D"),
+        ],
     )
     return card
 
@@ -219,7 +215,7 @@ def _assessment_card(
         )
         for row in assessments
     ]
-    return _dashboard_panel(
+    return panel(
         section_title("Upcoming assessments", ft.Icons.EVENT_OUTLINED),
         *(deadlines or [muted("No upcoming assessment deadlines.")]),
         *(
@@ -243,7 +239,7 @@ def _metric_card(
     label: str, value: int | str, icon: ft.IconData, accent: ft.Colors
 ) -> ft.Container:
     """Align the icon, value, and label across the four dashboard metrics."""
-    card = _dashboard_panel(
+    card = panel(
         ft.ResponsiveRow(
             [
                 ft.Container(
@@ -300,7 +296,7 @@ def _risk_summary(rows: tuple[DashboardRiskRow, ...]) -> ft.Container:
         heading_row_height=44,
         data_row_min_height=48,
     )
-    return _dashboard_panel(
+    return panel(
         section_title("Topic risk summary", ft.Icons.QUERY_STATS),
         table,
         muted("Share of all active topics. Unassessed topics have no recorded score."),
@@ -335,7 +331,7 @@ def _model_card(rankings: tuple[RankedTopic, ...]) -> ft.Container:
                 "The benchmark uses module-level scores. Local topic accuracy is unvalidated."
             ),
         ]
-    return _dashboard_panel(
+    return panel(
         section_title(
             f"Learning risk model v{model.model_version}"
             if model is not None
@@ -494,7 +490,7 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
                     ft.Column(
                         [
                             _model_card(vm.ranked_topics),
-                            _dashboard_panel(
+                            panel(
                                 section_title("Study overview"),
                                 *[
                                     ft.Row(

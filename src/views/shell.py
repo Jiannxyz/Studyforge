@@ -22,6 +22,8 @@ from views.ui import (
     button,
     button_style,
     dropdown,
+    glass_backdrop,
+    glass_border,
     section_title,
 )
 from workspace import AcademicWorkspace
@@ -134,8 +136,10 @@ class WorkspaceShell:
             ),
             key="workspace-sidebar",
             width=210,
-            bgcolor=ft.Colors.with_opacity(0.42, ft.Colors.SURFACE_CONTAINER_LOWEST),
-            border=ft.Border(right=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+            bgcolor=ft.Colors.with_opacity(0.32, ft.Colors.SURFACE_CONTAINER_LOWEST),
+            border=ft.Border(
+                right=ft.BorderSide(1, ft.Colors.with_opacity(0.48, ft.Colors.OUTLINE))
+            ),
             padding=12,
         )
         self._compact_navigation = ft.Column(
@@ -177,25 +181,14 @@ class WorkspaceShell:
                 spacing=0,
                 vertical_alignment=ft.CrossAxisAlignment.STRETCH,
             ),
-            bgcolor=ft.Colors.with_opacity(0.40, ft.Colors.SURFACE_CONTAINER_LOWEST),
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-            border_radius=24,
+            bgcolor=ft.Colors.with_opacity(0.20, ft.Colors.SURFACE_CONTAINER_LOWEST),
+            blur=ft.Blur(18, 18),
+            border=glass_border(),
+            border_radius=26,
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            expand=True,
         )
-        self.control = ft.Container(
-            self._frame,
-            gradient=ft.LinearGradient(
-                begin=ft.Alignment.BOTTOM_LEFT,
-                end=ft.Alignment.TOP_RIGHT,
-                colors=[
-                    ft.Colors.SURFACE,
-                    ft.Colors.SURFACE_CONTAINER_HIGH,
-                    ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                ],
-            ),
-            expand=True,
-        )
+        self._frame_inset = ft.Container(self._frame)
+        self.control = glass_backdrop(self._frame_inset)
         self._unsubscribe = (
             workspace.state.subscribe(lambda _: self._refresh_view()),
             workspace.state.subscribe_undo_applied(lambda _: self._refresh_view()),
@@ -253,7 +246,9 @@ class WorkspaceShell:
                 spacing=6,
             ),
             bgcolor=ft.Colors.with_opacity(0.40, ft.Colors.SURFACE_CONTAINER_LOWEST),
-            border=ft.Border(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+            border=ft.Border(
+                bottom=ft.BorderSide(1, ft.Colors.with_opacity(0.44, ft.Colors.OUTLINE))
+            ),
             padding=ft.Padding.symmetric(horizontal=PADDING, vertical=10),
         )
 
@@ -307,8 +302,8 @@ class WorkspaceShell:
         menu = ft.PopupMenuButton(
             content=ft.Container(
                 summary,
-                bgcolor=ft.Colors.SURFACE_CONTAINER,
-                border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                bgcolor=ft.Colors.with_opacity(0.58, ft.Colors.SURFACE_CONTAINER_LOWEST),
+                border=glass_border(),
                 border_radius=RADIUS,
                 padding=ft.Padding.symmetric(horizontal=8, vertical=6),
             ),
@@ -466,8 +461,8 @@ class WorkspaceShell:
         self._desktop_header.visible = not narrow
         self._desktop_navigation.visible = not narrow
         self._compact_navigation.visible = narrow
-        self.control.padding = 0 if narrow else GAP
-        self._frame.border_radius = 0 if narrow else 24
+        self._frame_inset.padding = 0 if narrow else GAP
+        self._frame.border_radius = 0 if narrow else 26
         self._compact_menu.width = max(0, width - 2 * PADDING) if narrow else None
 
     def watch(self, render: Callable[[], None]) -> None:
