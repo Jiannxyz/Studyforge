@@ -16,13 +16,13 @@ from viewmodels.profile import ProfileViewModel
 from views.ui import (
     BRAND_SURFACE,
     COMPACT_WIDTH,
+    DISPLAY,
     GAP,
     PADDING,
     RADIUS,
     ScreenContext,
     brand,
     button,
-    button_style,
     dropdown,
     glass_backdrop,
     glass_border,
@@ -35,6 +35,9 @@ from workspace import AcademicWorkspace
 _LEARNING_ROUTES = frozenset(
     {"dashboard", "courses", "topics", "assessments", "planner", "sessions", "ai"}
 )
+_SIDEBAR_WIDTH = 216
+_SIDEBAR_COLLAPSED_WIDTH = 74
+_SIDEBAR_INK = "#F2FCF8"
 _APPEARANCE_CHOICES: tuple[tuple[Theme, str, ft.IconData], ...] = (
     ("light", "Light mode", ft.Icons.LIGHT_MODE_OUTLINED),
     ("dark", "Dark mode", ft.Icons.DARK_MODE_OUTLINED),
@@ -91,8 +94,9 @@ class WorkspaceShell:
             visible=False,
             on_click=lambda _: self.run(lambda: self.go("undo")),
         )
+        self._sidebar_collapsed = False
         self._wide_menu = ft.Column(
-            spacing=4,
+            spacing=6,
             expand=True,
             scroll=ft.ScrollMode.AUTO,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -125,25 +129,59 @@ class WorkspaceShell:
         )
         self.page.end_drawer = self._drawer
         self._desktop_header = self._header(compact=False)
+        self._sidebar_wordmark = brand("wordmark", light_ink=True, size=12)
+        self._sidebar_toggle = ft.IconButton(
+            ft.Icons.CHEVRON_LEFT_ROUNDED,
+            key="sidebar-toggle",
+            tooltip="Collapse navigation",
+            icon_color=_SIDEBAR_INK,
+            bgcolor=ft.Colors.with_opacity(0.14, ft.Colors.WHITE),
+            width=34,
+            height=34,
+            padding=0,
+            on_click=self._toggle_sidebar,
+        )
+        self._sidebar_header = ft.Row(
+            [
+                ft.Container(
+                    brand("crest", light_ink=True, size=25),
+                    width=38,
+                    height=38,
+                    alignment=ft.Alignment.CENTER,
+                    border=glass_border(),
+                    border_radius=19,
+                    bgcolor=ft.Colors.with_opacity(0.16, ft.Colors.WHITE),
+                ),
+                self._sidebar_wordmark,
+                self._sidebar_toggle,
+            ],
+            spacing=7,
+            run_spacing=7,
+            wrap=True,
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
         self._desktop_navigation = ft.Container(
             ft.Column(
                 [
-                    ft.Container(
-                        ft.Row([self._brand_mark()]),
-                        padding=ft.Padding.only(left=8, top=6, bottom=10),
-                    ),
+                    self._sidebar_header,
                     self._wide_menu,
                 ],
-                spacing=8,
+                spacing=12,
                 horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             ),
             key="workspace-sidebar",
-            width=210,
-            bgcolor=ft.Colors.with_opacity(0.32, ft.Colors.SURFACE_CONTAINER_LOWEST),
-            border=ft.Border(
-                right=ft.BorderSide(1, ft.Colors.with_opacity(0.48, ft.Colors.OUTLINE))
+            width=_SIDEBAR_WIDTH,
+            margin=ft.Margin.all(10),
+            gradient=ft.LinearGradient(
+                begin=ft.Alignment.TOP_LEFT,
+                end=ft.Alignment.BOTTOM_RIGHT,
+                colors=["#08675A", "#0D504A", "#10292E"],
+                stops=[0.0, 0.54, 1.0],
             ),
-            padding=12,
+            border=glass_border("#77BFAF"),
+            border_radius=22,
+            padding=11,
         )
         self._compact_navigation = ft.Column(
             [
@@ -459,6 +497,10 @@ class WorkspaceShell:
             ft.DropdownOption(route.key, route.label) for route in available
         ]
         self._compact_menu.value = self._active.key if self._active else None
+        self._render_sidebar(available)
+        self._render_profile_menus(available)
+
+    def _render_sidebar(self, available: tuple[Route, ...]) -> None:
         self._wide_menu.controls = []
         self._add_navigation_group(
             "Learning", tuple(route for route in available if route.key in _LEARNING_ROUTES)
@@ -466,7 +508,6 @@ class WorkspaceShell:
         self._add_navigation_group(
             "Workspace", tuple(route for route in available if route.key not in _LEARNING_ROUTES)
         )
-        self._render_profile_menus(available)
 
     def _refresh_profile_picture(self) -> None:
         for avatar in self._profile_avatars:
@@ -511,29 +552,81 @@ class WorkspaceShell:
     def _add_navigation_group(self, title: str, routes: tuple[Route, ...]) -> None:
         if not routes:
             return
-        self._wide_menu.controls.append(
-            ft.Container(
-                ft.Text(
-                    title, size=12, weight=ft.FontWeight.W_700, color=ft.Colors.ON_SURFACE_VARIANT
-                ),
-                padding=ft.Padding.only(left=12, top=10, bottom=4),
+        if self._sidebar_collapsed:
+            if self._wide_menu.controls:
+                self._wide_menu.controls.append(
+                    ft.Divider(height=12, color=ft.Colors.with_opacity(0.25, ft.Colors.WHITE))
+                )
+        else:
+            self._wide_menu.controls.append(
+                ft.Container(
+                    ft.Text(title, size=12, weight=ft.FontWeight.W_700, color="#C9EEE4"),
+                    padding=ft.Padding.only(left=10, top=6, bottom=2),
+                )
             )
+        self._wide_menu.controls.extend(self._sidebar_destination(route) for route in routes)
+
+    def _sidebar_destination(self, route: Route) -> ft.Control:
+        active = route is self._active
+        color = "#133C37" if active else _SIDEBAR_INK
+        background = "#E5F6EE" if active else ft.Colors.with_opacity(0.08, ft.Colors.WHITE)
+        hovered = "#F3FFFA" if active else ft.Colors.with_opacity(0.14, ft.Colors.WHITE)
+        tooltip = f"{route.label} (current page)" if active else route.label
+        style = ft.ButtonStyle(
+            shape=ft.RoundedRectangleBorder(radius=14),
+            padding=ft.Padding.symmetric(horizontal=13, vertical=8),
+            alignment=ft.Alignment.CENTER if self._sidebar_collapsed else ft.Alignment.CENTER_LEFT,
+            color=color,
+            icon_color=color,
+            bgcolor={ft.ControlState.DEFAULT: background, ft.ControlState.HOVERED: hovered},
+            text_style=ft.TextStyle(font_family=DISPLAY, size=13, weight=ft.FontWeight.W_600),
+            side={ft.ControlState.FOCUSED: ft.BorderSide(2, "#8CE5CE")},
         )
-        self._wide_menu.controls.extend(
-            ft.TextButton(
-                route.label,
-                icon=route.icon,
-                tooltip=f"{route.label} (current page)" if route is self._active else route.label,
-                style=button_style(
-                    alignment=ft.Alignment.CENTER_LEFT,
-                    color=ft.Colors.ON_PRIMARY if route is self._active else ft.Colors.ON_SURFACE,
-                    bgcolor=ft.Colors.PRIMARY if route is self._active else None,
-                    icon_color=ft.Colors.ON_PRIMARY if route is self._active else ft.Colors.PRIMARY,
-                ),
-                on_click=lambda _, key=route.key: self.run(lambda: self.go(key)),
+
+        def select(_: ft.ControlEvent) -> None:
+            self.run(lambda: self.go(route.key))
+
+        if self._sidebar_collapsed:
+            return ft.IconButton(
+                route.icon,
+                key=f"sidebar-{route.key}",
+                tooltip=tooltip,
+                style=style,
+                icon_size=19,
+                width=44,
+                height=40,
+                padding=0,
+                on_click=select,
             )
-            for route in routes
+        return ft.TextButton(
+            route.label,
+            key=f"sidebar-{route.key}",
+            icon=route.icon,
+            tooltip=tooltip,
+            style=style,
+            height=40,
+            on_click=select,
         )
+
+    def _toggle_sidebar(self, _: ft.ControlEvent) -> None:
+        if self._closed:
+            return
+        self._sidebar_collapsed = not self._sidebar_collapsed
+        collapsed = self._sidebar_collapsed
+        self._desktop_navigation.width = _SIDEBAR_COLLAPSED_WIDTH if collapsed else _SIDEBAR_WIDTH
+        self._sidebar_wordmark.visible = not collapsed
+        self._sidebar_header.alignment = (
+            ft.MainAxisAlignment.CENTER if collapsed else ft.MainAxisAlignment.SPACE_BETWEEN
+        )
+        self._sidebar_toggle.icon = (
+            ft.Icons.CHEVRON_RIGHT_ROUNDED if collapsed else ft.Icons.CHEVRON_LEFT_ROUNDED
+        )
+        self._sidebar_toggle.tooltip = "Expand navigation" if collapsed else "Collapse navigation"
+        self._wide_menu.horizontal_alignment = (
+            ft.CrossAxisAlignment.CENTER if collapsed else ft.CrossAxisAlignment.STRETCH
+        )
+        self._render_sidebar(self._available())
+        self.page.update()
 
     def _select(self, _: ft.ControlEvent) -> None:
         route = self._compact_menu.value

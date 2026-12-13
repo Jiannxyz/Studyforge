@@ -461,6 +461,17 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
 
     sidebar = next(node for node in _walk(root) if node.key == "workspace-sidebar")
     assert sidebar.visible
+    sidebar_toggle = next(node for node in _walk(root) if node.key == "sidebar-toggle")
+    expanded_width = sidebar.width
+    sidebar_toggle.on_click(None)
+    assert sidebar.width < expanded_width
+    about_link = next(node for node in _walk(root) if node.key == "sidebar-about")
+    assert isinstance(about_link, ft.IconButton) and about_link.tooltip == "About"
+    about_link.on_click(None)
+    assert "Project team" in _texts(root)
+    assert sidebar_toggle.tooltip == "Expand navigation"
+    sidebar_toggle.on_click(None)
+    assert sidebar.width == expanded_width
     profile = next(node for node in _walk(root) if node.key == "account-profile")
     assert "sample-student" in _texts(profile)
     assert [item.content for item in profile.items] == [
@@ -496,6 +507,9 @@ def test_production_desktop_student_workflow_and_restart(installation, monkeypat
         sidebar.visible
         and _find(root, ft.TextField, "Course name").value == "Fictional study course"
     )
+    sidebar_toggle.on_click(None)
+    assert _find(root, ft.TextField, "Course name").value == "Fictional study course"
+    sidebar_toggle.on_click(None)
     page.width = 360
     page.on_resize(None)
     _click(root, "Add course")
