@@ -18,7 +18,6 @@ from views.ui import (
     COMPACT_WIDTH,
     GAP,
     PADDING,
-    QUICK_MOTION_MS,
     RADIUS,
     ScreenContext,
     brand,
@@ -108,12 +107,6 @@ class WorkspaceShell:
         self._profile_avatars: list[ft.CircleAvatar] = []
         self._profile_menus: dict[bool, ft.PopupMenuButton] = {}
         self._appearance_menus: list[ft.PopupMenuButton] = []
-        self._section_name = ft.AnimatedSwitcher(
-            ft.Text(""),
-            transition=ft.AnimatedSwitcherTransition.FADE,
-            duration=QUICK_MOTION_MS,
-            reverse_duration=QUICK_MOTION_MS,
-        )
         self._drawer_header = ft.Container(
             ft.Column(
                 [
@@ -232,10 +225,7 @@ class WorkspaceShell:
             ft.Row(
                 [
                     *([self._brand_mark()] if compact else []),
-                    ft.Container(
-                        None if compact else self._section_name,
-                        expand=True,
-                    ),
+                    ft.Container(expand=True),
                     self._appearance_menu(compact=compact),
                     self._profile_menu(compact=compact),
                     *(
@@ -441,14 +431,6 @@ class WorkspaceShell:
         if topic_id is not None:
             self.topic_id = topic_id
         self._active = destination
-        self._section_name.content = ft.Text(
-            destination.label,
-            key=destination.key,
-            max_lines=1,
-            overflow=ft.TextOverflow.ELLIPSIS,
-            color=ft.Colors.ON_SURFACE_VARIANT,
-            weight=ft.FontWeight.W_600,
-        )
         self._redraw = None
         self._notice.visible = False
         self._viewport.controls = [
