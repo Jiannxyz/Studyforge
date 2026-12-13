@@ -30,22 +30,35 @@ from views.ui import (
 
 SECTION_GAP = 20
 HALF_WIDTH = {"xs": 12, "lg": 6}
+ASSESSMENT_COLORS = ("#93324F", "#FFDFE8")
 
 
-def _icon_tile(icon: ft.IconData, accent: ft.Colors) -> ft.Container:
+def _icon_tile(icon: ft.IconData, colors: tuple[str, str], *, size: int = 36) -> ft.Container:
     """Give dashboard labels a consistent, color-coded leading icon."""
+    ink, fill = colors
     return ft.Container(
-        ft.Icon(icon, color=accent, size=18),
-        width=36,
-        height=36,
+        ft.Icon(icon, color=ink, size=18),
+        width=size,
+        height=size,
         alignment=ft.Alignment.CENTER,
         gradient=ft.LinearGradient(
             begin=ft.Alignment.TOP_LEFT,
             end=ft.Alignment.BOTTOM_RIGHT,
-            colors=[ft.Colors.with_opacity(0.24, accent), ft.Colors.with_opacity(0.09, accent)],
+            colors=[fill, ft.Colors.with_opacity(0.90, fill)],
         ),
-        border=ft.Border.all(1, ft.Colors.with_opacity(0.45, ft.Colors.SURFACE_BRIGHT)),
+        border=ft.Border.all(1, ft.Colors.with_opacity(0.55, ft.Colors.WHITE)),
         border_radius=11,
+    )
+
+
+def _dashboard_title(label: str, icon: ft.IconData, colors: tuple[str, str]) -> ft.Row:
+    return ft.Row(
+        [
+            _icon_tile(icon, colors, size=32),
+            ft.Container(section_title(label), expand=True),
+        ],
+        spacing=10,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
 
 
@@ -102,7 +115,7 @@ def _learning_progress(summary: DashboardSummary) -> ft.Container:
         height=108,
     )
     return panel(
-        section_title("Learning progress", ft.Icons.INSIGHTS_ROUNDED),
+        _dashboard_title("Learning progress", ft.Icons.INSIGHTS_ROUNDED, ("#17677B", "#C6EDF5")),
         ft.Row(
             [
                 meter,
@@ -196,7 +209,7 @@ def _assessment_card(
     deadlines = [
         ft.Row(
             [
-                _icon_tile(ft.Icons.EVENT_OUTLINED, ft.Colors.SECONDARY),
+                _icon_tile(ft.Icons.EVENT_OUTLINED, ASSESSMENT_COLORS),
                 ft.Column(
                     [
                         ft.Text(row.topic_title, weight=ft.FontWeight.W_600),
@@ -216,7 +229,7 @@ def _assessment_card(
         for row in assessments
     ]
     return panel(
-        section_title("Upcoming assessments", ft.Icons.EVENT_OUTLINED),
+        _dashboard_title("Upcoming assessments", ft.Icons.EVENT_OUTLINED, ASSESSMENT_COLORS),
         *(deadlines or [muted("No upcoming assessment deadlines.")]),
         *(
             [
@@ -236,14 +249,14 @@ def _assessment_card(
 
 
 def _metric_card(
-    label: str, value: int | str, icon: ft.IconData, accent: ft.Colors
+    label: str, value: int | str, icon: ft.IconData, colors: tuple[str, str]
 ) -> ft.Container:
-    """Align the icon, value, and label across the four dashboard metrics."""
+    """Align the icon, value, and label on a softly tinted glass surface."""
     card = panel(
         ft.ResponsiveRow(
             [
                 ft.Container(
-                    _icon_tile(icon, accent),
+                    _icon_tile(icon, colors),
                     alignment=ft.Alignment.CENTER_LEFT,
                     col={"xs": 12, "sm": 3},
                 ),
@@ -268,6 +281,14 @@ def _metric_card(
     card.padding = ft.Padding.symmetric(horizontal=12, vertical=12)
     card.alignment = ft.Alignment.CENTER_LEFT
     card.height = 112
+    card.gradient = ft.LinearGradient(
+        begin=ft.Alignment.TOP_LEFT,
+        end=ft.Alignment.BOTTOM_RIGHT,
+        colors=[
+            ft.Colors.with_opacity(0.30, colors[1]),
+            ft.Colors.with_opacity(0.74, ft.Colors.SURFACE_CONTAINER_LOWEST),
+        ],
+    )
     return card
 
 
@@ -297,7 +318,7 @@ def _risk_summary(rows: tuple[DashboardRiskRow, ...]) -> ft.Container:
         data_row_min_height=48,
     )
     return panel(
-        section_title("Topic risk summary", ft.Icons.QUERY_STATS),
+        _dashboard_title("Topic risk summary", ft.Icons.QUERY_STATS, ("#47528A", "#E0E5FF")),
         table,
         muted("Share of all active topics. Unassessed topics have no recorded score."),
         col=HALF_WIDTH,
@@ -332,11 +353,12 @@ def _model_card(rankings: tuple[RankedTopic, ...]) -> ft.Container:
             ),
         ]
     return panel(
-        section_title(
+        _dashboard_title(
             f"Learning risk model v{model.model_version}"
             if model is not None
             else "Learning risk model",
             ft.Icons.ANALYTICS_OUTLINED,
+            ("#743F81", "#F3DEF5"),
         ),
         *details,
         actions(
@@ -377,31 +399,31 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
         )
         metrics_panel = ft.ResponsiveRow(
             [
-                _metric_card(label, value, icon, accent)
-                for label, value, icon, accent in (
+                _metric_card(label, value, icon, colors)
+                for label, value, icon, colors in (
                     (
                         "Active courses",
                         summary.course_count,
                         ft.Icons.BOOK_OUTLINED,
-                        ft.Colors.PRIMARY,
+                        ("#146453", "#CBF0E4"),
                     ),
                     (
                         "Assessed topics",
                         summary.assessed_topic_count,
                         ft.Icons.FACT_CHECK_OUTLINED,
-                        ft.Colors.TERTIARY,
+                        ("#5D3A94", "#E9DBFF"),
                     ),
                     (
                         "Completed study",
                         f"{summary.completed_study_minutes} min",
                         ft.Icons.HISTORY_ROUNDED,
-                        ft.Colors.SECONDARY,
+                        ("#864915", "#FFE3BB"),
                     ),
                     (
                         "Available today",
                         f"{data.available_minutes} min",
                         ft.Icons.TIMER_OUTLINED,
-                        ft.Colors.PRIMARY,
+                        ("#275A94", "#D5E7FF"),
                     ),
                 )
             ],
@@ -452,7 +474,11 @@ def build_dashboard_view(ctx: ScreenContext, vm: DashboardViewModel) -> ft.Colum
                 [
                     ft.Column(
                         [
-                            section_title("Adaptive priority queue", ft.Icons.LOW_PRIORITY),
+                            _dashboard_title(
+                                "Adaptive priority queue",
+                                ft.Icons.LOW_PRIORITY,
+                                ("#526722", "#ECF2CF"),
+                            ),
                             actions(
                                 *[
                                     ft.Chip(
