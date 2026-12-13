@@ -20,3 +20,19 @@ The launchers and workspace compose the application. The account service supplie
 | ML | Standard Python libraries and ML modules |
 
 `python tools/check_layers.py src` enforces these static import boundaries. In the managed packages it keeps Flet in Views, HTTPX in the Gemini client, and SQLite imports out of Views, ViewModels, and ML. Top-level launchers are composition entry points. The checker covers static imports. Service and integration tests verify behavior at runtime.
+
+## Database decision
+
+The original concept proposed PostgreSQL or Supabase. The implemented desktop release uses
+SQLite in the user's StudyForge data folder. The application can start, read and update
+academic records offline without a database service, server credentials or a network
+connection. Course links, assessment attempts, study sessions and undo retain the existing
+repository and transaction model. The standalone Windows package ships the schema and model
+assets, then creates its database in user storage on first run.
+
+Separate installations have separate records and accounts. Advisers can see assigned
+learners within the same installation. There is no automatic sync or centralized deployment.
+Local storage keeps routine records on the device but depends on the device's storage and
+backup practices. Gemini is optional at runtime and receives only the learning input the
+user approves for the current request. This records the implemented decision. Course approval
+for the change from the concept requires separate confirmation.
