@@ -25,6 +25,8 @@ updated. Bracketed instructional prose and placeholder values are not retained
 as final findings. Pending human evidence is retained as a clearly labelled
 limitation rather than silently removed.
 
+The candidate DOCX was exported with LibreOffice 26.8.3 on Windows. The PDF has 24 pages and 14 rendered figures. All 15 table-of-contents entries agree with their PDF bookmarks. Pages 9 and 19 contain only the running header and footer.
+
 ## Content mapping
 
 | Template expectation | Final manuscript source |

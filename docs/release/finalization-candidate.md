@@ -53,7 +53,7 @@ Bandit 1.9.4 reported one low-severity, medium-confidence B105 at `src/views/acc
 
 ## CS 3110 manuscript and academic evidence
 
-The manuscript uses the December 10 Word template and the revised December 13 brief. The engineering package includes the SRS, requirements and test CSVs, UML source and figures, planning inputs, checker tools and reproducible output. The current DOCX has verified pagination and updated results. The previous PDF remains available while the current PDF export is pending. The team still needs to reconcile the manuscript with the approved SRS and laboratory artifacts, provide the actual M2 self-review, verify effort records and complete representative UAT with at least three users. A keyboard-only check and an independent Windows check remain open. [Candidate DOCX](../CS3110_AASA_Capstone_Manuscript.docx) · [Previous PDF](../CS3110_AASA_Capstone_Manuscript.pdf) · [CS 3110 release plan](cs3110-release-plan.md)
+The manuscript uses the December 10 Word template and the revised December 13 brief. The engineering package includes the SRS, requirements and test CSVs, UML source and figures, planning inputs, checker tools and reproducible output. The PDF was exported from the candidate DOCX with LibreOffice 26.8.3. It contains 24 pages, 14 rendered figures and 15 matching table-of-contents links. Pages 9 and 19 are section separators. The team still needs to reconcile the manuscript with the approved SRS and laboratory artifacts, provide the actual M2 self-review, verify effort records and complete representative UAT with at least three users. A keyboard-only check and an independent Windows check remain open. [Candidate DOCX](../CS3110_AASA_Capstone_Manuscript.docx) · [Candidate PDF](../CS3110_AASA_Capstone_Manuscript.pdf) · [CS 3110 release plan](cs3110-release-plan.md)
 
 ## Windows x64 acceptance
 
@@ -65,6 +65,10 @@ The manuscript uses the December 10 Word template and the revised December 13 br
 - [ ] Check 360 px and 1280 px layouts in both themes, the computed R7 DataTable, and keyboard navigation. Capture genuine sanitized screenshots.
 - [ ] Verify the packaged model and offline academic workflow. If the secondary API option is demonstrated, use the authorized Gemini configuration, verify all four tasks and reopen a cached result offline.
 - [ ] Record failures, evidence and retest results before accepting the package.
+
+## Draft release notes
+
+StudyForge 1.0.0 brings course and assessment tracking, mastery and risk estimates, adaptive study scheduling, persistent preferences and Undo into one Windows desktop workspace. The optional Gemini Study Assistant offers practice quizzes, topic explanations, summaries and answer feedback. Academic planning works offline. The risk model is advisory, and Gemini requests need consent and a configured provider. Administrators manage accounts, Advisers review assigned learners' plans, and Auditors can inspect integrity diagnostics. New installations start with administrator setup.
 
 ## Release gate
 

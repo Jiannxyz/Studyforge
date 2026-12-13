@@ -471,7 +471,6 @@ try {
     $document.Repaginate()
     [void]$toc.UpdatePageNumbers()
     $document.Save()
-    $document.ExportAsFixedFormat($pdf, 17)
 }
 finally {
     if ($null -ne $document) {
