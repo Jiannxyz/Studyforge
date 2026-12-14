@@ -2,6 +2,8 @@ Combined project: CCCS 106 + CS 319 (IAS Track A)
 
 # StudyForge
 
+**Windows prerelease 1.1.0-rc.1** uses the [team-hosted assistant](gateway/README.md). Extract the ZIP and run `StudyForge.exe`. On a new computer, open **AI Study Assistant** and send only the **Device ID** under **Task setup** to the team for approval. No API key is entered on the computer. The original academic release is preserved at [v1.0.0](https://github.com/Jiannxyz/Studyforge/releases/tag/v1.0.0).
+
 **A Secure AI-Assisted Adaptive Learning and Study Optimization Platform for Higher Education**
 
 StudyForge 1.0.0 is a local-first desktop capstone for an Academic Advising and Student Learning Support Unit in a higher education institution. Students often have to combine assessment history, deadlines and study time by hand. StudyForge brings those records together to recommend where to study next and lets assigned advisers review submitted plans. This scenario describes the intended academic prototype. Classroom declaration, instructor confirmation of Track A, the scenario and SDGs, and the four-member roster exception remain unverified.
@@ -23,7 +25,7 @@ See the [risk model evaluation](docs/ml/model-card.md), [AI Assistant setup](doc
 
 **Primary option — Advanced State Management.** ST1 shares confirmed changes across the workspace. ST2 enforces Planned, In Progress, Completed and Missed transitions. ST3 persists undo for supported academic changes. ST4 keeps the daily budget and appearance across restarts. ST5 derives dashboard counts, minutes and rankings from saved records.
 
-**Additional option — REST API Integration.** API1 calls Gemini asynchronously. API2 sends consented task-specific fields. API3 provides loading and a timeout. API4 handles offline, timeout, rate-limit, HTTP and malformed-response failures. API5 preserves the last successful result and its timestamp for offline use. API6 uses process-local API configuration and bounded requests. The assistant supports quizzes, explanations, summaries and answer feedback. [AI and ML traceability](docs/testing/ai-learning-traceability.md)
+**Additional option — REST API Integration.** API1 calls Gemini asynchronously. API2 sends consented task-specific fields. API3 provides loading and a timeout. API4 handles offline, timeout, rate-limit, HTTP and malformed-response failures. API5 preserves the last successful result and its timestamp for offline use. API6 uses server-held provider credentials in the prerelease and bounded requests. The assistant supports quizzes, explanations, summaries and answer feedback. [AI and ML traceability](docs/testing/ai-learning-traceability.md)
 
 ## Run from source
 
@@ -51,7 +53,7 @@ python -m pip install -r requirements.txt
 flet run src/main.py
 ```
 
-The copied `.env` is an optional reference for local configuration. StudyForge reads the process environment. For Gemini, use the [hidden-key launch instructions](docs/architecture/ai-integration.md#configure-gemini) with the public model ID `gemini-3.5-flash-lite`. The template leaves the API key blank. Academic features and the local ML model work with Gemini unconfigured.
+The source app defaults to team hosting when no developer key is set. [Direct Gemini access](docs/architecture/ai-integration.md#configure-gemini) is optional for source development. The Windows prerelease always uses the team service. Academic features and the local ML model work with Gemini unconfigured.
 
 On a fresh installation, create the first administrator and then sign in. The workspace opens the first destination allowed for that account. Students and administrators start on Dashboard. Advisers and auditors have their own workspaces. Use Settings to apply the system, light, or dark theme when the account has access.
 
@@ -149,7 +151,7 @@ Run the preview from the repository root after installing the dependencies:
 .\.venv\Scripts\python scripts/preview.py
 ```
 
-The preview displays a fictional study session in a Flet window. Production builds use only the configured `src/` application directory. The target release is **1.0.0**. SQLite is provided by Python's standard-library `sqlite3` module.
+The preview displays a fictional study session in a Flet window. Production builds use only the configured `src/` application directory. This branch builds **1.1.0-rc.1**. SQLite is provided by Python's standard-library `sqlite3` module.
 
 ## Development checks
 
@@ -196,7 +198,7 @@ From the repository root in Windows PowerShell with the project environment acti
 ```powershell
 python -m pip install PyInstaller==6.22.3
 flet pack src/main.py --yes --onedir --name StudyForge --product-name StudyForge `
-  --product-version 1.0.0 --file-version 1.0.0.0 --distpath dist/windows-1.0.0 `
+  --product-version 1.1.0-rc.1 --file-version 1.1.0.1 --distpath dist/release-1.1.0-rc.1 `
   --add-data src/data/identity_schema.sql:data src/data/schema.sql:data src/assets:assets
 ```
 

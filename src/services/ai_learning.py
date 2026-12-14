@@ -10,62 +10,13 @@ from time import monotonic
 
 from app_logging import logger
 from data.ai_repository import AIResponseRepository, CachedGeneration
+from data.assistant_device import device_key
 from data.repositories import TopicRepository
 from security.keys import InstallationKeys
 from security.protected_operations import ProtectedOperations
+from services.ai_payload import SECTIONS, build_prompt, device_id, response_schema
 from services.ai_port import AIRequest, AITask, AssistantError, AssistantResult, PracticeQuestion
-from services.llm_client import LLMClient, configured_client
-
-_SECTIONS = {
-    AITask.EXPLAIN: {
-        "overview": "Overview",
-        "steps": "Step by step",
-        "examples": "Examples",
-    },
-    AITask.SUMMARIZE: {
-        "summary": "Summary",
-        "key_concepts": "Key concepts",
-        "review_points": "Review points",
-    },
-    AITask.FEEDBACK: {
-        "strengths": "What worked",
-        "corrections": "Corrections",
-        "next_steps": "Next steps",
-    },
-}
-_INSTRUCTIONS = {
-    AITask.QUIZ: "Create a multiple-choice practice quiz with exactly one correct option per item.",
-    AITask.EXPLAIN: "Answer the learner's question with clear steps and educational examples.",
-    AITask.SUMMARIZE: "Summarize the supplied notes. Identify concepts and useful review points.",
-    AITask.FEEDBACK: "Give constructive feedback with corrections and improvements. Do not grade.",
-}
-
-
-def _schema(task: AITask, count: int) -> dict:
-    """Build the expected JSON result schema for the requested learning task."""
-
-    def string_array(low: int, high: int) -> dict:
-        """Describe a bounded list of educational text entries."""
-        return {"type": "array", "items": {"type": "string"}, "minItems": low, "maxItems": high}
-
-    if task != AITask.QUIZ:
-        props = {key: string_array(1, 6) for key in _SECTIONS[task]}
-    else:
-        item = {
-            "question": {"type": "string"},
-            "options": string_array(4, 4),
-            "correct_index": {"type": "integer", "minimum": 0, "maximum": 3},
-            "explanation": {"type": "string"},
-        }
-        props = {
-            "questions": {
-                "type": "array",
-                "minItems": count,
-                "maxItems": count,
-                "items": {"type": "object", "properties": item, "required": list(item)},
-            }
-        }
-    return {"type": "object", "properties": props, "required": list(props)}
+from services.llm_client import HostedAssistant, LLMClient, configured_client
 
 
 def _text(value: object, size: int) -> str:
@@ -116,7 +67,7 @@ def _parse(
             ):
                 raise ValueError("Repeated questions.")
             return replace(base, questions=questions)
-        sections = _SECTIONS[task]
+        sections = SECTIONS[task]
         if set(raw) != set(sections):
             raise ValueError("Unexpected response sections.")
         return replace(
@@ -131,33 +82,6 @@ def _parse(
         raise AssistantError(
             "The AI response did not match the requested learning format."
         ) from None
-
-
-def _prompt(title: str, request: AIRequest) -> str:
-    """Serialize only the request fields required for the selected learning task."""
-    data: dict[str, str | int] = {"instruction": _INSTRUCTIONS[request.task], "topic": title}
-    match request.task:
-        case AITask.QUIZ:
-            data.update(
-                material=request.material.strip(),
-                difficulty=request.difficulty,
-                question_count=request.question_count,
-            )
-        case AITask.EXPLAIN:
-            data.update(
-                material=request.material.strip(),
-                difficulty=request.difficulty,
-                question=request.question.strip(),
-            )
-        case AITask.SUMMARIZE:
-            data["material"] = request.material.strip()
-        case AITask.FEEDBACK:
-            data.update(
-                material=request.material.strip(),
-                question=request.question.strip(),
-                answer=request.answer.strip(),
-            )
-    return json.dumps(data, ensure_ascii=False)
 
 
 class ProductionAIStudy:
@@ -175,6 +99,17 @@ class ProductionAIStudy:
         self._client = client
         self._running = asyncio.Lock()
         self._next_request = 0.0
+
+    def approval_id(self) -> str | None:
+        """Read this profile's public device ID locally, without transmitting data."""
+        if not isinstance(self._client(), HostedAssistant):
+            return None
+        try:
+            return device_id(device_key().public_key().public_bytes_raw())
+        except (OSError, ValueError):
+            raise AssistantError(
+                "StudyForge could not open this profile's device identity."
+            ) from None
 
     def last_result(self, topic_id: int, task: AITask) -> AssistantResult | None:
         """Load the latest successful response for this item without using a provider."""
@@ -209,9 +144,11 @@ class ProductionAIStudy:
                 scope=("topic", request.topic_id),
             )
             client = self._client()
-            prompt = _prompt(title, request)
+            prompt = build_prompt(title, request)
             self._next_request = monotonic() + 3
-            raw = await client.generate(prompt, _schema(request.task, request.question_count))
+            raw = await client.generate(
+                prompt, response_schema(request.task, request.question_count)
+            )
             record = CachedGeneration("", client.provider, client.model, datetime.now(UTC))
             expected = request.question_count if request.task == AITask.QUIZ else None
             validated = _parse(raw, request.task, record, expected)
