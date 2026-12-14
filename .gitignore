@@ -21,6 +21,7 @@ studyforge.log.*
 *.code-workspace
 .DS_Store
 .studyforge-keys.json
+.studyforge-assistant-device
 .studyforge-audit-checkpoint.json
 .studyforge-audit-*.tmp
 

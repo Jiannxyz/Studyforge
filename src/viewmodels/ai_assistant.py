@@ -54,6 +54,14 @@ class AIAssistantViewModel:
             self.error = str(error)
             self.topics.clear()
 
+    def approval_id(self) -> str | None:
+        """Expose the local service approval ID without opening a network connection."""
+        try:
+            return self._ai.approval_id()
+        except ApplicationError as error:
+            self.error = str(error)
+            return None
+
     def select(self, topic_id: int | None, task: AITask) -> None:
         """Clear results when their topic or task ceases to match the selection."""
         if (topic_id, task) == (self.topic_id, self.task):

@@ -30,6 +30,7 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
     vm.load_topics()
     selected = ctx.topic_id if ctx.topic_id in vm.topics else next(iter(vm.topics), None)
     vm.select(selected, AITask.QUIZ)
+    approval_id = vm.approval_id()
     topic = dropdown(
         "Topic",
         ((str(key), f"{row.title} · {course}") for key, (course, row) in vm.topics.items()),
@@ -261,6 +262,11 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
                 [
                     panel(
                         section_title("Task setup", ft.Icons.TUNE),
+                        *(
+                            [ft.Text(f"Team access · Device ID\n{approval_id}", selectable=True)]
+                            if approval_id
+                            else []
+                        ),
                         topic,
                         topic_caption,
                         *(
@@ -276,8 +282,11 @@ def build_ai_assistant(ctx: ScreenContext, vm: AIAssistantViewModel) -> ft.Colum
                         difficulty,
                         count,
                         muted(
-                            "With your consent, Gemini receives the topic title and your input. "
-                            "Use non-sensitive material and verify generated answers."
+                            "The team service checks this device before forwarding the topic "
+                            "and your input to Gemini. Use fictional material and verify answers."
+                            if approval_id
+                            else "Gemini receives the topic and your input. Use fictional material "
+                            "and verify answers."
                         ),
                         consent,
                         actions(generate_button, saved_button),

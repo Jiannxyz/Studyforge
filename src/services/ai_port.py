@@ -37,23 +37,42 @@ class AIRequest:
     def __post_init__(self) -> None:
         if type(self.topic_id) is not int or self.topic_id < 1 or not isinstance(self.task, AITask):
             raise ValidationError("Choose a topic and learning task.")
-        if self.difficulty not in ("Introductory", "Intermediate", "Advanced"):
-            raise ValidationError("Choose a difficulty.")
-        if type(self.question_count) is not int or not 1 <= self.question_count <= 6:
-            raise ValidationError("Choose between 1 and 6 questions.")
-        for label, value, limit in (
-            ("material", self.material, 6000),
-            ("question", self.question, 1000),
-            ("answer", self.answer, 2000),
-        ):
-            if not isinstance(value, str) or len(value) > limit:
-                raise ValidationError(f"Limit the {label} to {limit:,} characters.")
-        if self.task == AITask.SUMMARIZE and not self.material.strip():
-            raise ValidationError("Enter the learning notes you want summarized.")
-        if self.task in (AITask.EXPLAIN, AITask.FEEDBACK) and not self.question.strip():
-            raise ValidationError("Enter or select a question.")
-        if self.task == AITask.FEEDBACK and not self.answer.strip():
-            raise ValidationError("Enter the response you want feedback on.")
+        validate_fields(
+            self.task,
+            self.material,
+            self.question,
+            self.answer,
+            self.difficulty,
+            self.question_count,
+        )
+
+
+def validate_fields(
+    task: AITask,
+    material: str,
+    question: str = "",
+    answer: str = "",
+    difficulty: str = "Intermediate",
+    question_count: int = 3,
+) -> None:
+    """Check learning input independently of the desktop's private topic ID."""
+    if difficulty not in ("Introductory", "Intermediate", "Advanced"):
+        raise ValidationError("Choose a difficulty.")
+    if type(question_count) is not int or not 1 <= question_count <= 6:
+        raise ValidationError("Choose between 1 and 6 questions.")
+    for label, value, limit in (
+        ("material", material, 6000),
+        ("question", question, 1000),
+        ("answer", answer, 2000),
+    ):
+        if not isinstance(value, str) or len(value) > limit:
+            raise ValidationError(f"Limit the {label} to {limit:,} characters.")
+    if task == AITask.SUMMARIZE and not material.strip():
+        raise ValidationError("Enter the learning notes you want summarized.")
+    if task in (AITask.EXPLAIN, AITask.FEEDBACK) and not question.strip():
+        raise ValidationError("Enter or select a question.")
+    if task == AITask.FEEDBACK and not answer.strip():
+        raise ValidationError("Enter the response you want feedback on.")
 
 
 @dataclass(frozen=True)
@@ -98,6 +117,10 @@ class AssistantResult:
 
 class AIStudyService(Protocol):
     """Authenticated AI generation and local retrieval for one workspace."""
+
+    def approval_id(self) -> str | None:
+        """Return the local shareable fingerprint when using team hosting."""
+        ...
 
     async def generate(self, request: AIRequest) -> AssistantResult:
         """Authorize the topic, generate content and persist a validated response."""

@@ -12,15 +12,17 @@ from test_production_hardening import add_account, sign_in
 from test_production_hardening import installation as hardening_installation
 from test_production_security import _desktop, _field, _find, _sign_in_view, _texts
 
+from data.assistant_device import device_key
 from data.sqlite_connection import sqlite_transaction
 from ml.contracts import RiskSource
 from security.authentication import SessionUnavailableError
 from security.authorization import AuthorizationDenied
 from services.academic_contracts import AssessmentResultDraft, CourseDraft, TopicDraft
 from services.ai_learning import ProductionAIStudy
+from services.ai_payload import device_id
 from services.ai_port import AIRequest, AITask, AssistantError
 from services.application_errors import StalePlanError
-from services.llm_client import GeminiClient
+from services.llm_client import GeminiClient, HostedAssistant
 
 __all__ = ["hardening_installation"]
 
@@ -361,6 +363,39 @@ def test_planner_practice_opens_the_allocated_topic_without_sending_input(
     assert _find(root, ft.Dropdown, "Learning task").value == AITask.QUIZ.value
     assert not _find(root, ft.Checkbox, "Allow external processing").value
     assert sent == []
+
+
+def test_hosted_screen_shows_approval_id_before_consent_and_keeps_notes_local(
+    installation, monkeypatch, tmp_path
+):
+    sent = []
+
+    def deny(request):
+        sent.append(request)
+        return httpx.Response(403)
+
+    def client_factory(access, keys):
+        client = HostedAssistant(httpx.MockTransport(deny))
+        return ProductionAIStudy(access, keys, lambda: client)
+
+    monkeypatch.setattr("security.accounts.ProductionAIStudy", client_factory)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    database, _, _ = installation
+    _, password = add_account(installation, "hosted-student", "Student")
+    _topic(sign_in(database, "hosted-student", password).workspace.services)
+    _, root, _ = _desktop(database, monkeypatch)
+    _sign_in_view(root, "hosted-student", password)
+    _find(root, ft.TextButton, "AI Study Assistant").on_click(None)
+    fingerprint = device_id(device_key().public_key().public_bytes_raw())
+    assert any(fingerprint in text for text in _texts(root) if text)
+    _field(root, "Learning notes or context", "Fictional study notes")
+    generate = _find(root, ft.Button, "Generate")
+    asyncio.run(generate.on_click(None))
+    assert sent == []
+    _find(root, ft.Checkbox, "Allow external processing").value = True
+    asyncio.run(generate.on_click(None))
+    assert len(sent) == 1 and not sent[0].content
+    assert any("approve this device" in text for text in _texts(root) if text)
 
 
 def test_flet_generation_shows_loading_and_renders_a_valid_quiz(installation, monkeypatch):
