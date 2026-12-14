@@ -502,6 +502,7 @@ def _desktop(installation, monkeypatch):
     monkeypatch.setenv("FLET_APP_STORAGE_DATA", str(installation.parent))
     monkeypatch.setattr(ft.Column, "update", lambda self: None)
     page = Mock(spec=ft.Page)
+    page.window = ft.Window()
     page.width = 1280
     dialogs = []
     page.show_dialog.side_effect = dialogs.append

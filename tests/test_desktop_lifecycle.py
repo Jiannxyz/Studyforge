@@ -66,6 +66,7 @@ def test_default_shell_explains_missing_account_service_without_touching_storage
 ):
     monkeypatch.setenv("FLET_APP_STORAGE_DATA", str(tmp_path))
     page = Mock(spec=ft.Page)
+    page.window = ft.Window()
     main(page)
     assert page.add.call_args.args[1].value == "The StudyForge account service is unavailable."
     assert not (tmp_path / "studyforge.db").exists()

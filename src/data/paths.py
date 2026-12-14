@@ -3,6 +3,7 @@
 import sys
 from os import environ
 from pathlib import Path
+from uuid import UUID, uuid4
 
 
 def database_path() -> Path:
@@ -25,3 +26,24 @@ def database_path() -> Path:
     if not folder.is_absolute():
         raise ValueError("The user-data folder must be an absolute path")
     return folder / "studyforge.db"
+
+
+def recording_folder(*, fresh: bool) -> Path:
+    """Start an empty Windows demo or reopen the latest take without touching normal data."""
+    local_data = Path(environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    if not local_data.is_absolute():
+        raise ValueError("The recording directory must be absolute.")
+    root = local_data / "StudyForge-Demos"
+    latest = root / "last-take.txt"
+    if fresh:
+        folder = root / uuid4().hex
+        folder.mkdir(parents=True)
+        marker = folder / "new-take.tmp"
+        marker.write_text(folder.name, encoding="ascii")
+        marker.replace(latest)
+    else:
+        # Only accept an ID, never a path supplied by a marker file.
+        folder = root / UUID(hex=latest.read_text(encoding="ascii")).hex
+        if not (folder / "studyforge.db").is_file():
+            raise FileNotFoundError("The previous recording is unavailable.")
+    return folder

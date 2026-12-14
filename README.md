@@ -2,7 +2,19 @@ Combined project: CCCS 106 + CS 319 (IAS Track A)
 
 # StudyForge
 
-**Windows prerelease 1.1.0-rc.1** uses the [team-hosted assistant](gateway/README.md). Extract the ZIP and run `StudyForge.exe`. On a new computer, open **AI Study Assistant** and send only the **Device ID** under **Task setup** to the team for approval. No API key is entered on the computer. The original academic release is preserved at [v1.0.0](https://github.com/Jiannxyz/Studyforge/releases/tag/v1.0.0).
+**Windows prerelease 1.1.0-rc.2** uses the [team-hosted assistant](gateway/README.md). Extract the ZIP and run `StudyForge.exe`. On a new computer, open **AI Study Assistant** and send only the **Device ID** under **Task setup** to the team for approval. No API key is entered on the computer. The original academic release is preserved at [v1.0.0](https://github.com/Jiannxyz/Studyforge/releases/tag/v1.0.0).
+### Recording a demonstration on Windows
+
+Extract the complete ZIP, open the StudyForge folder and choose the launcher for your task.
+
+| Launcher | What opens |
+| --- | --- |
+| `Start fresh demo.cmd` | A new blank installation with **Create the first administrator**. Use this once per take. |
+| `Resume last demo.cmd` | The latest recording's accounts and records. Use this for the restart and persistence demonstration. |
+| `StudyForge.exe` | The regular user database, including existing accounts after extraction or updates. |
+
+Close StudyForge before switching. Each new take gets its own folder under `%LOCALAPPDATA%\StudyForge-Demos`. Previous takes stay on the computer. Use fictional data and keep these folders private. The normal setup and account rules still apply. The team AI device approval remains linked to the Windows profile.
+
 
 **A Secure AI-Assisted Adaptive Learning and Study Optimization Platform for Higher Education**
 
@@ -151,7 +163,7 @@ Run the preview from the repository root after installing the dependencies:
 .\.venv\Scripts\python scripts/preview.py
 ```
 
-The preview displays a fictional study session in a Flet window. Production builds use only the configured `src/` application directory. This branch builds **1.1.0-rc.1**. SQLite is provided by Python's standard-library `sqlite3` module.
+The preview displays a fictional study session in a Flet window. Production builds use only the configured `src/` application directory. This branch builds **1.1.0-rc.2**. SQLite is provided by Python's standard-library `sqlite3` module.
 
 ## Development checks
 
@@ -197,9 +209,10 @@ From the repository root in Windows PowerShell with the project environment acti
 
 ```powershell
 python -m pip install PyInstaller==6.22.3
-flet pack src/main.py --yes --onedir --name StudyForge --product-name StudyForge `
-  --product-version 1.1.0-rc.1 --file-version 1.1.0.1 --distpath dist/release-1.1.0-rc.1 `
+flet pack src/main.py --yes --onedir --name StudyForge --product-name StudyForge --icon src/assets/brand/studyforge.ico `
+  --product-version 1.1.0-rc.2 --file-version 1.1.0.2 --distpath dist/release-1.1.0-rc.2 `
   --add-data src/data/identity_schema.sql:data src/data/schema.sql:data src/assets:assets
+Copy-Item -Path scripts/windows/*.cmd -Destination dist/release-1.1.0-rc.2/StudyForge
 ```
 
 Distribute the complete generated `StudyForge` directory. Recipients should compare the archive with the SHA-256 supplied with that build, extract it, and run `StudyForge.exe` with `_internal` beside it. The final Windows requirements and clean-machine results belong on the release page. Report defects with the app version, operating system and fictional reproduction steps. [GitHub Issues](https://github.com/Jiannxyz/Studyforge/issues)

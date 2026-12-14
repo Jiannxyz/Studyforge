@@ -2,7 +2,7 @@
 
 The assistant is available to an authenticated account with access to the selected topic through the existing workspace. Choose **Practice quiz**, **Explain topic**, **Summarize material**, or **Answer feedback**. Feedback uses a practice question from the selected topic. For a quiz, select one answer per question and choose **Check answers**. **Save as AI practice result** writes a clearly labeled practice score through Assessments and publishes the existing assessment change event.
 
-## Windows prerelease 1.1.0-rc.1
+## Windows prerelease 1.1.0-rc.2
 
 The packaged app contacts the [team service](../../gateway/README.md) over HTTPS. StudyForge shows a public device ID on the assistant screen. The team verifies each new ID independently and manages approval in Railway. No Gemini key is needed on the client. On Windows, the profile's signing key stays protected locally, independently of the academic database. The service checks approval before the client sends learning material and verifies every generation request. The device ID stays between the team service and desktop.
 

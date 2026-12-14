@@ -1,9 +1,14 @@
 """StudyForge desktop entry point."""
 
+import os
+import sys
+from pathlib import Path
+
 import flet as ft
 
 from app_info import APP_NAME, VERSION
 from app_logging import desktop_log
+from data.paths import recording_folder
 from desktop_lifecycle import AccountFactory, DesktopLifecycle, DesktopPhase
 from security.accounts import build_accounts
 from security.authentication import SessionUnavailableError
@@ -23,6 +28,8 @@ from views.settings import build_settings_view, build_undo_view
 from views.shell import Route, WorkspaceShell
 from views.ui import PADDING, apply_theme, glass_backdrop
 
+ASSETS = Path(__file__).resolve().with_name("assets")
+
 
 def show_courses(page: ft.Page, course_service: CourseService) -> None:
     """Mount Courses using the service supplied by the application's access flow."""
@@ -32,6 +39,8 @@ def show_courses(page: ft.Page, course_service: CourseService) -> None:
 def main(page: ft.Page, *, account_factory: AccountFactory | None = None) -> None:
     """Start the desktop shell and show its startup status."""
     page.title = APP_NAME
+    if sys.platform == "win32":
+        page.window.icon = str(ASSETS / "brand" / "studyforge.ico")
     page.padding = 0
     page.spacing = 0
     page.horizontal_alignment = ft.CrossAxisAlignment.STRETCH
@@ -103,7 +112,7 @@ def main(page: ft.Page, *, account_factory: AccountFactory | None = None) -> Non
                             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                         ),
                         alignment=ft.Alignment.TOP_CENTER,
-                        padding=PADDING,
+                        padding=12,
                     )
                 )
             ]
@@ -241,6 +250,27 @@ def production_main(page: ft.Page) -> None:
     main(page, account_factory=build_accounts)
 
 
-if __name__ == "__main__":
+def launch(arguments: list[str]) -> None:
+    """Resolve packaged assets and optional recording storage before opening any files."""
+    if arguments in (["--new-demo"], ["--resume-demo"]):
+        try:
+            folder = recording_folder(fresh=arguments == ["--new-demo"])
+        except (OSError, ValueError):
+
+            def unavailable(page: ft.Page) -> None:
+                page.title = APP_NAME
+                page.add(
+                    ft.Text(
+                        "Could not open the recording. Check your storage or use Start fresh demo."
+                    )
+                )
+
+            ft.run(unavailable, assets_dir=str(ASSETS))
+            return
+        os.environ["FLET_APP_STORAGE_DATA"] = str(folder)
     with desktop_log():
-        ft.run(production_main)
+        ft.run(production_main, assets_dir=str(ASSETS))
+
+
+if __name__ == "__main__":
+    launch(sys.argv[1:])

@@ -218,7 +218,7 @@ def build_account_view(
             ),
             button("About StudyForge", show_about, icon=ft.Icons.INFO_OUTLINE),
         ],
-        spacing=GAP,
+        spacing=10,
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
     entry = ft.Container(form)
@@ -338,15 +338,17 @@ def _entry_layout(content: ft.Control) -> ft.Container:
     """Keep the account form readable with one compact brand lockup."""
     identity = ft.Container(
         ft.Row(
-            [brand("crest", light_ink=True, size=46), brand("wordmark", light_ink=True, size=19)],
+            [brand("crest", light_ink=True, size=40), brand("wordmark", light_ink=True, size=19)],
             spacing=12,
             alignment=ft.MainAxisAlignment.CENTER,
         ),
         bgcolor=BRAND_SURFACE,
         border_radius=RADIUS,
-        padding=16,
+        padding=10,
     )
     card = panel(identity, content)
+    card.padding = 16
+    card.content.spacing = 12
     card.blur = ft.Blur(14, 14)
     card.width = 460
     return card

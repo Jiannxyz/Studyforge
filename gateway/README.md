@@ -1,6 +1,6 @@
 # StudyForge team assistant
 
-The Windows 1.1.0-rc.1 package uses a fixed HTTPS service. The submitted v1.0.0 package keeps its original direct provider flow.
+The Windows 1.1.0-rc.2 package uses a fixed HTTPS service. The submitted v1.0.0 package keeps its original direct provider flow.
 
 ## Approve a computer
 
